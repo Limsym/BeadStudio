@@ -1,13 +1,38 @@
 function draw(){if(!raf)raf=requestAnimationFrame(paint)}
+// The navigator needs solid colour cells. Sampling bead holes from the large
+// export canvas at thumbnail scale creates dark stripes on the fine board.
+let mapGrid=null,mapImage=null
+function drawMap(inset){
+ const mini=$('map')
+ mini.hidden=z<=1||mode<2
+ if(mini.hidden||!mini.clientWidth)return
+ if(mapGrid!==finalGrid){
+  mapGrid=finalGrid
+  mapImage=make(w,h)
+  const g=mapImage.getContext('2d')
+  finalGrid.forEach((c,i)=>{g.fillStyle=css[c];g.fillRect(i%w,Math.floor(i/w),1,1)})
+ }
+ const g=mini.getContext('2d'),sx=mini.width/w,sy=mini.height/h
+ g.imageSmoothingEnabled=false
+ g.drawImage(mapImage,0,0,mini.width,mini.height)
+ const x=Math.max(0,(inset-L)/scale*sx),y=Math.max(0,(inset-T)/scale*sy)
+ const width=Math.min(mini.width,(X-L)/scale*sx)-x,height=Math.min(mini.height,(Y-T)/scale*sy)-y
+ g.beginPath();g.rect(0,0,mini.width,mini.height);g.rect(x,y,width,height)
+ g.fillStyle='#0a202759';g.fill('evenodd')
+ g.strokeStyle='#15383b';g.lineWidth=8;g.strokeRect(x,y,width,height)
+ g.strokeStyle='white';g.lineWidth=4;g.strokeRect(x,y,width,height)
+}
+function canvasCursor(){
+ if(op?.pan)return 'grabbing'
+ return mode===3&&tool!==4&&!space?'crosshair':'grab'
+}
 function paint(){
  raf=0;if(!w||!X)return
- cvs.style.cursor=mode===3&&tool!==4&&!space?(z*fit<10&&tool!==2?"zoom-in":"crosshair"):op?.pan?"grabbing":"grab";scale=z*fit;let S=scale,a=mode>=2&&S>=16?30:0
+ cvs.style.cursor=canvasCursor()
+ scale=z*fit;let S=scale,a=mode>=2&&S>=16?30:0
  let clamp=(v,W,n)=>W-2*a>=n*S?n/2:Math.max((W/2-a-6)/S,Math.min(n-(W/2-a-6)/S,v))
  cx=clamp(cx,X,w);cy=clamp(cy,Y,h);L=X/2-cx*S;T=Y/2-cy*S
- let mini=$('map');mini.hidden=z<=1||mode<2
- if(!mini.hidden){let mg=mini.getContext('2d');mg.drawImage(finished||(finished=result(false)),0,0,192,mini.height)
- let x=Math.max(0,(a-L)/S*192/w),y=Math.max(0,(a-T)/S*192/w),b=Math.min(192,(X-L)/S*192/w)-x,r=Math.min(mini.height,(Y-T)/S*192/w)-y
- mg.beginPath();mg.rect(0,0,192,mini.height);mg.rect(x,y,b,r);mg.fillStyle='#0a202770';mg.fill('evenodd');mg.strokeStyle='white';mg.lineWidth=5;mg.strokeRect(x,y,b,r)}
+ drawMap(a)
  const guiding=mode===3&&guide&&steps[st]!==filled[st]
  let g=ctx;g.clearRect(0,0,X,Y);g.save();g.shadowColor='#23423c24';g.shadowBlur=18;g.shadowOffsetY=5;g.fillStyle=mode===1?'#615256':'#fbfbf7';g.fillRect(L-2,T-2,w*S+4,h*S+4);g.restore()
  if(mode===0){
@@ -62,7 +87,11 @@ function paint(){
  }
  if(mode===3&&guide&&focus&&tool<=2&&S>=10){let [i,j]=focus;let u=L+i%w*S,v=T+Math.floor(i/w)*S
  for(let k of [4,2]){g.strokeStyle=k===4?'white':'#05665a';g.lineWidth=k;g.strokeRect(u-1,v-1,(j-i+1)*S+2,S+2)}}
- if(mode>=2&&hover>=0&&S>7){g.strokeStyle='#183439';g.lineWidth=1.8;g.strokeRect(L+hover%w*S,T+Math.floor(hover/w)*S,S,S)}
+ if(mode>=2&&hover>=0&&!op?.pan){
+  const x=L+hover%w*S,y=T+Math.floor(hover/w)*S
+  if(S<=7){g.strokeStyle='white';g.lineWidth=1;g.strokeRect(x-1,y-1,S+2,S+2)}
+  g.strokeStyle='#183439';g.lineWidth=S<=7?1:1.8;g.strokeRect(x,y,S,S)
+ }
  if(a){
  let left=Math.max(0,L-a),top=Math.max(0,T-a)
  g.fillStyle='#f2f4effa';g.fillRect(left,top,a,h*S+a);g.fillRect(left,top,w*S+a,a)

@@ -113,8 +113,11 @@ function beginStroke(e){
  e.preventDefault()
  const i=cell(x,y)
  const pan=mode!==3||space||tool===4||e.button!==0
- const enlarge=!pan&&scale<10&&tool!==2&&i>=0
+ // Only a finger needs the larger tap target. Mouse and pen always draw
+ // on the first press, including at full-board scale.
+ const enlarge=e.pointerType==='touch'&&!pan&&scale<10&&tool!==2&&i>=0
  op={id:e.pointerId,pan,enlarge,ids:[],i,x,y,cx,cy,pending:e.pointerType==='touch'}
+ if(pan)draw()
  if(!op.pending)cvs.setPointerCapture(e.pointerId)
  if(!pan&&!enlarge&&!op.pending)dab(i)
 }

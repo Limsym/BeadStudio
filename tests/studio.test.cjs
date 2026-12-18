@@ -123,6 +123,22 @@ test('a second touch cancels provisional marks and a pinch cannot draw or flood 
  assert.ok(run('!m.some(Boolean)&&!historyBack.length'))
 })
 
+test('a small board keeps the crosshair and draws on the first mouse or pen press',()=>{
+ for(const type of ['mouse','pen','touch']){
+  const run=studio(2)
+  run('setMode(3);chooseTool(1);nearCenter()')
+  assert.ok(run('scale<10&&z===1'))
+  assert.equal(run('canvasCursor()'),'crosshair')
+  run(`const p={...pointer(8,X/2,Y/2),pointerType:"${type}"};beginStroke(p);endStroke(p)`)
+  assert.equal(run('filled[1]'),type==='touch'?0:1)
+  assert.equal(run('z>1'),type==='touch')
+  run('chooseTool(3)')
+  assert.equal(run('canvasCursor()'),'crosshair')
+  run('chooseTool(4)')
+  assert.equal(run('canvasCursor()'),'grab')
+ }
+})
+
 test('a stale tab cannot overwrite a newer saved book',()=>{
  const run=studio()
  run('book={active:"first"};saveWeb()')

@@ -309,7 +309,7 @@ function status(){
  const target=mode===3&&tool<=2&&guide&&focus&&z*fit>=10?focus:null
  const index=isHover?hover:target?.[0]
  let text=['作品参考','成品示范 · '+colorCount+' 色',solo?'仅本层 · 放大看色号':'本层蓝图 · 下层淡显',
-  steps[st]===filled[st]?'本层已完成 · '+fmt(steps[st])+' 颗':guide?(z*fit<10&&tool!==2?'点格子放大 · 拖动可连拼':pixel?'实色为已拼 · 色号为提示':'方格为提示 · 圆豆已拼'):'已拼至本层 · 提示关闭'][mode]
+  steps[st]===filled[st]?'本层已完成 · '+fmt(steps[st])+' 颗':guide?(z*fit<10&&tool!==2?smallBoardHint():pixel?'实色为已拼 · 色号为提示':'方格为提示 · 圆豆已拼'):'已拼至本层 · 提示关闭'][mode]
  if(index!=null){
   const end=!isHover&&target[1]!==index?'–'+(target[1]%w+1):''
   text=(1+Math.floor(index/w))+' 行 · '+(index%w+1)+end+' 列　'+P[d[index]][0]+' '+P[d[index]][1]
@@ -319,4 +319,9 @@ function status(){
  $('fit').disabled=z===1&&!detailView
  $('minus').disabled=z<=1
  $('plus').disabled=z*fit>=53.99
+}
+function smallBoardHint(){
+ if(tool===4)return '拖动画布 · 双指或滚轮缩放'
+ if(window.matchMedia?.('(pointer: coarse)').matches)return '轻点格子放大 · 双指缩放'
+ return tool===3?'拖动擦除 · 滚轮缩放':'拖动连拼 · 滚轮缩放'
 }
