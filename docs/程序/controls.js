@@ -53,7 +53,7 @@ function rewind(src,dest){
  dest.push(entry)
  setMode(3)
  const changedLayer=st!==entry.st
- if(changedLayer){selectLayer(entry.st);home();detailView=null}
+ if(changedLayer){selectLayer(entry.st);hover=-1}
  for(let i of entry.ids)m[i]=1-m[i]
  countChanges(entry.ids)
  sel=entry.before
@@ -103,6 +103,7 @@ function movePinch(){
  status();draw()
 }
 function beginStroke(e){
+ if(navigating!==null)return
  const x=e.offsetX,y=e.offsetY
  if(e.pointerType==='touch'){
   if(op&&!touches.size)return
@@ -116,7 +117,9 @@ function beginStroke(e){
  // Only a finger needs the larger tap target. Mouse and pen always draw
  // on the first press, including at full-board scale.
  const enlarge=e.pointerType==='touch'&&!pan&&scale<10&&tool!==2&&i>=0
- op={id:e.pointerId,pan,enlarge,ids:[],i,x,y,cx,cy,pending:e.pointerType==='touch'}
+ const sample=mode===3&&e.button===2&&!space&&e.pointerType==='mouse'
+ if(!pan||sample)inspectCell(i)
+ op={id:e.pointerId,pan,enlarge,sample,ids:[],i,x,y,cx,cy,pending:e.pointerType==='touch'}
  if(pan)draw()
  if(!op.pending)cvs.setPointerCapture(e.pointerId)
  if(!pan&&!enlarge&&!op.pending)dab(i)
@@ -129,7 +132,8 @@ function moveStroke(e){
  }
  if(op&&op.id!==e.pointerId)return
  if(op?.pan){
-  if(x===op.x&&y===op.y)return
+  if(op.sample&&Math.hypot(x-op.x,y-op.y)<4)return
+  op.sample=false
   cx=op.cx-(x-op.x)/scale;cy=op.cy-(y-op.y)/scale
   focus=null;hover=-1;draw();return
  }
@@ -144,7 +148,7 @@ function moveStroke(e){
   for(let k=1;k<=n;k++)dab(cell(op.x+(x-op.x)*k/n,op.y+(y-op.y)*k/n))
   op.x=x;op.y=y
  }
- if(i!==hover&&mode>=2){hover=i;status();draw()}
+ if(mode>=2)inspectCell(i)
 }
 function endStroke(e){
  if(touches.delete(e.pointerId)&&pinch){
@@ -157,6 +161,10 @@ function endStroke(e){
  const a=op
  if(a.pending&&!a.pan&&!a.enlarge)dab(a.i)
  op=null
+ if(a.sample){
+  sampleColor(a.i)
+  draw();return
+ }
  if(a.pan){viewChanged();return}
  if(a.enlarge){
   z=30/fit;cx=a.i%w+.5;cy=Math.floor(a.i/w)+.5
@@ -170,7 +178,7 @@ function endStroke(e){
 cvs.onpointerdown=beginStroke
 cvs.onpointermove=moveStroke
 cvs.onpointerup=cvs.onpointercancel=cvs.onlostpointercapture=endStroke
-cvs.onpointerleave=()=>{hover=-1;status();draw()}
+cvs.onpointerleave=()=>inspectCell(-1)
 cvs.oncontextmenu=e=>e.preventDefault()
 cvs.addEventListener('wheel',e=>{
  e.preventDefault()
@@ -184,6 +192,14 @@ function chooseTool(i){
  if(i===2)guide=true
  focus=i===0&&guide?nearbyRun():null
  ui();rememberView()
+}
+function sampleColor(i){
+ if(mode!==3||op||i<0)return
+ if(o[i]!==st){note('这里没有本层的格子');return}
+ const c=d[i]
+ if(!counts[st][c]){note(P[c][0]+' 已完成');return}
+ chooseColor(c)
+ note('已选 '+P[c][0]+' '+P[c][1]+' · 余 '+fmt(counts[st][c])+' 颗')
 }
 $('undo').onclick=()=>rewind(historyBack,forward)
 $('redo').onclick=()=>rewind(forward,historyBack)
@@ -201,9 +217,40 @@ $('solo').onclick=()=>{if(mode<2)setMode(2);solo=!solo;ui();rememberView()}
 $('hide').onclick=()=>{guide=!guide;ui();rememberView()}
 ;[...$('modes').children].forEach((el,i)=>el.onclick=()=>switchTo(i))
 ;[...$('brushes').children].forEach((el,i)=>el.onclick=()=>chooseTool(i))
-$('map').onclick=e=>{
- cx=e.offsetX/$('map').clientWidth*w;cy=e.offsetY/$('map').clientHeight*h
+$('pendingOnly').onclick=()=>{
+ pendingOnly=!pendingOnly
+ lastSelection=-1
+ updatePalette()
+}
+$('spot').onclick=()=>{
+ if(op||mode!==3||filled[st]===steps[st])return
+ spotlight=!spotlight
+ guide=true;tool=0
+ if(!focus)focus=nearbyRun()
+ clearNote();ui();rememberView()
+ if(spotlight&&!focus)note(P[sel][0]+' 在画面外，点「定位下一处」')
+}
+function cycleColor(delta){
+ const colors=order().filter(c=>counts[st][c])
+ if(colors.length>1)chooseColor(colors[(colors.indexOf(sel)+delta+colors.length)%colors.length])
+}
+let navigating=null
+function moveMap(e){
+ if(navigating!==e.pointerId||op||touches.size)return
+ const rect=$('map').getBoundingClientRect()
+ cx=w*Math.max(0,Math.min(1,(e.clientX-rect.left)/rect.width))
+ cy=h*Math.max(0,Math.min(1,(e.clientY-rect.top)/rect.height))
  focus=null;viewChanged()
+}
+$('map').onpointerdown=e=>{
+ if(e.button!==0||op||touches.size||navigating!==null)return
+ navigating=e.pointerId
+ $('map').setPointerCapture(navigating)
+ moveMap(e)
+}
+$('map').onpointermove=moveMap
+$('map').onpointerup=$('map').onpointercancel=$('map').onlostpointercapture=e=>{
+ if(e.pointerId===navigating)navigating=null
 }
 $('fillLayer').onclick=()=>bulk(true)
 $('fillColor').onclick=()=>bulk(false)
@@ -224,6 +271,9 @@ window.onkeydown=e=>{
  if(e.repeat)return
  const toolIndex=['b','a','f','e','v'].indexOf(k)
  if(toolIndex>=0)chooseTool(toolIndex)
+ else if(k==='i'&&mode===3&&hover>=0)sampleColor(hover)
+ else if(k==='q'&&mode===3)$('spot').click()
+ else if((k==='['||k===']')&&mode===3)cycleColor(k==='['?-1:1)
  else if(k==='n')locate()
  else if(k==='g'&&mode===3)$('hide').click()
  else if(k==='0')toggleOverview()

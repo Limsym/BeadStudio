@@ -1,16 +1,25 @@
 <!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>拼豆工坊 · BeadStudio</title><meta name="description" content="逐层拼出一幅画。拼豆与方块像素随时切换，支持本地图片制版、自动保存和蓝图导出。">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cg fill='none' stroke-width='6' stroke='%232b7878'%3E%3Ccircle cx='10' cy='10' r='6'/%3E%3Ccircle cx='30' cy='10' r='6' stroke='%23f3ac6d'/%3E%3Ccircle cx='10' cy='30' r='6' stroke='%236ec2b4'/%3E%3Ccircle cx='30' cy='30' r='6'/%3E%3C/g%3E%3C/svg%3E">
-<link rel="stylesheet" href="程序/studio.css?v=3">
+<link rel="stylesheet" href="程序/studio.css?v=4">
 <body><header><div class="brand"><svg width="38" height="38" viewBox="0 0 40 40"><g fill="none" stroke-width="5.8"><circle cx="10" cy="11" r="6" stroke="#2b7878"/><circle cx="29" cy="10" r="6" stroke="#f3ac6d"/><circle cx="10" cy="30" r="6" stroke="#6ec2b4"/><circle cx="29" cy="29" r="6" stroke="#235660"/></g></svg><div><strong>拼豆工坊</strong><small id="currentWork">离线作品库</small></div></div>
 <div class="actions"><button id="library">作品库</button><button id="disk" data-state="busy">正在连接…</button><select id="size" aria-label="画板大小"></select><button id="help" aria-label="新手指南"><span>新手指南</span></button><button id="files" class="outline">存档<span>与导出</span></button></div></header>
 <main><aside id="left"><div class="summary"><div class="line"><b>总进度</b><strong id="percent"></strong></div><progress id="prog" aria-label="总进度"></progress><div class="line"><small id="total"></small><small id="saved"></small><button id="review" hidden>回看作品</button></div></div>
 <div class="line heading"><b>绘制图层</b><button id="solo" title="蓝图和拼板中隐藏其他层">只看本层</button></div>
-<div id="layers"></div><div id="foot">逐层叠画，选中前层会隐藏后续层。</div></aside>
+<div id="layers"></div><div id="foot">逐层叠画，选中前层会隐藏后续层。</div>
+<div id="detail" hidden>
+ <canvas id="closeup" width="220" height="220" aria-label="当前格附近的五行五列"></canvas>
+ <div class="detailText">
+  <small id="where"></small>
+  <div><b id="cellCode"></b><span id="cellName"></span></div>
+  <span id="cellState"></span>
+  <small id="pickHint">右键取色</small>
+ </div>
+</div></aside>
 <section><div id="top"><div class="tabs" id="modes" role="group" aria-label="视图"><button>原画</button><button>成品</button><button>蓝图</button><button>拼板</button></div>
 <div class="tabs" id="styles" role="group" aria-label="画面风格"><button id="round" aria-pressed="true" class="on">拼豆</button><button id="square" aria-pressed="false">方块像素</button></div><div class="actions" id="history"><button id="undo" title="撤销 Ctrl+Z" aria-label="撤销"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5 3 11l6 6M3 11h11q7 0 7 8"/></svg></button><button id="redo" title="重做 Ctrl+Y" aria-label="重做"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 6 6-6 6m6-6H10q-7 0-7 8"/></svg></button></div></div>
-<div id="work"><canvas id="canvas" aria-label="拼豆画板"></canvas></div>
+<div id="work"><canvas id="canvas" aria-label="拼豆画板"></canvas><canvas id="overlay" aria-hidden="true"></canvas><button id="outside" hidden title="平移到最近的待拼格，保持当前倍率"></button></div>
 <div id="base"><div class="readout"><span id="info"></span><span id="notify" role="status" aria-atomic="true"></span></div><div class="actions zoom"><button id="minus" aria-label="缩小">−</button><button id="fit" title="全图 / 返回细节 (0)">全图</button><button id="plus" aria-label="放大">＋</button></div></div></section>
-<aside id="right"><div class="guide"><canvas id="map" width="192" height="288" title="点缩略图移动视野" hidden></canvas><div class="step"><div id="number"></div><h2 id="title"></h2></div><p id="lesson"></p>
+<aside id="right"><div class="guide"><canvas id="map" width="192" height="288" title="点按或拖动缩略图移动视野" hidden></canvas><div class="step"><div id="number"></div><h2 id="title"></h2></div><p id="lesson"></p>
 <div class="startRow"><button id="start" class="primary"></button><button id="zoomPref" aria-haspopup="dialog" title="设置开始拼和定位时的缩放倍率"></button></div>
 <div id="kit" hidden>
  <div class="tabs" id="brushes" role="group" aria-label="拼板工具">
@@ -18,8 +27,8 @@
  </div>
  <div class="line"><span id="hint"></span><button id="hide" title="开关拼板提示 (G)">隐藏提示</button></div>
 </div>
-<div id="fills"><button id="bucket" title="点击色块，填满上下左右相连的同色格">区域填充</button><button id="fillColor" title="一次补齐本层选中的所有同色格">填满本色</button><button id="fillLayer" title="一次补齐当前图层，可撤销">填满本层</button></div></div>
-<div class="line heading"><b>本层色卡</b><small id="counts"></small></div><div id="colors" role="group" aria-label="本层色卡"></div>
+<div id="fills"><button id="bucket" title="点击色块，填满上下左右相连的同色格">区域填充</button><button id="spot" hidden aria-pressed="false" title="突出本色待拼格，切换到单色工具 (Q)">找本色</button><button id="fillColor" title="一次补齐本层选中的所有同色格">填满本色</button><button id="fillLayer" title="一次补齐当前图层，可撤销">填满本层</button></div></div>
+<div class="line heading"><b>本层色卡</b><small id="counts"></small><button id="pendingOnly" title="只显示还没拼完的颜色" aria-pressed="false">仅待拼</button></div><div id="colors" role="group" aria-label="本层色卡"></div>
 <div class="line next"><button id="prev">‹ 上一层</button><button id="next">下一层 ›</button></div></aside></main>
 <dialog id="zoomDialog" aria-labelledby="zoomTitle">
  <div class="line"><h2 id="zoomTitle">定位视野</h2><button id="closeZoom" aria-label="关闭视野设置">✕</button></div>
@@ -47,8 +56,10 @@
 <h3>01　先看构图</h3>从「作品库」切换作品，或用自己的图片生成单层拼图。先对照「原画」和「成品」，再点图层看蓝图。
 <h3>02　像 Photoshop 一样叠画</h3>分层作品可以从背景开始，一层一层增加前景。点左侧图层时只显示到这一层，点「只看本层」可单独查看。擦掉上层会露出下层。同一格可以在不同层重复使用，总进度累计各层的豆数。
 <h3>03　选择填充方式</h3>点「区域填充」再点一块颜色，一次铺满上下左右相连的同色空格。在拼板点色卡可以原地换色，点「定位下一处」跳到待拼格。「填满本色」会补齐本层所有同色格。点「填满本层」可跳过大块铺色。每次填充可一步撤销。喜欢手动拼时，点击「开始拼」，按绿框从左向右拖，或用「跟色」跨色绘制。
-<h3>04　检查自己的作品</h3>「拼豆」与「方块像素」共用同一份进度。成品、拼板和导出的作品随风格切换。带色号的格子是提示。点「隐藏提示」可单独看进度。「成品」始终展示完整示范。点总进度旁的「回看作品」，可逐层查看自己已拼的部分并导出当前画面。滚轮或 ＋/− 缩放，按住空格拖动或选移动工具平移。放大后点缩略图跳转，点「全图」查看，再点「返回细节」接着拼。手机上可以双指缩放和平移。<h3>常用快捷键</h3>按 B 单色、A 跟色、F 填充、E 擦除、V 移动。按 N 定位下一处、G 开关提示、0 在全图和细节之间切换。按 Ctrl+Z 撤销，Ctrl+Y 重做。
-<h3>05　下次接着拼</h3><span id="whereSaved">进度按作品和尺寸分别记录在「进度.json」。等到顶部显示「已写入文件」就可以复制整个文件夹。在另一台设备上打开网页后，选择复制过去的工坊文件夹。请只在一处编辑，避免两个副本进度不同。也能导入旧版 JSON，已完成层会自动补全。</span>色号为作品专用，未匹配实体拼豆品牌。
+<h3>04　看全图，找细节</h3>点「视野」选择定位倍率。鼠标在全图下也能直接拼，左下角显示附近 5 × 5 格。右键点格子取色，右键拖动或按住空格拖动平移。用滚轮或双指缩放，放大后也可拖动缩略图。点「全图」查看构图，再点「返回细节」接着拼。<p>找不到剩下的格子时点「找本色」，亮框会标出本层待拼的同色格。目标在画面外时，点方向提示可按原倍率移到最近一处。</p>
+<h3>05　检查自己的作品</h3>「拼豆」与「方块像素」共用同一份进度。点「隐藏提示」可单独看进度。「成品」展示完整示范。点总进度旁的「回看作品」，可逐层查看自己已拼的部分并导出当前画面。
+<h3>常用快捷键</h3>按 B 单色、A 跟色、F 填充、E 擦除、V 移动。按 I 取色、Q 找本色、[ 和 ] 切换待拼色。按 N 定位下一处、G 开关提示、0 在全图和细节之间切换。按 Ctrl+Z 撤销，Ctrl+Y 重做。
+<h3>06　下次接着拼</h3><span id="whereSaved">进度按作品和尺寸分别记录在「进度.json」。等到顶部显示「已写入文件」就可以复制整个文件夹。在另一台设备上打开网页后，选择复制过去的工坊文件夹。请只在一处编辑，避免两个副本进度不同。也能导入旧版 JSON，已完成层会自动补全。</span>色号为作品专用，未匹配实体拼豆品牌。
 </div>
 <div id="manage"><p id="saveWarning" role="alert" hidden></p><p id="filedesc"></p><button id="demo">导出完整示范　PNG</button><button id="one">下载本层蓝图　PNG</button><button id="all">下载整幅色号图　PNG</button><button id="mine">导出我的作品　PNG</button><button id="packArt">下载作品包　.bead.json</button><button id="backup">保存本尺寸进度　JSON</button><button id="restore">导入 JSON 进度（兼容旧版）</button><input type="file" hidden id="input" accept=".json"><button id="reset">清空本尺寸进度</button></div></dialog>
 <dialog id="linker" aria-labelledby="linktitle"><canvas id="landscape" width="768" height="210"></canvas>
@@ -67,10 +78,11 @@
 <label>长边格数<select id="length"><option>64</option><option selected>96</option><option>144</option><option>192</option></select></label>
 <label>最多颜色<select id="limit"><option>16</option><option selected>32</option><option>48</option></select></label></div></div>
 <p id="details"></p><div class="line"><button id="cancelPic" type="button">取消</button><button class="outline" id="createArt">保存到作品库并开始</button></div></form></dialog>
-<script src="程序/board.js?v=3"></script>
-<script src="程序/view.js?v=3"></script>
-<script src="程序/paint.js?v=3"></script>
-<script src="程序/controls.js?v=2"></script>
+<script src="程序/board.js?v=4"></script>
+<script src="程序/view.js?v=4"></script>
+<script src="程序/paint.js?v=4"></script>
+<script src="程序/inspection.js?v=4"></script>
+<script src="程序/controls.js?v=4"></script>
 <script src="程序/output.js?v=2"></script>
 <script src="程序/library.js?v=2"></script>
 <script src="程序/picture.js?v=2"></script>

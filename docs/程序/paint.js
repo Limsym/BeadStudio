@@ -19,8 +19,60 @@ function drawMap(inset){
  const width=Math.min(mini.width,(X-L)/scale*sx)-x,height=Math.min(mini.height,(Y-T)/scale*sy)-y
  g.beginPath();g.rect(0,0,mini.width,mini.height);g.rect(x,y,width,height)
  g.fillStyle='#0a202759';g.fill('evenodd')
+ if(spotlight&&mode===3){
+  g.fillStyle='#0927329e';g.fillRect(0,0,mini.width,mini.height)
+  g.fillStyle='#a0ffce'
+  const pad=counts[st][sel]<=50?4:1
+  for(const [i,j] of runsIn(0,0,w,h)){
+   g.fillRect(i%w*sx-pad,Math.floor(i/w)*sy-pad,(j-i+1)*sx+2*pad,sy+2*pad)
+  }
+ }
  g.strokeStyle='#15383b';g.lineWidth=8;g.strokeRect(x,y,width,height)
  g.strokeStyle='white';g.lineWidth=4;g.strokeRect(x,y,width,height)
+}
+// Trace remaining runs twice so even a single pale bead stands out against
+// light and dark areas. The hit targets stay on the original grid.
+function drawMatches(g,x1,y1,x2,y2){
+ const runs=runsIn(x1,y1,x2,y2)
+ const inset=scale>=16?30:0
+ const inView=runs.some(([i,j])=>L+(j%w+.5)*scale>=inset&&L+(i%w+.5)*scale<X&&
+  T+(Math.floor(i/w)+.5)*scale>=inset&&T+(Math.floor(i/w)+.5)*scale<Y)
+ if(!op&&!inView){
+  const target=closestTarget()
+  if(target){
+   const x=target[0]%w+(target[1]-target[0]+1)/2,y=Math.floor(target[0]/w)+.5
+   const arrow=['→','↘','↓','↙','←','↖','↑','↗'][(8+Math.round(Math.atan2(y-cy,x-cx)*4/Math.PI))%8]
+   $('outside').textContent='移到最近的 '+P[sel][0]+'　'+arrow
+   $('outside').hidden=false
+  }
+ }
+ const s=scale,sparse=counts[st][sel]<=50
+ const pad=sparse&&s<8?Math.max(1,(8-s)/2):0
+ g.save()
+ g.fillStyle='#122f37a8';g.fillRect(L,T,w*s,h*s)
+ g.beginPath()
+ for(const [i,j] of runs){
+  g.rect(L+i%w*s-pad,T+Math.floor(i/w)*s-pad,(j-i+1)*s+2*pad,s+2*pad)
+ }
+ g.lineJoin='round'
+ g.strokeStyle='#004840';g.lineWidth=sparse?5:2;g.stroke()
+ g.strokeStyle='#afffdf';g.lineWidth=sparse?3:1;g.stroke()
+ g.fillStyle=css[sel]
+ if(!pad)g.fill()
+ for(const [i,j] of runs){
+  const v=T+Math.floor(i/w)*s
+  if(pad)g.fillRect(L+i%w*s,v,(j-i+1)*s,s)
+  for(let k=i;k<=j;k++){
+   const u=L+k%w*s
+   if(s>=7||sparse&&s>=4){
+    g.strokeStyle='#0f423d99';g.lineWidth=1;g.strokeRect(u+.5,v+.5,s-1,s-1)
+   }
+   if(s>=16){
+    g.fillStyle=ink[sel];g.fillText(P[sel][0],u+s/2,v+s*.53,s-3)
+   }
+  }
+ }
+ g.restore()
 }
 function canvasCursor(){
  if(op?.pan)return 'grabbing'
@@ -32,7 +84,16 @@ function paint(){
  scale=z*fit;let S=scale,a=mode>=2&&S>=16?30:0
  let clamp=(v,W,n)=>W-2*a>=n*S?n/2:Math.max((W/2-a-6)/S,Math.min(n-(W/2-a-6)/S,v))
  cx=clamp(cx,X,w);cy=clamp(cy,Y,h);L=X/2-cx*S;T=Y/2-cy*S
+ if(!$('outside').hidden)$('outside').hidden=true
+ if(mode===3&&focus&&!op){
+  const [i,j]=focus,y=T+(Math.floor(i/w)+.5)*S
+  if(y<a||y>Y||L+(i%w+.5)*S<a||L+(j%w+.5)*S>X){
+   focus=nearbyRun()
+   updateLesson()
+  }
+ }
  drawMap(a)
+ paintInspection()
  const guiding=mode===3&&guide&&steps[st]!==filled[st]
  let g=ctx;g.clearRect(0,0,X,Y);g.save();g.shadowColor='#23423c24';g.shadowBlur=18;g.shadowOffsetY=5;g.fillStyle=mode===1?'#615256':'#fbfbf7';g.fillRect(L-2,T-2,w*S+4,h*S+4);g.restore()
  if(mode===0){
@@ -85,18 +146,14 @@ function paint(){
  for(let y=y1;y<=y2;y++)if(!(y%8)){g.moveTo(L,T+y*S);g.lineTo(L+w*S,T+y*S)}
  g.strokeStyle='#24464544';g.lineWidth=1;g.stroke()
  }
- if(mode===3&&guide&&focus&&tool<=2){
+ if(mode===3&&spotlight)drawMatches(g,x1,y1,x2,y2)
+ else if(mode===3&&guide&&focus&&tool<=2){
   const [i,j]=focus,u=L+i%w*S,v=T+Math.floor(i/w)*S
   const pad=S<8?2:1
   for(const k of [4,2]){
    g.strokeStyle=k===4?'white':'#05665a';g.lineWidth=k
    g.strokeRect(u-pad,v-pad,(j-i+1)*S+2*pad,S+2*pad)
   }
- }
- if(mode>=2&&hover>=0&&!op?.pan){
-  const x=L+hover%w*S,y=T+Math.floor(hover/w)*S
-  if(S<=7){g.strokeStyle='white';g.lineWidth=1;g.strokeRect(x-1,y-1,S+2,S+2)}
-  g.strokeStyle='#183439';g.lineWidth=S<=7?1:1.8;g.strokeRect(x,y,S,S)
  }
  if(a){
  let left=Math.max(0,L-a),top=Math.max(0,T-a)
