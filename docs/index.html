@@ -1,6 +1,6 @@
 <!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>拼豆工坊 · BeadStudio</title><meta name="description" content="逐层拼出一幅画。拼豆与方块像素随时切换，支持本地图片制版、自动保存和蓝图导出。">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cg fill='none' stroke-width='6' stroke='%232b7878'%3E%3Ccircle cx='10' cy='10' r='6'/%3E%3Ccircle cx='30' cy='10' r='6' stroke='%23f3ac6d'/%3E%3Ccircle cx='10' cy='30' r='6' stroke='%236ec2b4'/%3E%3Ccircle cx='30' cy='30' r='6'/%3E%3C/g%3E%3C/svg%3E">
-<link rel="stylesheet" href="程序/studio.css?v=2">
+<link rel="stylesheet" href="程序/studio.css?v=3">
 <body><header><div class="brand"><svg width="38" height="38" viewBox="0 0 40 40"><g fill="none" stroke-width="5.8"><circle cx="10" cy="11" r="6" stroke="#2b7878"/><circle cx="29" cy="10" r="6" stroke="#f3ac6d"/><circle cx="10" cy="30" r="6" stroke="#6ec2b4"/><circle cx="29" cy="29" r="6" stroke="#235660"/></g></svg><div><strong>拼豆工坊</strong><small id="currentWork">离线作品库</small></div></div>
 <div class="actions"><button id="library">作品库</button><button id="disk" data-state="busy">正在连接…</button><select id="size" aria-label="画板大小"></select><button id="help" aria-label="新手指南"><span>新手指南</span></button><button id="files" class="outline">存档<span>与导出</span></button></div></header>
 <main><aside id="left"><div class="summary"><div class="line"><b>总进度</b><strong id="percent"></strong></div><progress id="prog" aria-label="总进度"></progress><div class="line"><small id="total"></small><small id="saved"></small><button id="review" hidden>回看作品</button></div></div>
@@ -11,7 +11,7 @@
 <div id="work"><canvas id="canvas" aria-label="拼豆画板"></canvas></div>
 <div id="base"><div class="readout"><span id="info"></span><span id="notify" role="status" aria-atomic="true"></span></div><div class="actions zoom"><button id="minus" aria-label="缩小">−</button><button id="fit" title="全图 / 返回细节 (0)">全图</button><button id="plus" aria-label="放大">＋</button></div></div></section>
 <aside id="right"><div class="guide"><canvas id="map" width="192" height="288" title="点缩略图移动视野" hidden></canvas><div class="step"><div id="number"></div><h2 id="title"></h2></div><p id="lesson"></p>
-<button id="start" class="primary"></button>
+<div class="startRow"><button id="start" class="primary"></button><button id="zoomPref" aria-haspopup="dialog" title="设置开始拼和定位时的缩放倍率"></button></div>
 <div id="kit" hidden>
  <div class="tabs" id="brushes" role="group" aria-label="拼板工具">
   <button title="单色 (B) · 只拼所选颜色">单色</button><button title="跟色 (A) · 自动匹配经过的格子">跟色</button><button title="填充 (F) · 铺满相连的同色空格">填充</button><button title="擦除 (E) · 仅擦除本层">擦除</button><button title="移动 (V) · 也可按住空格拖动">移动</button>
@@ -21,6 +21,17 @@
 <div id="fills"><button id="bucket" title="点击色块，填满上下左右相连的同色格">区域填充</button><button id="fillColor" title="一次补齐本层选中的所有同色格">填满本色</button><button id="fillLayer" title="一次补齐当前图层，可撤销">填满本层</button></div></div>
 <div class="line heading"><b>本层色卡</b><small id="counts"></small></div><div id="colors" role="group" aria-label="本层色卡"></div>
 <div class="line next"><button id="prev">‹ 上一层</button><button id="next">下一层 ›</button></div></aside></main>
+<dialog id="zoomDialog" aria-labelledby="zoomTitle">
+ <div class="line"><h2 id="zoomTitle">定位视野</h2><button id="closeZoom" aria-label="关闭视野设置">✕</button></div>
+ <p>选择「开始拼」和「定位下一处」使用的倍率。拼板内换色始终保持当前位置和大小。选「保持当前」，定位时只移动画面。</p>
+ <div id="zoomLevels" role="group" aria-label="定位倍率">
+  <button value="0">保持当前</button><button value="1">全图 1×</button><button value="1.5">1.5×</button>
+  <button value="2">2×</button><button value="3">3×</button><button value="5">5×</button>
+ </div>
+ <label class="line" for="zoomRange">自定义倍率 <output id="zoomValue" for="zoomRange"></output></label>
+ <input id="zoomRange" type="range" min="1" max="20" step="0.1">
+ <button class="primary" id="applyZoom">应用并记住</button>
+</dialog>
 <dialog id="viewer" aria-labelledby="viewTitle">
  <div class="line"><div><small id="viewStats"></small><h2 id="viewTitle"></h2></div><button id="closeView" aria-label="返回拼板">✕</button></div>
  <div id="frame"></div>
@@ -56,9 +67,9 @@
 <label>长边格数<select id="length"><option>64</option><option selected>96</option><option>144</option><option>192</option></select></label>
 <label>最多颜色<select id="limit"><option>16</option><option selected>32</option><option>48</option></select></label></div></div>
 <p id="details"></p><div class="line"><button id="cancelPic" type="button">取消</button><button class="outline" id="createArt">保存到作品库并开始</button></div></form></dialog>
-<script src="程序/board.js?v=2"></script>
-<script src="程序/view.js?v=2"></script>
-<script src="程序/paint.js?v=2"></script>
+<script src="程序/board.js?v=3"></script>
+<script src="程序/view.js?v=3"></script>
+<script src="程序/paint.js?v=3"></script>
 <script src="程序/controls.js?v=2"></script>
 <script src="程序/output.js?v=2"></script>
 <script src="程序/library.js?v=2"></script>

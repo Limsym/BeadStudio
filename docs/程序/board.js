@@ -206,7 +206,7 @@ function chooseColor(c){
  if(mode!==3){locate();return}
  focus=nearbyRun()
  ui();rememberView()
- if(!focus&&z>1&&scale>=12)note(P[c][0]+' 在画面外，点「定位下一处」')
+ if(!focus&&z>1)note(P[c][0]+' 在画面外，点「定位下一处」')
 }
 function ui(){
  const done=filled.reduce((a,b)=>a+b,0),remaining=steps[st]-filled[st]
@@ -247,7 +247,7 @@ function ui(){
 }
 function updateLesson(remaining=steps[st]-filled[st],done=filled.reduce((a,b)=>a+b,0),color=P[sel][0]+' '+P[sel][1]){
  let lesson=lessons[st][1]
- if(mode===3&&focus&&tool<=2&&guide&&z*fit>=10){
+ if(mode===3&&focus&&tool<=2&&guide){
   let [f,j]=focus,x=f%w+1,y=Math.floor(f/w)+1
   if(tool===2)lesson='点第 '+y+' 行、第 '+x+' 列的绿框，填满相连的 '+color+'。'
   else lesson='第 '+y+' 行，第 '+x+(j===f?' 列。点绿框放一颗':' 至 '+(j%w+1)+' 列。沿绿框拖动，放 '+(j-f+1)+' 颗')+' '+color+'。'
@@ -271,8 +271,9 @@ function runsIn(left,top,right,bottom,limit=w){
  return runs
 }
 function nearbyRun(anchor){
- if(z<=1||scale<12||!counts[st][sel])return null
- const left=Math.max(0,Math.ceil((32-L)/scale)),top=Math.max(0,Math.ceil((32-T)/scale))
+ if(!scale||!counts[st][sel])return null
+ const inset=scale>=16?32:0
+ const left=Math.max(0,Math.ceil((inset-L)/scale)),top=Math.max(0,Math.ceil((inset-T)/scale))
  const right=Math.min(w,Math.floor((X-L)/scale)),bottom=Math.min(h,Math.floor((Y-T)/scale))
  const x=anchor==null?cx:anchor%w,y=anchor==null?cy:Math.floor(anchor/w)
  let best=null,distance=Infinity
@@ -294,9 +295,9 @@ function locate(){
  setMode(3);guide=true
  if(tool>=3)tool=0
  // Split long rows so both ends of the instruction fit on screen.
- const sc=Math.min(54,Math.max(fit,32))
+ const sc=fit*locateScale()
  const runs=runsIn(0,0,w,h,Math.max(1,Math.floor((X-76)/sc)))
- let k=focus&&z>1?runs.findIndex(([i,j])=>focus[0]>=i&&focus[0]<=j):-1
+ let k=focus?runs.findIndex(([i,j])=>focus[0]>=i&&focus[0]<=j):-1
  focus=runs[(k+1)%runs.length]
  const [a,b]=focus
  z=Math.max(1,sc/fit)
@@ -306,7 +307,7 @@ function locate(){
 }
 function status(){
  const isHover=hover>=0&&mode>=2&&o[hover]===st&&(mode===2||m[hover]||guide)
- const target=mode===3&&tool<=2&&guide&&focus&&z*fit>=10?focus:null
+ const target=mode===3&&tool<=2&&guide&&focus?focus:null
  const index=isHover?hover:target?.[0]
  let text=['作品参考','成品示范 · '+colorCount+' 色',solo?'仅本层 · 放大看色号':'本层蓝图 · 下层淡显',
   steps[st]===filled[st]?'本层已完成 · '+fmt(steps[st])+' 颗':guide?(z*fit<10&&tool!==2?smallBoardHint():pixel?'实色为已拼 · 色号为提示':'方格为提示 · 圆豆已拼'):'已拼至本层 · 提示关闭'][mode]

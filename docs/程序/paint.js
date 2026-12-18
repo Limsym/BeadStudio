@@ -85,8 +85,14 @@ function paint(){
  for(let y=y1;y<=y2;y++)if(!(y%8)){g.moveTo(L,T+y*S);g.lineTo(L+w*S,T+y*S)}
  g.strokeStyle='#24464544';g.lineWidth=1;g.stroke()
  }
- if(mode===3&&guide&&focus&&tool<=2&&S>=10){let [i,j]=focus;let u=L+i%w*S,v=T+Math.floor(i/w)*S
- for(let k of [4,2]){g.strokeStyle=k===4?'white':'#05665a';g.lineWidth=k;g.strokeRect(u-1,v-1,(j-i+1)*S+2,S+2)}}
+ if(mode===3&&guide&&focus&&tool<=2){
+  const [i,j]=focus,u=L+i%w*S,v=T+Math.floor(i/w)*S
+  const pad=S<8?2:1
+  for(const k of [4,2]){
+   g.strokeStyle=k===4?'white':'#05665a';g.lineWidth=k
+   g.strokeRect(u-pad,v-pad,(j-i+1)*S+2*pad,S+2*pad)
+  }
+ }
  if(mode>=2&&hover>=0&&!op?.pan){
   const x=L+hover%w*S,y=T+Math.floor(hover/w)*S
   if(S<=7){g.strokeStyle='white';g.lineWidth=1;g.strokeRect(x-1,y-1,S+2,S+2)}

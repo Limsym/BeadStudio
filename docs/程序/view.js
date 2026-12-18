@@ -1,12 +1,65 @@
 // Keep the drawing camera independent of the full-size reference and demo.
 let drawingView=null, detailView=null, viewTimer=0
+const zoomKey='BeadStudio:locateZoom'
+// Zero means keep the current camera scale. Other values are relative to fit.
+let locateZoom=2,pendingZoom
+try{
+ const raw=localStorage.getItem(zoomKey)
+ if(raw==='0'||(+raw>=1&&+raw<=20))locateZoom=+raw
+}catch{}
+function zoomLabel(){
+ const label=locateZoom?'视野 '+locateZoom+'×':'保持当前'
+ $('zoomPref').textContent=label
+ $('zoomPref').setAttribute('aria-label','定位视野 · '+label)
+}
+function selectZoom(value){
+ pendingZoom=value
+ const buttons=[...$('zoomLevels').children]
+ active('zoomLevels',buttons.findIndex(b=>+b.value===value))
+ $('zoomRange').value=value||z
+ $('zoomValue').textContent=value?value+'×':'保持当前'
+}
+function locateScale(){
+ return locateZoom?Math.max(1,Math.min(locateZoom,54/fit)):z
+}
+$('zoomPref').onclick=()=>{
+ if(op)return
+ const max=Math.max(1,Math.min(20,Math.floor(540/fit)/10))
+ $('zoomRange').max=max
+ for(const b of $('zoomLevels').children)b.disabled=+b.value>max
+ selectZoom(Math.min(locateZoom,max))
+ $('zoomDialog').showModal()
+}
+for(const b of $('zoomLevels').children)b.onclick=()=>selectZoom(+b.value)
+$('zoomRange').oninput=e=>selectZoom(+e.target.value)
+$('closeZoom').onclick=()=>$('zoomDialog').close()
+$('applyZoom').onclick=()=>{
+ locateZoom=pendingZoom
+ zoomLabel()
+ $('zoomDialog').close()
+ if(mode>=2&&locateZoom){
+  if(z>1&&locateZoom===1)detailView=camera()
+  z=locateScale()
+  if(focus){
+   cx=focus[0]%w+(focus[1]-focus[0]+1)/2
+   cy=Math.floor(focus[0]/w)+.5
+  }
+  viewChanged()
+ }
+ try{localStorage.setItem(zoomKey,String(locateZoom))}
+ catch{note('本次已应用，浏览器未能记住倍率')}
+}
+zoomLabel()
 function camera(){
- return {x:cx,y:cy,cell:z>1?z*fit:0}
+ return {x:cx,y:cy,zoom:z,cell:z>1?z*fit:0}
 }
 function applyCamera(view){
  const valid=view&&Number.isFinite(view.x)&&Number.isFinite(view.y)&&
   view.x>=0&&view.x<=w&&view.y>=0&&view.y<=h&&Number.isFinite(view.cell)&&view.cell>0
- z=valid?Math.max(1,Math.min(54,view.cell)/fit):1
+ // New snapshots keep the same fraction of the image visible on resize.
+ // Existing snapshots stored only the cell size in CSS pixels.
+ const ratio=valid&&Number.isFinite(view.zoom)?view.zoom:view?.cell/fit
+ z=valid?Math.max(1,Math.min(54/fit,ratio)):1
  cx=z===1?w/2:view.x
  cy=z===1?h/2:view.y
  hover=-1
@@ -85,19 +138,19 @@ function viewChanged(){
  rememberView()
 }
 function bounds(refresh=true){
- let r=$('work').getBoundingClientRect(),cellSize=z>1?z*fit:0
+ let r=$('work').getBoundingClientRect()
  X=r.width;Y=r.height
  let dpi=Math.min(2,devicePixelRatio||1)
  cvs.width=Math.round(X*dpi);cvs.height=Math.round(Y*dpi)
  ctx.setTransform(dpi,0,0,dpi,0,0)
  fit=Math.max(.25,Math.min((X-42)/w,(Y-36)/h))
- if(cellSize)z=Math.max(1,cellSize/fit)
+ if(z>1)z=Math.max(1,Math.min(z,54/fit))
  if(w&&refresh){updateLesson();status();draw()}
 }
 function zoom(f,x=X/2,y=Y/2){
  const old=z
  z=Math.max(1,Math.min(Math.max(1,54/fit),z*f))
- if(z===1&&old>1)detailView={x:cx,y:cy,cell:old*fit}
+ if(z===1&&old>1)detailView={x:cx,y:cy,zoom:old,cell:old*fit}
  const q=(1/old-1/z)/fit
  cx+=(x-X/2)*q;cy+=(y-Y/2)*q
  viewChanged()
