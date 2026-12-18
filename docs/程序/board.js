@@ -1,6 +1,6 @@
 const $=id=>document.getElementById(id), cvs=$('canvas'),ctx=cvs.getContext('2d'),ref=new Image(),pad=n=>('0'+n).slice(-2),fmt=n=>n.toLocaleString('en-US'), decode=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0)),encode=a=>{let t='';for(let i=0;i<a.length;i+=16384)t+=String.fromCharCode(...a.subarray(i,i+16384));return btoa(t)}, make=(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h})
 const online=/^https?:$/.test(location.protocol)
-let pixel=false
+let pixel=false,spotlight=false,pendingOnly=false
 try{pixel=localStorage.getItem('BeadStudio:style')==='pixel'}catch{}
 function styleChange(value,initial=false){
  pixel=value;active('styles',pixel?1:0)
@@ -97,6 +97,7 @@ function selectLayer(s){st=s;d=layers[s];m=marks[s];o=d.map(c=>c===255?0:s)}
 function topAt(i,k,placed){for(let j=k;j>0;j--)if(layers[j][i]!==255&&(!placed||marks[j][i]))return layers[j][i];return 255}
 function load(index,custom){
  clearNote()
+ spotlight=false
  clearTimeout(viewTimer);viewTimer=0
  let b=ART.boards[index];$('size').value=index;w=b.w;h=b.h;key=sizeID(b)
  layers=[null,...b.layers.map(decode)];marks=layers.map(q=>q&&new Uint8Array(q.length))
@@ -146,8 +147,8 @@ function stage(s){
  selectLayer(s);pick()
  if(tool===3||tool===4)tool=0
  guide=steps[st]!==filled[st]
- detailView=null
- home();save();ui()
+ focus=null;hover=-1
+ save();ui()
  revealInList($('layers'),$('layers').children[s-1])
 }
 function switchTo(i){
@@ -169,6 +170,11 @@ function active(id,n){
 let paletteLayer=null,paletteStyle=null,lastSelection=-1
 function updatePalette(){
  const wrap=$('colors')
+ const filtering=pendingOnly&&filled[st]<steps[st]
+ wrap.classList.toggle('pending',filtering)
+ $('pendingOnly').disabled=filled[st]===steps[st]
+ $('pendingOnly').classList.toggle('on',filtering)
+ $('pendingOnly').setAttribute('aria-pressed',filtering)
  // Reuse the buttons (including keyboard focus and scroll) across strokes.
  if(paletteLayer!==d||paletteStyle!==pixel){
   paletteLayer=d;paletteStyle=pixel;lastSelection=-1
@@ -216,7 +222,11 @@ function ui(){
  $('review').hidden=done===0
  $('saved').hidden=done>0
  active('layers',st-1);active('modes',mode);active('brushes',tool)
- for(const [id,on] of [['solo',solo],['hide',!guide]]){
+ if(!remaining||tool!==0||!guide)spotlight=false
+ $('spot').hidden=mode!==3
+ $('spot').disabled=!remaining
+ $('spot').textContent=spotlight?'退出查找':'找本色'
+ for(const [id,on] of [['solo',solo],['hide',!guide],['spot',spotlight]]){
   $(id).classList.toggle('on',on)
   $(id).setAttribute('aria-pressed',on)
  }
@@ -252,6 +262,7 @@ function updateLesson(remaining=steps[st]-filled[st],done=filled.reduce((a,b)=>a
   if(tool===2)lesson='点第 '+y+' 行、第 '+x+' 列的绿框，填满相连的 '+color+'。'
   else lesson='第 '+y+' 行，第 '+x+(j===f?' 列。点绿框放一颗':' 至 '+(j%w+1)+' 列。沿绿框拖动，放 '+(j-f+1)+' 颗')+' '+color+'。'
  }
+ if(mode===3&&spotlight)lesson='亮框标出剩余的 '+fmt(counts[st][sel])+' 颗 '+color+'。切换色卡可继续查找。'
  if(!remaining)lesson=done===total?'全部 '+fmt(total)+' 颗已拼好。可以在「存档与导出」保存你的作品。':'本层 '+fmt(steps[st])+' 颗已拼好。点「回看作品」欣赏画面，或继续下一层。'
  $('lesson').textContent=lesson
  $('lesson').title=lesson
@@ -276,12 +287,27 @@ function nearbyRun(anchor){
  const left=Math.max(0,Math.ceil((inset-L)/scale)),top=Math.max(0,Math.ceil((inset-T)/scale))
  const right=Math.min(w,Math.floor((X-L)/scale)),bottom=Math.min(h,Math.floor((Y-T)/scale))
  const x=anchor==null?cx:anchor%w,y=anchor==null?cy:Math.floor(anchor/w)
+ return nearestRun(runsIn(left,top,right,bottom),x,y)
+}
+function nearestRun(runs,x,y){
  let best=null,distance=Infinity
- for(const [i,j] of runsIn(left,top,right,bottom)){
+ for(const [i,j] of runs){
   const gap=Math.hypot(Math.max(0,i%w-x,x-j%w),Math.floor(i/w)-y)
   if(gap<distance){distance=gap;best=[i,j]}
  }
  return best
+}
+function closestTarget(){
+ return nearestRun(runsIn(0,0,w,h,Math.max(1,Math.floor((X-76)/scale))),cx,cy)
+}
+$('outside').onclick=()=>{
+ if(op||!spotlight||mode!==3)return
+ const target=closestTarget()
+ if(!target)return
+ focus=target
+ cx=target[0]%w+(target[1]-target[0]+1)/2
+ cy=Math.floor(target[0]/w)+.5
+ clearNote();viewChanged()
 }
 function locate(){
  if(op)return
@@ -305,7 +331,7 @@ function locate(){
  hover=-1
  ui();rememberView()
 }
-function status(){
+function status(pointerOnly=false){
  const isHover=hover>=0&&mode>=2&&o[hover]===st&&(mode===2||m[hover]||guide)
  const target=mode===3&&tool<=2&&guide&&focus?focus:null
  const index=isHover?hover:target?.[0]
@@ -315,7 +341,8 @@ function status(){
   const end=!isHover&&target[1]!==index?'–'+(target[1]%w+1):''
   text=(1+Math.floor(index/w))+' 行 · '+(index%w+1)+end+' 列　'+P[d[index]][0]+' '+P[d[index]][1]
  }
- $('info').textContent=text
+ if($('info').textContent!==text)$('info').textContent=text
+ if(pointerOnly)return
  $('fit').textContent=z>1?Math.round(z*100)+'% · 全图':detailView?'返回细节':'全图'
  $('fit').disabled=z===1&&!detailView
  $('minus').disabled=z<=1

@@ -7,7 +7,7 @@ const path=require('node:path')
 const {gunzipSync}=require('node:zlib')
 const preview=require('../docs/preview.json')
 const art=JSON.parse(gunzipSync(Buffer.from(Object.values(preview)[0],'base64')))
-const scripts=['board','view','paint','controls','web'].map(name=>
+const scripts=['board','view','paint','inspection','controls','web'].map(name=>
  fs.readFileSync(path.join(__dirname,'../docs/程序',name+'.js'),'utf8')
 ).join('\n;\n')
 
@@ -155,6 +155,72 @@ test('locate accepts fit, presets, custom magnification and the current scale',(
  assert.ok(run('Math.abs(z-previous)<.0001'))
  run('home();applyCamera(storedView)')
  assert.ok(run('Math.abs(z-previous)<.0001'))
+})
+
+test('pointer inspection coalesces events without redrawing the artwork',()=>{
+ const run=studio()
+ run(`
+  setMode(3);nearCenter()
+  let frames=[],inspected=[],repaints=0
+  raf=0;requestAnimationFrame=f=>frames.push(f)
+  paintInspection=()=>inspected.push(detailIndex())
+  paint=()=>repaints++
+  inspectCell(4);inspectCell(5);inspectCell(5);inspectCell(6)
+ `)
+ assert.equal(run('frames.length'),1)
+ run('frames.shift()();inspectCell(6)')
+ assert.ok(run('inspected.length===1&&inspected[0]===6&&!frames.length&&!repaints'))
+})
+
+test('right click samples the active layer without drawing, right drag only pans',()=>{
+ const run=studio()
+ run(`
+  setMode(3);nearCenter()
+  const start=JSON.stringify(camera()),other=d.findIndex(c=>c!==sel)
+  function right(i){return {...pointer(1,L+(i%w+.5)*scale,T+(Math.floor(i/w)+.5)*scale),pointerType:'mouse',button:2}}
+  const p=right(other);beginStroke(p);endStroke(p)
+ `)
+ assert.ok(run('sel===d[other]&&JSON.stringify(camera())===start&&!historyBack.length'))
+ run(`
+  z=4;nearCenter()
+  let x=cx,y=cy,chosen=sel
+  let r=right(w/2+w*h/2)
+  beginStroke(r);moveStroke({...r,offsetX:r.offsetX+26});endStroke(r)
+ `)
+ assert.ok(run('cx<x&&cy===y&&sel===chosen&&!historyBack.length'))
+ run('stage(5);chosen=sel;sampleColor(d.indexOf(255))')
+ assert.ok(run('sel===chosen&&!historyBack.length&&$("notify").textContent.includes("没有本层")'))
+})
+
+test('finding three rare cells, cycling colours and returning from another layer preserve zoom',()=>{
+ const run=studio()
+ run(`
+  setMode(3);z=3;cx=cy=20;nearCenter()
+  const rare=P.findIndex(c=>c[0]==='D7')
+  chooseColor(rare);$('spot').onclick()
+ `)
+ assert.ok(run('spotlight&&counts[1][rare]===3&&focus===null&&z===3'))
+ run('$("outside").onclick();nearCenter()')
+ assert.ok(run('focus&&d[focus[0]]===rare&&z===3&&!historyBack.length'))
+ run('const view=JSON.stringify(camera());cycleColor(1);cycleColor(-1)')
+ assert.ok(run('sel===rare&&view===JSON.stringify(camera())'))
+ run('bulk(false);cycleColor(-1)')
+ assert.ok(run('sel!==rare&&counts[1][rare]===0'))
+ run('stage(5);rewind(historyBack,forward)')
+ assert.ok(run('st===1&&sel===rare&&counts[1][rare]===3&&view===JSON.stringify(camera())'))
+})
+
+test('navigator dragging is confined to its pointer and never changes a bead',()=>{
+ const run=studio()
+ run(`
+  locate();nearCenter()
+  const map=$('map'),event={pointerId:5,button:0,clientX:160,clientY:40}
+  map.getBoundingClientRect=()=>({left:100,top:10,width:120,height:120})
+  map.onpointerdown(event);map.onpointermove({...event,pointerId:6,clientY:120})
+ `)
+ assert.ok(run('cx===w/2&&cy===h/4&&z===2'))
+ run('map.onpointermove({...event,clientX:1200});map.onpointercancel(event);map.onpointermove(event)')
+ assert.ok(run('cx===w&&navigating===null&&!historyBack.length&&filled[st]===0'))
 })
 
 test('a stale tab cannot overwrite a newer saved book',()=>{

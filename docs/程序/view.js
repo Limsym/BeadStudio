@@ -141,11 +141,17 @@ function bounds(refresh=true){
  let r=$('work').getBoundingClientRect()
  X=r.width;Y=r.height
  let dpi=Math.min(2,devicePixelRatio||1)
- cvs.width=Math.round(X*dpi);cvs.height=Math.round(Y*dpi)
- ctx.setTransform(dpi,0,0,dpi,0,0)
+ for(const surface of [cvs,$('overlay')]){
+  surface.width=Math.round(X*dpi);surface.height=Math.round(Y*dpi)
+  surface.getContext('2d').setTransform(dpi,0,0,dpi,0,0)
+ }
  fit=Math.max(.25,Math.min((X-42)/w,(Y-36)/h))
  if(z>1)z=Math.max(1,Math.min(z,54/fit))
- if(w&&refresh){updateLesson();status();draw()}
+ if(w&&refresh){
+  updateLesson();status();draw()
+  revealInList($('layers'),$('layers').children[st-1])
+  revealInList($('colors'),$('colors').querySelector('.on'))
+ }
 }
 function zoom(f,x=X/2,y=Y/2){
  const old=z
