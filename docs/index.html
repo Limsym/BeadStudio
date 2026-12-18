@@ -2,29 +2,44 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cg fill='none' stroke-width='6' stroke='%232b7878'%3E%3Ccircle cx='10' cy='10' r='6'/%3E%3Ccircle cx='30' cy='10' r='6' stroke='%23f3ac6d'/%3E%3Ccircle cx='10' cy='30' r='6' stroke='%236ec2b4'/%3E%3Ccircle cx='30' cy='30' r='6'/%3E%3C/g%3E%3C/svg%3E">
 <link rel="stylesheet" href="程序/studio.css">
 <body><header><div class="brand"><svg width="38" height="38" viewBox="0 0 40 40"><g fill="none" stroke-width="5.8"><circle cx="10" cy="11" r="6" stroke="#2b7878"/><circle cx="29" cy="10" r="6" stroke="#f3ac6d"/><circle cx="10" cy="30" r="6" stroke="#6ec2b4"/><circle cx="29" cy="29" r="6" stroke="#235660"/></g></svg><div><strong>拼豆工坊</strong><small id="currentWork">离线作品库</small></div></div>
-<div class="actions"><button id="library">▦　作品库</button><button id="disk" data-state="busy">正在连接…</button><select id="size" aria-label="画板大小"></select><button id="help">新手指南</button><button id="files" class="outline">存档与导出</button></div></header>
-<main><aside id="left"><div class="summary"><div class="line"><b>总进度</b><strong id="percent"></strong></div><progress id="prog"></progress><div class="line"><small id="total"></small><small id="saved"></small></div></div>
+<div class="actions"><button id="library">作品库</button><button id="disk" data-state="busy">正在连接…</button><select id="size" aria-label="画板大小"></select><button id="help" aria-label="新手指南"><span>新手指南</span></button><button id="files" class="outline">存档<span>与导出</span></button></div></header>
+<main><aside id="left"><div class="summary"><div class="line"><b>总进度</b><strong id="percent"></strong></div><progress id="prog" aria-label="总进度"></progress><div class="line"><small id="total"></small><small id="saved"></small><button id="review" hidden>回看作品</button></div></div>
 <div class="line heading"><b>绘制图层</b><button id="solo" title="蓝图和拼板中隐藏其他层">只看本层</button></div>
 <div id="layers"></div><div id="foot">逐层叠画，选中前层会隐藏后续层。</div></aside>
-<section><div id="top"><div class="tabs" id="modes"><button>原画</button><button>成品</button><button>蓝图</button><button>拼板</button></div>
-<div class="tabs" id="styles" role="group" aria-label="画面风格"><button id="round" aria-pressed="true" class="on">拼豆</button><button id="square" aria-pressed="false">方块像素</button></div><div class="actions" id="history"><button id="undo" title="撤销 Ctrl+Z" aria-label="撤销">↶</button><button id="redo" title="重做 Ctrl+Y" aria-label="重做">↷</button></div></div>
-<div id="work"><canvas id="canvas" aria-label="拼豆画板"></canvas><div id="notify"></div></div>
-<div id="base"><span id="info"></span><div class="actions zoom"><button id="minus" aria-label="缩小">−</button><button id="fit" title="恢复全图">全图</button><button id="plus" aria-label="放大">＋</button></div></div></section>
-<aside id="right"><div class="guide"><canvas id="map" width="192" height="288" title="点缩略图移动视野" hidden></canvas><div id="number"></div><h2 id="title"></h2><p id="lesson"></p>
+<section><div id="top"><div class="tabs" id="modes" role="group" aria-label="视图"><button>原画</button><button>成品</button><button>蓝图</button><button>拼板</button></div>
+<div class="tabs" id="styles" role="group" aria-label="画面风格"><button id="round" aria-pressed="true" class="on">拼豆</button><button id="square" aria-pressed="false">方块像素</button></div><div class="actions" id="history"><button id="undo" title="撤销 Ctrl+Z" aria-label="撤销"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5 3 11l6 6M3 11h11q7 0 7 8"/></svg></button><button id="redo" title="重做 Ctrl+Y" aria-label="重做"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 6 6-6 6m6-6H10q-7 0-7 8"/></svg></button></div></div>
+<div id="work"><canvas id="canvas" aria-label="拼豆画板"></canvas></div>
+<div id="base"><div class="readout"><span id="info"></span><span id="notify" role="status" aria-atomic="true"></span></div><div class="actions zoom"><button id="minus" aria-label="缩小">−</button><button id="fit" title="全图 / 返回细节 (0)">全图</button><button id="plus" aria-label="放大">＋</button></div></div></section>
+<aside id="right"><div class="guide"><canvas id="map" width="192" height="288" title="点缩略图移动视野" hidden></canvas><div class="step"><div id="number"></div><h2 id="title"></h2></div><p id="lesson"></p>
 <button id="start" class="primary"></button>
-<div id="fills"><button id="bucket" title="点击色块，填满上下左右相连的同色格">区域填充</button><button id="fillColor" title="一次补齐本层选中的所有同色格">填满本色</button><button id="fillLayer" title="一次补齐当前图层，可撤销">填满本层</button></div><div id="kit"><div class="tabs" id="brushes"><button title="按所选色号连续拖动">单色</button><button title="点击或拖动，自动匹配格子颜色">跟色</button><button title="一次铺满相连的同色区域">填充</button><button title="仅擦除本层">擦除</button><button>移动</button></div>
-<div class="line"><span id="hint"></span><button id="hide">隐藏提示</button></div></div></div>
-<div class="line heading"><b>本层色卡</b><small id="counts"></small></div><div id="colors"></div>
+<div id="kit" hidden>
+ <div class="tabs" id="brushes" role="group" aria-label="拼板工具">
+  <button title="单色 (B) · 只拼所选颜色">单色</button><button title="跟色 (A) · 自动匹配经过的格子">跟色</button><button title="填充 (F) · 铺满相连的同色空格">填充</button><button title="擦除 (E) · 仅擦除本层">擦除</button><button title="移动 (V) · 也可按住空格拖动">移动</button>
+ </div>
+ <div class="line"><span id="hint"></span><button id="hide" title="开关拼板提示 (G)">隐藏提示</button></div>
+</div>
+<div id="fills"><button id="bucket" title="点击色块，填满上下左右相连的同色格">区域填充</button><button id="fillColor" title="一次补齐本层选中的所有同色格">填满本色</button><button id="fillLayer" title="一次补齐当前图层，可撤销">填满本层</button></div></div>
+<div class="line heading"><b>本层色卡</b><small id="counts"></small></div><div id="colors" role="group" aria-label="本层色卡"></div>
 <div class="line next"><button id="prev">‹ 上一层</button><button id="next">下一层 ›</button></div></aside></main>
-<dialog id="modal"><div class="line"><h2 id="caption"></h2><button id="close" aria-label="关闭">✕</button></div>
+<dialog id="viewer" aria-labelledby="viewTitle">
+ <div class="line"><div><small id="viewStats"></small><h2 id="viewTitle"></h2></div><button id="closeView" aria-label="返回拼板">✕</button></div>
+ <div id="frame"></div>
+ <div class="line" id="timeline">
+  <button id="earlier" aria-label="回看上一层">‹</button>
+  <label><span id="viewLayer"></span><input id="through" type="range" min="1" aria-label="叠加至第几层"></label>
+  <button id="later" aria-label="回看下一层">›</button>
+ </div>
+ <div class="line viewActions"><button id="resume">继续创作</button><button id="exportView" class="primary">导出当前画面 PNG</button></div>
+</dialog>
+<dialog id="modal" aria-labelledby="caption"><div class="line"><h2 id="caption"></h2><button id="close" aria-label="关闭">✕</button></div>
 <div id="how">
 <h3>01　先看构图</h3>从「作品库」切换作品，或用自己的图片生成单层拼图。先对照「原画」和「成品」，再点图层看蓝图。
 <h3>02　像 Photoshop 一样叠画</h3>分层作品可以从背景开始，一层一层增加前景。点左侧图层时只显示到这一层，点「只看本层」可单独查看。擦掉上层会露出下层。同一格可以在不同层重复使用，总进度累计各层的豆数。
-<h3>03　选择填充方式</h3>点「区域填充」再点一块颜色，一次铺满上下左右相连的同色空格。点色卡选色后，「填满本色」会补齐本层所有同色格。点「填满本层」可跳过大块铺色。每次填充可一步撤销。喜欢手动拼时，点击「开始拼」，按绿框从左向右拖，或用「跟色」跨色绘制。
-<h3>04　检查自己的作品</h3>「拼豆」与「方块像素」共用同一份进度。成品、拼板和导出的作品随风格切换。带色号的格子是提示。点「隐藏提示」可单独看进度。「成品」始终展示完整示范。滚轮或 ＋/− 缩放，按住空格拖动或选移动工具平移。放大后也可以点击右侧缩略图跳转。按 Ctrl+Z 撤销，Ctrl+Y 重做。
+<h3>03　选择填充方式</h3>点「区域填充」再点一块颜色，一次铺满上下左右相连的同色空格。在拼板点色卡可以原地换色，点「定位下一处」跳到待拼格。「填满本色」会补齐本层所有同色格。点「填满本层」可跳过大块铺色。每次填充可一步撤销。喜欢手动拼时，点击「开始拼」，按绿框从左向右拖，或用「跟色」跨色绘制。
+<h3>04　检查自己的作品</h3>「拼豆」与「方块像素」共用同一份进度。成品、拼板和导出的作品随风格切换。带色号的格子是提示。点「隐藏提示」可单独看进度。「成品」始终展示完整示范。点总进度旁的「回看作品」，可逐层查看自己已拼的部分并导出当前画面。滚轮或 ＋/− 缩放，按住空格拖动或选移动工具平移。放大后点缩略图跳转，点「全图」查看，再点「返回细节」接着拼。手机上可以双指缩放和平移。<h3>常用快捷键</h3>按 B 单色、A 跟色、F 填充、E 擦除、V 移动。按 N 定位下一处、G 开关提示、0 在全图和细节之间切换。按 Ctrl+Z 撤销，Ctrl+Y 重做。
 <h3>05　下次接着拼</h3><span id="whereSaved">进度按作品和尺寸分别记录在「进度.json」。等到顶部显示「已写入文件」就可以复制整个文件夹。在另一台设备上打开网页后，选择复制过去的工坊文件夹。请只在一处编辑，避免两个副本进度不同。也能导入旧版 JSON，已完成层会自动补全。</span>色号为作品专用，未匹配实体拼豆品牌。
 </div>
-<div id="manage"><p id="filedesc"></p><button id="demo">导出完整示范　PNG</button><button id="one">下载本层蓝图　PNG</button><button id="all">下载整幅色号图　PNG</button><button id="mine">导出我的作品　PNG</button><button id="packArt">下载作品包　.bead.json</button><button id="backup">保存本尺寸进度　JSON</button><button id="restore">导入 JSON 进度（兼容旧版）</button><input type="file" hidden id="input" accept=".json"><button id="reset">清空本尺寸进度</button></div></dialog>
+<div id="manage"><p id="saveWarning" role="alert" hidden></p><p id="filedesc"></p><button id="demo">导出完整示范　PNG</button><button id="one">下载本层蓝图　PNG</button><button id="all">下载整幅色号图　PNG</button><button id="mine">导出我的作品　PNG</button><button id="packArt">下载作品包　.bead.json</button><button id="backup">保存本尺寸进度　JSON</button><button id="restore">导入 JSON 进度（兼容旧版）</button><input type="file" hidden id="input" accept=".json"><button id="reset">清空本尺寸进度</button></div></dialog>
 <dialog id="linker" aria-labelledby="linktitle"><canvas id="landscape" width="768" height="210"></canvas>
 <div class="tag">拼豆工坊　 /　 离线作品库</div><h2 id="linktitle">打开你的工坊</h2>
 <p id="linkdesc">把包含此网页的 <b>拼豆工坊</b> 文件夹拖到这里，或点下方按钮选择。授权后可以读取作品、添加图纸和自动保存进度。</p>
@@ -41,5 +56,5 @@
 <label>长边格数<select id="length"><option>64</option><option selected>96</option><option>144</option><option>192</option></select></label>
 <label>最多颜色<select id="limit"><option>16</option><option selected>32</option><option>48</option></select></label></div></div>
 <p id="details"></p><div class="line"><button id="cancelPic" type="button">取消</button><button class="outline" id="createArt">保存到作品库并开始</button></div></form></dialog>
-<script src="程序/board.js"></script><script src="程序/paint.js"></script><script src="程序/output.js"></script><script src="程序/library.js"></script><script src="程序/picture.js"></script><script src="程序/web.js"></script><script src="程序/session.js"></script>
+<script src="程序/board.js"></script><script src="程序/view.js"></script><script src="程序/paint.js"></script><script src="程序/controls.js"></script><script src="程序/output.js"></script><script src="程序/library.js"></script><script src="程序/picture.js"></script><script src="程序/web.js"></script><script src="程序/session.js"></script>
 </body></html>

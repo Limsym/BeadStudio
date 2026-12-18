@@ -1,0 +1,133 @@
+// Run with node --test tests/studio.test.cjs. No browser or packages required.
+const test=require('node:test')
+const assert=require('node:assert/strict')
+const vm=require('node:vm')
+const fs=require('node:fs')
+const path=require('node:path')
+const {gunzipSync}=require('node:zlib')
+const preview=require('../docs/preview.json')
+const art=JSON.parse(gunzipSync(Buffer.from(Object.values(preview)[0],'base64')))
+const scripts=['board','view','paint','controls','web'].map(name=>
+ fs.readFileSync(path.join(__dirname,'../docs/程序',name+'.js'),'utf8')
+).join('\n;\n')
+
+// Exercise the site's classic scripts with a minimal DOM. Rendering and layout
+// are covered separately by the manual browser checks in the README.
+function studio(index=1){
+ const noop=()=>{}
+ const nodes=new Map(),storage=new Map()
+ function element(){
+  return {children:[],dataset:{},style:{},classList:{toggle:noop},addEventListener:noop,setPointerCapture:noop,
+   append(...nodes){this.children.push(...nodes);this.lastChild=nodes.at(-1)},replaceChildren(){this.children=[]},
+   setAttribute:noop,
+   getBoundingClientRect:()=>({width:375,height:340}),querySelector:element,
+   getContext:()=>({fillRect:noop,setTransform:noop,drawImage:noop})}
+ }
+ const context=vm.createContext({
+  art,index,atob,btoa,Image:class {},Option:class {},devicePixelRatio:1,location:{protocol:'https:'},
+  document:{addEventListener:noop,createElement:element,getElementById(id){
+   if(!nodes.has(id))nodes.set(id,element())
+   return nodes.get(id)
+  }},
+  window:{addEventListener:noop},requestAnimationFrame:()=>1,setTimeout:()=>1,clearTimeout:noop,
+  localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)}
+ })
+ const run=code=>vm.runInContext(code,context)
+ run(scripts)
+ run(`
+  let loading=false, ready=true, book={works:{}}
+  function save(){snapshots[key]=snapshot()}
+  function encodeBook(){return JSON.stringify(book)}
+  ui=()=>{}
+  bead=()=>document.createElement('canvas')
+  selectWork({...art,defaultSize:index})
+  updatePalette()
+  function pointer(id,x,y,type='pointerup'){
+   return {pointerId:id,pointerType:'touch',offsetX:x,offsetY:y,button:0,type,preventDefault(){}}
+  }
+  function nearCenter(){
+   scale=z*fit;L=X/2-cx*scale;T=Y/2-cy*scale
+  }
+ `)
+ return run
+}
+
+test('startup builds the correct selected swatch and contrast labels',()=>{
+ const run=studio()
+ assert.ok(run('+$("colors").children[0].dataset.color===sel&&P[sel][0]==="C6"'))
+ assert.ok(run('hintInk.length===P.length&&ink.length===P.length'))
+})
+
+test('all sizes can complete eight layers and undo or redo the last layer',()=>{
+ for(const index of [0,1,2]){
+  const run=studio(index)
+  run('for(let s=1;s<=N;s++){stage(s);bulk(true)}')
+  assert.equal(run('filled.reduce((a,b)=>a+b,0)'),run('total'))
+  assert.ok(run('counts.every(layer=>layer.every(n=>n===0))'))
+  assert.ok(run('finalGrid.every((c,i)=>c===topAt(i,N,true))'))
+  assert.ok(run('valid(snapshot())'))
+  run('rewind(historyBack,forward)')
+  assert.equal(run('filled[N]'),0)
+  assert.ok(run('filled.slice(1,N).every((n,j)=>n===steps[j+1])'))
+  run('rewind(forward,historyBack)')
+  assert.equal(run('filled[N]'),run('steps[N]'))
+ }
+})
+
+test('first tap, drag, flood fill and undo match the standard board',()=>{
+ const run=studio()
+ run('locate();nearCenter();beginStroke(pointer(1,X/2,Y/2));endStroke(pointer(1,X/2,Y/2))')
+ assert.equal(run('filled[1]'),1)
+ assert.equal(run('counts[1][sel]'),6056)
+ assert.equal(run('focus[1]-focus[0]+1'),5)
+ run(`
+  let x0=L+(focus[0]%w+.5)*scale,y0=T+(Math.floor(focus[0]/w)+.5)*scale
+  beginStroke(pointer(2,x0,y0));moveStroke(pointer(2,x0+4*scale,y0));endStroke(pointer(2,x0+4*scale,y0))
+ `)
+ assert.equal(run('filled[1]'),6)
+ run('chooseTool(2);beginStroke(pointer(3,x0,y0+scale));endStroke(pointer(3,x0,y0+scale))')
+ assert.equal(run('filled[1]'),6029)
+ run('rewind(historyBack,forward)')
+ assert.equal(run('filled[1]'),6)
+ run('rewind(forward,historyBack);bulk(false)')
+ assert.equal(run('filled[1]'),6057)
+ assert.equal(run('P[sel][0]'),'B6')
+})
+
+test('camera and selection survive previews, color switches, completion and reload',()=>{
+ const run=studio()
+ run('locate();nearCenter();const original=JSON.stringify(camera());chooseColor(order()[1]);bulk(false)')
+ assert.ok(run('JSON.stringify(camera())===original'))
+ run('rewind(historyBack,forward);toggleOverview()')
+ assert.equal(run('z'),1)
+ run('setMode(1);setMode(3);toggleOverview();chooseTool(1);guide=false;solo=true;bulk(false)')
+ assert.ok(run('JSON.stringify(camera())===original'))
+ run('const saved=snapshot();load(index,convert(saved))')
+ assert.ok(run('JSON.stringify(camera())===original&&sel===saved.workspace.sel&&tool===1&&!guide&&solo'))
+ assert.equal(run('pack()'),run('saved.placed'))
+ run('delete saved.workspace;load(index,convert(saved))')
+ assert.ok(run('z===1&&guide&&pack()===saved.placed'))
+ run('saved.workspace={sel:900,view:{x:NaN,y:1,cell:32},focus:[-1,4],tool:99};load(index,saved)')
+ assert.ok(run('z===1&&tool===0&&focus===null&&counts[st][sel]>0'))
+})
+
+test('a second touch cancels provisional marks and a pinch cannot draw or flood fill',()=>{
+ const run=studio()
+ run('locate();nearCenter();chooseTool(1);beginStroke(pointer(1,187,170));moveStroke(pointer(1,210,170))')
+ assert.ok(run('m.some(Boolean)'))
+ run('beginStroke(pointer(2,270,170));moveStroke(pointer(2,320,170));endStroke(pointer(2,320,170));endStroke(pointer(1,210,170))')
+ assert.ok(run('!m.some(Boolean)&&!historyBack.length&&z*fit>32'))
+ run('chooseTool(2);beginStroke(pointer(1,180,170));beginStroke(pointer(2,220,170));endStroke(pointer(1,180,170));endStroke(pointer(2,220,170))')
+ assert.ok(run('!m.some(Boolean)&&!historyBack.length'))
+ run('chooseTool(1);beginStroke(pointer(1,187,170));moveStroke(pointer(1,210,170));endStroke(pointer(1,210,170,"pointercancel"))')
+ assert.ok(run('!m.some(Boolean)&&!historyBack.length'))
+})
+
+test('a stale tab cannot overwrite a newer saved book',()=>{
+ const run=studio()
+ run('book={active:"first"};saveWeb()')
+ assert.equal(run('localStorage.getItem(webKey)'),JSON.stringify({active:'first'}))
+ run('localStorage.setItem(webKey,"newer");book.active="stale";saveWeb()')
+ assert.equal(run('localStorage.getItem(webKey)'),'newer')
+ assert.ok(run('webBlocked&&!$("saveWarning").hidden'))
+})
