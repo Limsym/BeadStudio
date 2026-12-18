@@ -1,6 +1,6 @@
 # BeadStudio · 拼豆工坊
 
-**[打开拼豆工坊](https://limsym.github.io/BeadStudio/)**　·　[分层作品包](docs/作品)　·　[插画原稿](artwork)
+**[打开拼豆工坊](https://limsym.github.io/BeadStudio/)**　·　[分层作品包](docs/作品)　·　[插画原稿](artwork)　·　[v0.2 体验路线图](ROADMAP.md)
 
 从海边的晚霞开始，逐层拼出初音未来。可以随时切换「拼豆」和「方块像素」，两种画面共用图层和进度。选一个色号逐格拼，或用区域填充一次铺好相连的色块。
 
