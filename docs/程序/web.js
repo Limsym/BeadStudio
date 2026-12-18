@@ -29,14 +29,39 @@ async function loadOriginal(art){
   if(ART===art)draw()
  }
 }
-function webStatus(ok){
- $('disk').dataset.state=ok?'ok':'bad'
- $('disk').textContent=ok?'✓ 保存在本机':'请手动备份'
- $('saved').textContent=ok?'浏览器已保存':'未保存'
+// Compare with the last value this tab actually read or wrote. Never replace
+// another tab's progress with a stale drawing or a delayed camera update.
+let lastWebText=null,webBlocked=false
+const changedElsewhere='其他标签页已更新进度，本页已暂停保存。请先导出本页进度 JSON，再刷新读取最新记录。'
+const storageUnavailable='浏览器未能保存进度。请先导出进度 JSON，再检查站点存储权限和剩余空间。'
+function webStatus(reason=''){
+ $('disk').dataset.state=reason?'bad':'ok'
+ $('disk').textContent=reason?'未保存 · 备份':'✓ 已存浏览器'
+ $('disk').title=reason||'进度保存在当前浏览器。点此备份或导出。'
+ $('saved').textContent=reason?'未保存':'自动保存'
+ $('saveWarning').textContent=reason
+ $('saveWarning').hidden=!reason
 }
+function blockWebSave(reason){
+ webBlocked=true
+ webStatus(reason)
+ note('自动保存已暂停，请先备份')
+}
+window.addEventListener('storage',e=>{
+ if(!online||!ready||webBlocked||e.key!==webKey&&e.key!==null)return
+ try{
+  if(localStorage.getItem(webKey)!==lastWebText)blockWebSave(changedElsewhere)
+ }catch{blockWebSave(storageUnavailable)}
+})
 function saveWeb(){
- try{localStorage.setItem(webKey,encodeBook());webStatus(true)}
- catch{webStatus(false)}
+ if(webBlocked)return
+ try{
+  if(localStorage.getItem(webKey)!==lastWebText){blockWebSave(changedElsewhere);return}
+  const text=encodeBook()
+  if(text!==lastWebText)localStorage.setItem(webKey,text)
+  lastWebText=text
+  webStatus()
+ }catch{webStatus(storageUnavailable)}
 }
 function userArt(a){
  return new Promise((resolve,reject)=>{
@@ -97,15 +122,25 @@ async function webStart(){
    try{verifyArt(art);if(!catalog.has(identity(art)))catalog.set(identity(art),art)}catch{}
   }
   book={format,active:'',works:{}}
-  let local=true
+  let warning=''
   try{
-   let raw=localStorage.getItem(webKey)
-   if(raw)book=decodeBook(raw)
-  }catch{local=false}
-  for(let [id,a] of catalog)try{verifyEntry(a,book.works[id])}catch{delete book.works[id];msg('该作品的旧进度与当前版本不一致。')}
+   lastWebText=localStorage.getItem(webKey)
+   if(lastWebText!==null)book=decodeBook(lastWebText)
+  }catch{
+   warning=lastWebText===null?storageUnavailable:'本机存档无法读取，已保留原数据并暂停写入。请先导出当前进度，检查原存档后再继续。'
+  }
+  for(let [id,a] of catalog){
+   try{verifyEntry(a,book.works[id])}
+   catch{
+    delete book.works[id]
+    warning='有旧进度与当前图纸不匹配。已暂停保存以保留原数据，请先导出进度 JSON。'
+   }
+  }
   selectWork(catalog.get(book.active)||catalog.values().next().value)
   document.body.classList.add('connected');loading=false;ready=true
-  webStatus(local);linker.close();bounds()
+  linker.close();bounds()
+  if(warning)blockWebSave(warning)
+  else webStatus()
  }catch(e){
   console.error(e)
   $('linktitle').textContent='没有加载到作品'

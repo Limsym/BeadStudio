@@ -1,0 +1,235 @@
+// A stroke is one undo entry, even when the pointer crosses several colours.
+function dab(i){
+ if(i<0||o[i]!==st||m[i]===(tool===3?0:1)||tool===0&&d[i]!==sel)return
+ function set(j){m[j]=tool===3?0:1;op.ids.push(j)}
+ set(i)
+ if(tool===2){
+  for(let k=0;k<op.ids.length;k++){
+   let v=op.ids[k]
+   for(let j of [v-w,v+w,v%w?v-1:-1,v%w<w-1?v+1:-1]){
+    if(o[j]===st&&d[j]===d[i]&&!m[j])set(j)
+   }
+  }
+ }
+ draw()
+}
+function countChanges(ids){
+ for(const i of ids){
+  const delta=m[i]?1:-1
+  counts[st][d[i]]-=delta
+  filled[st]+=delta
+ }
+}
+function completeStroke(ids,action){
+ const before=sel
+ historyBack.push({ids,st,before})
+ if(historyBack.length>300)historyBack.shift()
+ forward=[]
+ countChanges(ids)
+ const complete=steps[st]===filled[st]
+ if(!counts[st][sel])pick()
+ focus=guide&&tool===0&&!complete?nearbyRun(ids.at(-1)):null
+ let text=action+' '+fmt(ids.length)+' 颗'
+ if(complete)text='本层完成 · '+text
+ else if(before!==sel&&tool===0)text+=' · 已换到 '+P[sel][0]
+ else if(tool===0&&z>1&&!focus&&guide)text+=' · 点定位继续'
+ note(text)
+ save();ui()
+}
+function bulk(all){
+ if(op)return
+ let ids=[]
+ for(let i=0;i<d.length;i++){
+  if(!m[i]&&o[i]===st&&(all||sel===d[i])){ids.push(i);m[i]=1}
+ }
+ if(!ids.length)return
+ setMode(3)
+ if(tool>=3)tool=0
+ completeStroke(ids,all?'补齐':'填入 '+P[sel][0]+' ×')
+}
+function rewind(src,dest){
+ if(!src.length||op)return
+ const entry=src.pop()
+ dest.push(entry)
+ setMode(3)
+ const changedLayer=st!==entry.st
+ if(changedLayer){selectLayer(entry.st);home();detailView=null}
+ for(let i of entry.ids)m[i]=1-m[i]
+ countChanges(entry.ids)
+ sel=entry.before
+ if(!counts[st][sel])pick()
+ focus=guide&&tool===0?nearbyRun(entry.ids[0]):null
+ save();ui()
+ if(changedLayer)revealInList($('layers'),$('layers').children[st-1])
+ note((src===historyBack?'已撤销':'已重做')+' · '+fmt(entry.ids.length)+' 颗')
+}
+
+// On narrow windows the two lists scroll horizontally, including with a mouse.
+for(const id of ['layers','colors']){
+ const list=$(id)
+ list.addEventListener('wheel',e=>{
+  if(e.ctrlKey||e.shiftKey||e.deltaX||list.scrollWidth<=list.clientWidth||list.scrollHeight>list.clientHeight)return
+  const before=list.scrollLeft
+  list.scrollLeft+=e.deltaY*(e.deltaMode===1?16:1)
+  if(list.scrollLeft!==before)e.preventDefault()
+ },{passive:false})
+}
+
+// During a two-finger gesture neither contact may commit a stroke. A second
+// touch also rolls back any uncommitted marks made by the first finger.
+const touches=new Map()
+let pinch=null
+function rollback(){
+ if(op?.ids)for(const i of op.ids)m[i]=1-m[i]
+ op=null
+ draw()
+}
+function touchPair(){
+ const [a,b]=touches.values()
+ return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,distance:Math.max(1,Math.hypot(b.x-a.x,b.y-a.y))}
+}
+function startPinch(){
+ rollback()
+ const p=touchPair(),s=z*fit
+ pinch={...p,s,xCell:cx+(p.x-X/2)/s,yCell:cy+(p.y-Y/2)/s}
+ hover=-1
+}
+function movePinch(){
+ const p=touchPair()
+ z=Math.max(1,Math.min(54,pinch.s*p.distance/pinch.distance)/fit)
+ cx=pinch.xCell-(p.x-X/2)/(z*fit)
+ cy=pinch.yCell-(p.y-Y/2)/(z*fit)
+ focus=null
+ status();draw()
+}
+function beginStroke(e){
+ const x=e.offsetX,y=e.offsetY
+ if(e.pointerType==='touch'){
+  if(op&&!touches.size)return
+  touches.set(e.pointerId,{x,y})
+  cvs.setPointerCapture(e.pointerId)
+  if(touches.size>1){startPinch();return}
+ }else if(op||touches.size)return
+ e.preventDefault()
+ const i=cell(x,y)
+ const pan=mode!==3||space||tool===4||e.button!==0
+ // Only a finger needs the larger tap target. Mouse and pen always draw
+ // on the first press, including at full-board scale.
+ const enlarge=e.pointerType==='touch'&&!pan&&scale<10&&tool!==2&&i>=0
+ op={id:e.pointerId,pan,enlarge,ids:[],i,x,y,cx,cy,pending:e.pointerType==='touch'}
+ if(pan)draw()
+ if(!op.pending)cvs.setPointerCapture(e.pointerId)
+ if(!pan&&!enlarge&&!op.pending)dab(i)
+}
+function moveStroke(e){
+ const x=e.offsetX,y=e.offsetY
+ if(touches.has(e.pointerId)){
+  touches.set(e.pointerId,{x,y})
+  if(pinch){if(touches.size>=2)movePinch();return}
+ }
+ if(op&&op.id!==e.pointerId)return
+ if(op?.pan){
+  if(x===op.x&&y===op.y)return
+  cx=op.cx-(x-op.x)/scale;cy=op.cy-(y-op.y)/scale
+  focus=null;hover=-1;draw();return
+ }
+ if(op?.enlarge)return
+ const i=cell(x,y)
+ if(op&&tool!==2){
+  if(op.pending){
+   if(Math.hypot(x-op.x,y-op.y)<4)return
+   dab(op.i);op.pending=false
+  }
+  let n=Math.max(1,Math.ceil(Math.hypot(x-op.x,y-op.y)/scale*2))
+  for(let k=1;k<=n;k++)dab(cell(op.x+(x-op.x)*k/n,op.y+(y-op.y)*k/n))
+  op.x=x;op.y=y
+ }
+ if(i!==hover&&mode>=2){hover=i;status();draw()}
+}
+function endStroke(e){
+ if(touches.delete(e.pointerId)&&pinch){
+  if(touches.size>=2)startPinch()
+  else if(!touches.size){pinch=null;viewChanged()}
+  return
+ }
+ if(!op||op.id!==e.pointerId)return
+ if(e.type!=='pointerup'){rollback();return}
+ const a=op
+ if(a.pending&&!a.pan&&!a.enlarge)dab(a.i)
+ op=null
+ if(a.pan){viewChanged();return}
+ if(a.enlarge){
+  z=30/fit;cx=a.i%w+.5;cy=Math.floor(a.i/w)+.5
+  focus=null;viewChanged();return
+ }
+ if(a.ids.length){
+  completeStroke(a.ids,tool===3?'擦除':tool===2?'填入':'已拼')
+ }else if(a.i>=0&&o[a.i]!==st)note('这里没有本层的格子')
+ else if(a.i>=0&&tool===0&&d[a.i]!==sel&&!m[a.i])note('这里需要 '+P[d[a.i]][0]+' · 可切换「跟色」')
+}
+cvs.onpointerdown=beginStroke
+cvs.onpointermove=moveStroke
+cvs.onpointerup=cvs.onpointercancel=cvs.onlostpointercapture=endStroke
+cvs.onpointerleave=()=>{hover=-1;status();draw()}
+cvs.oncontextmenu=e=>e.preventDefault()
+cvs.addEventListener('wheel',e=>{
+ e.preventDefault()
+ if(!op&&!touches.size)zoom(Math.exp(-Math.max(-180,Math.min(180,e.deltaY))*.002),e.offsetX,e.offsetY)
+},{passive:false})
+
+function chooseTool(i){
+ if(op)return
+ clearNote()
+ setMode(3);tool=i
+ if(i===2)guide=true
+ focus=i===0&&guide?nearbyRun():null
+ ui();rememberView()
+}
+$('undo').onclick=()=>rewind(historyBack,forward)
+$('redo').onclick=()=>rewind(forward,historyBack)
+$('fit').onclick=toggleOverview
+$('minus').onclick=()=>zoom(1/1.45)
+$('plus').onclick=()=>zoom(1.45)
+$('size').onchange=e=>{
+ if(op||touches.size){e.target.value=ART.boards.findIndex(b=>sizeID(b)===key);return}
+ commitView();load(+e.target.value)
+}
+$('start').onclick=locate
+$('prev').onclick=()=>stage(st-1)
+$('next').onclick=()=>stage(st+1)
+$('solo').onclick=()=>{if(mode<2)setMode(2);solo=!solo;ui();rememberView()}
+$('hide').onclick=()=>{guide=!guide;ui();rememberView()}
+;[...$('modes').children].forEach((el,i)=>el.onclick=()=>switchTo(i))
+;[...$('brushes').children].forEach((el,i)=>el.onclick=()=>chooseTool(i))
+$('map').onclick=e=>{
+ cx=e.offsetX/$('map').clientWidth*w;cy=e.offsetY/$('map').clientHeight*h
+ focus=null;viewChanged()
+}
+$('fillLayer').onclick=()=>bulk(true)
+$('fillColor').onclick=()=>bulk(false)
+$('bucket').onclick=()=>chooseTool(2)
+
+window.onkeydown=e=>{
+ if(!ready||op||touches.size||document.querySelector('dialog[open]')||
+    e.target.matches('select,input,textarea,[contenteditable]')||e.altKey)return
+ const k=e.key.toLowerCase()
+ if(e.ctrlKey||e.metaKey){
+  if(k==='z'||k==='y'){e.preventDefault();$(k==='y'||e.shiftKey?'redo':'undo').click()}
+  return
+ }
+ if(e.code==='Space'){
+  if(e.target.matches('button:focus-visible'))return
+  space=true;e.preventDefault();draw();return
+ }
+ if(e.repeat)return
+ const toolIndex=['b','a','f','e','v'].indexOf(k)
+ if(toolIndex>=0)chooseTool(toolIndex)
+ else if(k==='n')locate()
+ else if(k==='g'&&mode===3)$('hide').click()
+ else if(k==='0')toggleOverview()
+ else if(k==='-'||k==='+'||k==='=')$(k==='-'?'minus':'plus').click()
+ else return
+ e.preventDefault()
+}
+window.onkeyup=e=>{if(e.code==='Space'){space=false;draw()}}
+window.onblur=()=>{space=false;draw()}

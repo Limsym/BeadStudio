@@ -25,8 +25,10 @@ async function remember(h){
  })
 }
 function tell(msg){$('message').textContent=msg}
-function save(){
- snapshots[key]=snapshot()
+function save(viewOnly=false){
+ clearTimeout(viewTimer);viewTimer=0
+ if(viewOnly&&snapshots[key])snapshots[key].workspace=workspace()
+ else snapshots[key]=snapshot()
  book.active=workID;book.works[workID]={current:key,boards:snapshots}
  if(loading)return
  if(online){saveWeb();return}
