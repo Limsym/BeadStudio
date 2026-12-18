@@ -124,7 +124,16 @@ p{font-size:13px;line-height:1.75;color:#4d6466;margin:7px 0 14px}
 #title{overflow-wrap:anywhere}
 .primary{background:var(--green);color:white;font-weight:bold;padding:11px 8px;width:100%;font-size:14px}
 .primary:hover:enabled,.outline:hover:enabled{background:#164949;color:white}
-#start{clear:both;display:block}
+.startRow{clear:both;display:flex;gap:6px;min-width:0}
+#start{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;padding-inline:4px}
+#zoomPref{font-size:12px;font-weight:600;padding:6px 8px;color:var(--green);background:var(--soft);border-color:#bfded4}
+#zoomPref:after{content:' ▾'}
+#zoomDialog{width:min(360px,94vw);padding:20px}
+#zoomLevels{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:14px 0 20px}
+#zoomLevels button{background:#f0f4f0;padding:9px 4px}
+#zoomLevels button.on{background:var(--green);color:white}
+#zoomValue{color:var(--green);font-weight:bold}
+#zoomRange{width:100%;margin:10px 0 20px;accent-color:var(--green);cursor:pointer}
 #kit{margin-top:12px}
 #brushes button{font-size:13px;padding:7px 2px}
 #brushes .on{color:white;background:var(--green)}
@@ -256,7 +265,9 @@ body:not(.connected) main,body:not(.connected) header{visibility:hidden}body:not
  .painting .step,.painting #lesson{display:none}
  .painting #kit,.painting #kit .line{display:contents}
  .painting #hint{display:none}
- .painting #start{grid-column:1;grid-row:1;font-size:13px;padding:8px 4px}
+ .painting .startRow{grid-column:1;grid-row:1}
+ .painting #start{font-size:13px;padding:8px 4px}
+ #zoomPref{padding-inline:6px}
  .painting #hide{grid-column:2;grid-row:1;padding:7px 10px}
  #brushes{grid-column:1/-1;grid-row:2}
  #brushes button{padding:7px 4px}
@@ -282,6 +293,7 @@ body:not(.connected) main,body:not(.connected) header{visibility:hidden}body:not
  #top #modes button,#styles button{padding-inline:4px}
 }
 @media(max-width:359px){
+ .painting #start,#zoomPref{font-size:11px}
  #top #modes button,#styles button{padding-inline:3px;font-size:11px}
  #history button{padding-inline:2px}
  header .actions{gap:1px}

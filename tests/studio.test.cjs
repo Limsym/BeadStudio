@@ -76,7 +76,7 @@ test('all sizes can complete eight layers and undo or redo the last layer',()=>{
 
 test('first tap, drag, flood fill and undo match the standard board',()=>{
  const run=studio()
- run('locate();nearCenter();beginStroke(pointer(1,X/2,Y/2));endStroke(pointer(1,X/2,Y/2))')
+ run('locateZoom=32/fit;locate();nearCenter();beginStroke(pointer(1,X/2,Y/2));endStroke(pointer(1,X/2,Y/2))')
  assert.equal(run('filled[1]'),1)
  assert.equal(run('counts[1][sel]'),6056)
  assert.equal(run('focus[1]-focus[0]+1'),5)
@@ -113,7 +113,7 @@ test('camera and selection survive previews, color switches, completion and relo
 
 test('a second touch cancels provisional marks and a pinch cannot draw or flood fill',()=>{
  const run=studio()
- run('locate();nearCenter();chooseTool(1);beginStroke(pointer(1,187,170));moveStroke(pointer(1,210,170))')
+ run('locateZoom=32/fit;locate();nearCenter();chooseTool(1);beginStroke(pointer(1,187,170));moveStroke(pointer(1,210,170))')
  assert.ok(run('m.some(Boolean)'))
  run('beginStroke(pointer(2,270,170));moveStroke(pointer(2,320,170));endStroke(pointer(2,320,170));endStroke(pointer(1,210,170))')
  assert.ok(run('!m.some(Boolean)&&!historyBack.length&&z*fit>32'))
@@ -137,6 +137,24 @@ test('a small board keeps the crosshair and draws on the first mouse or pen pres
   run('chooseTool(4)')
   assert.equal(run('canvasCursor()'),'grab')
  }
+})
+
+test('locate accepts fit, presets, custom magnification and the current scale',()=>{
+ const run=studio()
+ run('locate();nearCenter()')
+ assert.equal(run('z'),2)
+ for(const n of [1,1.5,3,5,2.7]){
+  run(`locateZoom=${n};locate();nearCenter()`)
+  assert.ok(Math.abs(run('z')-n)<.0001)
+  run('chooseColor(order()[1])')
+  assert.ok(Math.abs(run('z')-n)<.0001)
+ }
+ run('locateZoom=0;zoom(1.45);let previous=z;locate()')
+ assert.ok(run('Math.abs(z-previous)<.0001'))
+ run('let storedView=camera();$("work").getBoundingClientRect=()=>({width:800,height:650});bounds()')
+ assert.ok(run('Math.abs(z-previous)<.0001'))
+ run('home();applyCamera(storedView)')
+ assert.ok(run('Math.abs(z-previous)<.0001'))
 })
 
 test('a stale tab cannot overwrite a newer saved book',()=>{
