@@ -1,0 +1,80 @@
+let shelfDir,rootDir,catalog=new Map(),book
+const msg=t=>$('warning').textContent=t
+function verifyArt(a){
+ const pos=(v,x,y)=>Number.isInteger(v)&&v>=x&&v<=y
+ const name=(v,n)=>typeof v==='string'&&v.trim()&&v.length<=n
+ if(a.format!=='bead-art-1'||!name(a.title,48)||a.series&&!name(a.series,48)||!name(a.id,70)||!/^[a-z0-9_-]+$/.test(a.id)||!pos(a.revision,1,999999)||!Array.isArray(a.boards)||!pos(a.boards.length,1,12)||!pos(a.defaultSize,0,a.boards.length-1))throw Error('无效作品信息')
+ if(!Array.isArray(a.lessons)||!pos(a.lessons.length,1,32)||!a.lessons.every(v=>Array.isArray(v)&&name(v[0],32)&&name(v[1],400)))throw Error('图层说明有误')
+ if(!Array.isArray(a.palette)||!pos(a.palette.length,1,128)||!a.palette.every(c=>Array.isArray(c)&&name(c[0],3)&&name(c[1],16)&&/^[a-f0-9]{6}$/i.test(c[2]))||new Set(a.palette.map(c=>c[0])).size!==a.palette.length)throw Error('色卡有误')
+ if(!/^data:image\/(?:png|webp|jpeg);base64,[a-z0-9+/]+=*$/i.test(a.reference))throw Error('原图需内嵌')
+ const ids=new Set()
+ for(let b of a.boards){
+  if(!pos(b.w,8,224)||!pos(b.h,8,224)||ids.has(sizeID(b))||!Array.isArray(b.layers)||b.layers.length!==a.lessons.length)throw Error('网格或层数有误')
+  ids.add(sizeID(b))
+  b.layers.forEach((raw,i)=>{
+   let data=decode(raw)
+   if(data.length!==b.w*b.h||!data.some(c=>c!==255)||!data.every(c=>c<a.palette.length||i>0&&c===255))throw Error('存在空层、底层空格或未知色号')
+  })
+ }
+ return a
+}
+function verifyEntry(art,entry){
+ if(!entry)return
+ if(!entry.boards||!entry.boards[entry.current]||!Object.entries(entry.boards).every(([k,v])=>valid(v,art)&&k===v.size))throw Error('进度与图纸版本不符')
+}
+async function scan(dir,store){
+ const cards=new Map(),warnings=[]
+ for await(let [name,f] of dir.entries()){
+ if(f.kind!=='file'||!name.toLowerCase().endsWith('.bead.json'))continue
+ try{
+ let file=await f.getFile()
+ if(file.size>16000000)throw Error('作品文件过大')
+ const a=verifyArt(JSON.parse((await file.text()).replace(/^\uFEFF/,''))),id=identity(a)
+ if(cards.has(id))throw Error('编号与版本重复')
+ verifyEntry(a,store.works[id]);cards.set(id,a)
+ }catch(e){warnings.push(name+'　'+e.message.slice(0,80))}
+ }
+ msg(warnings.join('\n'))
+
+ return cards
+}
+function tiles(){
+ let list=$('catalog');list.replaceChildren()
+ $('dismiss').hidden=!ART
+ if(!catalog.size){let t=document.createElement('p');t.textContent='还没有作品。选择一张图片，制作你的第一幅拼图。';list.append(t)}
+ for(let [id,a] of catalog){
+ let card=document.createElement('button'),cover=new Image(),title=document.createElement('b'),by=document.createElement('small'),info=document.createElement('small')
+ card.className='artCard'+(id===workID?' current':'')
+ cover.src=a.reference;title.textContent=a.title;by.textContent=(a.series||'我的图片')+' · '+a.lessons.length+' 层'
+ let e=book.works[id],b=a.boards.find(b=>sizeID(b)===e?.current)||a.boards[a.defaultSize]
+ let progress='未开始'
+ if(e){
+ let num=decode(e.boards[e.current].placed).reduce((n,x)=>{while(x){x&=x-1;n++}return n},0),sum=b.layers.reduce((n,s)=>n+decode(s).filter(q=>q!==255).length,0)
+ progress=Math.floor(100*num/sum)+'%'
+ }
+ info.textContent=b.w+' × '+b.h+'　'+progress+(id===workID?' · 当前':'')
+ card.append(cover,by,title,info);card.onclick=()=>{if(id!==workID)selectWork(a);$('shelf').close()};list.append(card)
+ }
+}
+$('library').onclick=()=>{if(!ready||op)return;tiles();$('maker').hidden=true;$('shelf').showModal()}
+$('shelf').oncancel=e=>{if(!ART)e.preventDefault()}
+$('dismiss').onclick=()=>$('shelf').close()
+$('reload').onclick=async()=>{
+ try{
+ let fresh=await scan(shelfDir,book)
+ if(ART&&!fresh.has(workID))throw Error('当前作品已移走，请保留原作品后再刷新。')
+ catalog=fresh;tiles()
+ }catch(e){msg(e.message)}
+}
+function scenery(){
+ let g=$('landscape').getContext('2d')
+ for(let y=0;y<21;y++)for(let x=0;x<77;x++){
+ let c=y<6?'#9ecfca':y<11?'#cae1ce':'#f2dcaa'
+ if((x-52)**2+(y-9)**2<38)c='#f69061'
+ if(y>11+2.6*Math.cos(x*.19))c='#68a99c'
+ if(y>14+2.7*Math.sin(x*.15))c='#2d7779'
+ if(y>17+2.2*Math.cos(x*.16))c='#215264'
+ g.fillStyle=c;g.fillRect(x*10,y*10,10,10);g.fillStyle='#23313230';g.fillRect(x*10+4,y*10+4,2,2)
+ }
+}
+scenery()
