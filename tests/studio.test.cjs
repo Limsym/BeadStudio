@@ -7,8 +7,8 @@ const path=require('node:path')
 const {gunzipSync}=require('node:zlib')
 const preview=require('../docs/preview.json')
 const art=JSON.parse(gunzipSync(Buffer.from(Object.values(preview)[0],'base64')))
-const scripts=['board','view','paint','inspection','controls','web'].map(name=>
- fs.readFileSync(path.join(__dirname,'../docs/程序',name+'.js'),'utf8')
+const scripts=['board','view','paint','inspection','controls','library','web','session'].map(name=>
+ fs.readFileSync(path.join(__dirname,'../docs/程序',name+'.js'),'utf8').replace(/\nbegin\(\)\s*$/,'')
 ).join('\n;\n')
 
 // Exercise the site's classic scripts with a minimal DOM. Rendering and layout
@@ -35,12 +35,11 @@ function studio(index=1){
  const run=code=>vm.runInContext(code,context)
  run(scripts)
  run(`
-  let loading=false, ready=true, book={works:{}}
-  function save(){snapshots[key]=snapshot()}
-  function encodeBook(){return JSON.stringify(book)}
+  ready=true;book={format,active:'',works:{}}
   ui=()=>{}
   bead=()=>document.createElement('canvas')
   selectWork({...art,defaultSize:index})
+  catalog.set(workID,ART)
   updatePalette()
   function pointer(id,x,y,type='pointerup'){
    return {pointerId:id,pointerType:'touch',offsetX:x,offsetY:y,button:0,type,preventDefault(){}}
@@ -149,12 +148,12 @@ test('locate accepts fit, presets, custom magnification and the current scale',(
   run('chooseColor(order()[1])')
   assert.ok(Math.abs(run('z')-n)<.0001)
  }
- run('locateZoom=0;zoom(1.45);let previous=z;locate()')
- assert.ok(run('Math.abs(z-previous)<.0001'))
+ run('locateZoom=0;zoom(1.45);let previousZoom=z;locate()')
+ assert.ok(run('Math.abs(z-previousZoom)<.0001'))
  run('let storedView=camera();$("work").getBoundingClientRect=()=>({width:800,height:650});bounds()')
- assert.ok(run('Math.abs(z-previous)<.0001'))
+ assert.ok(run('Math.abs(z-previousZoom)<.0001'))
  run('home();applyCamera(storedView)')
- assert.ok(run('Math.abs(z-previous)<.0001'))
+ assert.ok(run('Math.abs(z-previousZoom)<.0001'))
 })
 
 test('pointer inspection coalesces events without redrawing the artwork',()=>{
@@ -230,4 +229,77 @@ test('a stale tab cannot overwrite a newer saved book',()=>{
  run('localStorage.setItem(webKey,"newer");book.active="stale";saveWeb()')
  assert.equal(run('localStorage.getItem(webKey)'),'newer')
  assert.ok(run('webBlocked&&!$("saveWarning").hidden'))
+})
+
+test('view-only updates from another tab do not prevent drawing or move the camera',()=>{
+ for(const alreadySaved of [false,true]){
+  const run=studio()
+  run(`
+   loading=false;setMode(3);z=1.5;nearCenter()
+   if(${alreadySaved})save()
+   const remote=decodeBook(encodeBook())
+   remote.works[workID].boards[key].workspace.view.zoom=4
+   remote.works[workID].boards[key].stage=5
+   localStorage.setItem(webKey,JSON.stringify(remote))
+   bulk(false)
+  `)
+  assert.ok(run('!webBlocked&&!webDirty&&z===1.5&&st===1&&filled[1]===6057'))
+  assert.ok(run('decodeBook(localStorage.getItem(webKey)).works[workID].boards[key].placed===pack()'))
+ }
+})
+
+test('a newer drawing in another size survives the next local write and size change',()=>{
+ const run=studio()
+ run(`
+  loading=false;save()
+  const remote=decodeBook(encodeBook()),small=ART.boards[0],id=sizeID(small)
+  const bits=new Uint8Array(small.w*small.h);bits[0]=1
+  remote.works[workID].boards[id]={project:workID,size:id,stage:1,placed:encode(bits)}
+  localStorage.setItem(webKey,JSON.stringify(remote))
+  bulk(false)
+ `)
+ assert.ok(run('!webBlocked&&snapshots[id].placed===encode(bits)&&snapshots[key].placed===pack()'))
+ run('load(0)')
+ assert.equal(run('filled[1]'),1)
+})
+
+test('concurrent marks in one size pause writes, including delayed camera saves',()=>{
+ const run=studio()
+ run(`
+  loading=false;save()
+  const remote=decodeBook(encodeBook())
+  const bits=decode(pack());bits[0]=1
+  remote.works[workID].boards[key].placed=encode(bits)
+  const original=JSON.stringify(remote)
+  localStorage.setItem(webKey,original)
+  save(true)
+ `)
+ assert.ok(run('webBlocked&&!webDirty&&!$("refreshBook").hidden&&localStorage.getItem(webKey)===original'))
+ run('bulk(false)')
+ assert.ok(run('webDirty&&localStorage.getItem(webKey)===original&&filled[1]===6057'))
+})
+
+test('a storage write failure keeps the current marks available for retry',()=>{
+ const run=studio()
+ run(`
+  loading=false;save()
+  const write=localStorage.setItem
+  localStorage.setItem=()=>{throw Error('storage full')}
+  bulk(false)
+ `)
+ assert.ok(run('webDirty&&!webBlocked&&!$("retryWrite").hidden&&filled[1]===6057'))
+ run('localStorage.setItem=write;$("retryWrite").onclick()')
+ assert.ok(run('!webDirty&&$("retryWrite").hidden&&decodeBook(lastWebText).works[workID].boards[key].placed===pack()'))
+})
+
+test('one queued write commits the most recent strokes under a shared lock',()=>{
+ const run=studio()
+ run(`
+  loading=false;const queue=[]
+  window.navigator={locks:{request(name,fn){queue.push(fn);return Promise.resolve()}}}
+  bulk(false);bulk(false)
+ `)
+ assert.ok(run('webDirty&&webWriting&&queue.length===1&&lastWebText===null'))
+ run('queue.shift()()')
+ assert.ok(run('!webWriting&&!webDirty&&decodeBook(lastWebText).works[workID].boards[key].placed===pack()'))
 })

@@ -27,11 +27,15 @@ async function remember(h){
 function tell(msg){$('message').textContent=msg}
 function save(viewOnly=false){
  clearTimeout(viewTimer);viewTimer=0
+ const previousMarks=snapshots[key]?.placed
  if(viewOnly&&snapshots[key])snapshots[key].workspace=workspace()
  else snapshots[key]=snapshot()
  book.active=workID;book.works[workID]={current:key,boards:snapshots}
  if(loading)return
- if(online){saveWeb();return}
+ if(online){
+  const changed=previousMarks===undefined?filled.some(Boolean):previousMarks!==snapshots[key].placed
+  saveWeb(changed);return
+ }
  if(!handle)return
  pending=encodeBook()
  statusFile('busy','正在写入…')
@@ -136,7 +140,7 @@ $('disk').onclick=()=>{
  if(pending&&!busy){showLink();tell(lastError);return}
  note(busy?'请等写入完成再复制':'已保存到 '+handle.name+'，可以复制整个文件夹')
 }
-window.addEventListener('beforeunload',e=>{if(pending||busy){e.preventDefault();e.returnValue=true}})
+window.addEventListener('beforeunload',e=>{if(pending||busy||webDirty){e.preventDefault();e.returnValue=true}})
 async function acceptDrop(e){
  e.preventDefault()
  linker.classList.remove('over')
