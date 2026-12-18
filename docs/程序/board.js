@@ -102,7 +102,11 @@ function recalc(){counts=nums.map(q=>q.slice());filled=steps.map(()=>0);for(let 
 function order(){let first=P.findIndex(q=>q[0]===lessons[st][2]);return P.map((_,i)=>i).filter(i=>nums[st][i]).sort((a,b)=>(b===first)-(a===first)||nums[st][b]-nums[st][a])}
 function pick(){let a=order();sel=a.find(c=>counts[st][c])??a[0]}
 function stage(s){$('colors').scrollTop=0;selectLayer(s);pick();save();if(mode<2)mode=2;guide=steps[st]!==filled[st];home();ui();$('layers').children[s-1].scrollIntoView({block:'nearest',inline:'nearest'})}
-function switchTo(i){if(i!==mode){mode=i;hover=-1;focus=null;if(i<2)home();ui()}}
+function switchTo(i){
+ if(i===0&&online)loadOriginal(ART)
+ if(i!==mode){mode=i;hover=-1;focus=null;if(i<2)home();ui()}
+ else draw()
+}
 function active(id,n){[...$(id).children].forEach((el,i)=>{el.classList.toggle('on',i===n);el.setAttribute('aria-pressed',i===n)})}
 function ui(){
  let done=filled.reduce((a,b)=>a+b,0),remaining=steps[st]-filled[st]

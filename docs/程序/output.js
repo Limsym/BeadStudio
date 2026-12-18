@@ -49,6 +49,10 @@ $('input').onchange=async e=>{let f=e.target.files[0];if(!f)return;e.target.valu
 $('reset').onclick=()=>{if(confirm('清空 '+w+' × '+h+' 的进度？此操作无法撤销，建议先保存进度文件。')){load(+$('size').value,{stage:1,placed:encode(new Uint8Array(m.length))});$('modal').close()}}
 $('demo').onclick=()=>output(-2)
 $('packArt').onclick=()=>{
+ if(online&&deferredArt.has(ART)){
+  download('./'+deferredArt.get(ART).file,base+'.bead.json')
+  return
+ }
  let url=URL.createObjectURL(new Blob([JSON.stringify(ART)],{type:'application/json'}))
  download(url,base+'.bead.json');setTimeout(()=>URL.revokeObjectURL(url),60000)
 }

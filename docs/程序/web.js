@@ -1,5 +1,34 @@
 // Static hosting uses browser-only storage. File mode is handled by session.js.
 const webKey='BeadStudio:online:1'
+const deferredArt=new WeakMap()
+async function quickBoard(raw,file){
+ const stream=new Blob([decode(raw)]).stream().pipeThrough(new DecompressionStream('gzip'))
+ const art=await new Response(stream).json()
+ const b=art.boards[art.defaultSize],canvas=make(b.w,b.h),g=canvas.getContext('2d')
+ for(const layer of b.layers)decode(layer).forEach((c,i)=>{
+  if(c!==255){g.fillStyle='#'+art.palette[c][2];g.fillRect(i%b.w,Math.floor(i/b.w),1,1)}
+ })
+ art.reference=canvas.toDataURL()
+ deferredArt.set(art,{file,pending:false,failed:false})
+ return verifyArt(art)
+}
+async function loadOriginal(art){
+ const task=deferredArt.get(art)
+ if(!task||task.pending)return
+ task.pending=true;task.failed=false
+ try{
+  const r=await fetch('./'+task.file)
+  if(!r.ok)throw Error('HTTP '+r.status)
+  const full=verifyArt(await r.json())
+  if(identity(full)!==identity(art))throw Error('Version mismatch')
+  art.reference=full.reference
+  deferredArt.delete(art)
+  if(ART===art)ref.src=art.reference
+ }catch{
+  task.failed=true;task.pending=false
+  if(ART===art)draw()
+ }
+}
 function webStatus(ok){
  $('disk').dataset.state=ok?'ok':'bad'
  $('disk').textContent=ok?'✓ 保存在本机':'请手动备份'
@@ -54,10 +83,12 @@ async function webStart(){
   return response.json()
  }
  try{
-  let paths=await get('./catalog.json')
+  const [paths,fast]=await Promise.all([get('./catalog.json'),
+   typeof DecompressionStream==='function'?get('./preview.json').catch(()=>({})):{}])
   if(!Array.isArray(paths)||!paths.length)throw Error('Empty catalog')
   let results=await Promise.allSettled(paths.map(async file=>{
     if(!/^作品\/[^/]+\.bead\.json$/.test(file))throw Error('Invalid artwork path')
+    if(fast[file])try{return await quickBoard(fast[file],file)}catch{}
     return verifyArt(await get('./'+file))
   }))
   for(let result of results)if(result.status==='fulfilled')catalog.set(identity(result.value),result.value)

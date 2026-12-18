@@ -11,7 +11,15 @@ function paint(){
  let x=Math.max(0,(a-L)/S*192/w),y=Math.max(0,(a-T)/S*192/w),b=Math.min(192,(X-L)/S*192/w)-x,r=Math.min(288,(Y-T)/S*192/w)-y
  mg.beginPath();mg.rect(0,0,192,288);mg.rect(x,y,b,r);mg.fillStyle='#0a202770';mg.fill('evenodd');mg.strokeStyle='white';mg.lineWidth=5;mg.strokeRect(x,y,b,r)}
  let g=ctx;g.clearRect(0,0,X,Y);g.save();g.shadowColor='#23423c24';g.shadowBlur=18;g.shadowOffsetY=5;g.fillStyle=mode===1?'#615256':'#fbfbf7';g.fillRect(L-2,T-2,w*S+4,h*S+4);g.restore()
- if(mode===0){if(ref.naturalWidth)g.drawImage(ref,L,T,w*S,h*S);return}
+ if(mode===0){
+  const task=online&&deferredArt.get(ART)
+  if(task){
+   g.save();g.textAlign='center';g.font='14px sans-serif';g.fillStyle='#245957'
+   g.fillText(task.failed?'原画未能加载，点「原画」重试':'正在加载高清原画…',X/2,Y/2)
+   g.restore()
+  }else if(ref.naturalWidth)g.drawImage(ref,L,T,w*S,h*S)
+  return
+ }
  if(!pixel&&mode===1&&S<10){if(!finished)finished=result(false);g.imageSmoothingQuality="high";g.drawImage(finished,L,T,w*S,h*S);g.imageSmoothingQuality="low";return}
  let x1=Math.max(0,Math.floor(-L/S)),x2=Math.min(w,Math.ceil((X-L)/S)),y1=Math.max(0,Math.floor(-T/S)),y2=Math.min(h,Math.ceil((Y-T)/S))
  g.textAlign='center';g.textBaseline='middle';g.font='bold '+Math.min(15,Math.floor(S*.48))+'px Consolas,monospace'
