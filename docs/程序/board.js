@@ -467,8 +467,10 @@ function status(pointerOnly=false){
  if(preview){
   const [a,b]=preview,cols=(a%w+1)+(a===b?'':'–'+(b%w+1))
   const row=Math.floor(a/w)+1,away=!visiblePart(preview)
-  text=heldStop?row+'行 '+cols+'列\n'+(away?'画外 · ':'松开前往 ')+'滑出取消':
-   previewLabel()+' · '+row+' 行 '+cols+' 列'+(away?' · 画外':'')
+  const coords=row+'行 '+cols+'列',label=previewLabel(),why=previewReason(preview)
+  if(heldStop)text=coords+'\n'+(away?'画外 · ':'松开前往 ')+'滑出取消'
+  else if(compact)text=away?coords+'\n'+label+' · 画外':label+(why?' '+why:'')+'\n'+coords
+  else text=label+' · '+row+' 行 '+cols+' 列'+(why?' · '+why:'')+(away?' · 画外':'')
  }
  $('info').classList.toggle('preview',!!preview)
  $('info').classList.toggle('inspecting',!!(aiming()||preview||op?.picking||op?.region||area&&hover>=0))

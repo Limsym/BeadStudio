@@ -122,6 +122,12 @@ function drawSampler(g,i){
 // advance the tour, change the camera or mark a bead.
 let previewControl='',previewWait=0,heldStop=null
 function previewLabel(){return previewControl==='previousSpot'?'上一处':tool===2?'下一块':'下一处'}
+// The route owns the reason. Backtracking and revealing an offscreen
+// suggestion have no forward step to explain.
+function previewReason(preview){
+ if(previewControl!=='start'||!focus||tour?.current!==focus||tour.next!==preview)return ''
+ return tour.wrap?'回到首处':tour.reason
+}
 function previewStop(){
  if(!previewControl||previewWait||mode!==3||!guide||op||space||tool>2)return null
  if(previewControl==='previousSpot'){
@@ -469,7 +475,10 @@ function drawCloseup(preview){
   return
  }
  $('cellState').textContent=empty?'无需拼豆':placed?'已拼':tool===3?'未拼':tool===0&&c!==sel?'其他颜色':span?'待拼 '+(target[1]-target[0]+1)+' 颗':'待拼'
- if(preview){$('pickHint').textContent='预览 · '+previewLabel();return}
+ if(preview){
+  $('pickHint').textContent='预览·'+(previewReason(preview)||previewLabel())
+  return
+ }
  if(aiming()){$('pickHint').textContent=aimHint();return}
  const area=activeRegion()
  if(area){

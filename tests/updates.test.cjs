@@ -236,7 +236,7 @@ test('a second follow-up gives returning players one tip and keeps the practice 
   const catchUp=since==='2026121903'
   assert.equal(!!page.nodes.tryPractice,catchUp)
   assert.deepEqual(groups.map(n=>n.children.length),catchUp?[2,2]:[1])
-  assert.match(groups.at(-1).children[0].body,/已拼.*待拼.*<kbd>D<\/kbd>/)
+  assert.match(groups.at(-1).children[0].body,/接下一行.*最近同色.*<kbd>N<\/kbd>.*已拼.*待拼/)
   page.popup.close()
   assert.equal(launch({articles,local}).opens(),0)
   page.nodes.openUpdates.onclick()

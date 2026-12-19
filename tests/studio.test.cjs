@@ -19,7 +19,7 @@ function studio(index=1,offline=false){
  function element(){
   const pixels=(w,h)=>({data:new Uint8ClampedArray(4*w*h)})
   const context={fillRect:noop,strokeRect:noop,clearRect:noop,setTransform:noop,drawImage:noop,fillText:noop,
-   save:noop,restore:noop,beginPath:noop,closePath:noop,rect:noop,roundRect:noop,arc:noop,clip:noop,moveTo:noop,lineTo:noop,stroke:noop,
+   save:noop,restore:noop,beginPath:noop,closePath:noop,rect:noop,roundRect:noop,arc:noop,clip:noop,moveTo:noop,lineTo:noop,stroke:noop,setLineDash:noop,
    translate:noop,scale:noop,fill:noop,
    createImageData:pixels,getImageData:(x,y,w,h)=>pixels(w,h),putImageData:noop}
   return {children:[],dataset:{},style:{setProperty:noop},classList:{toggle:noop,add:noop},addEventListener:noop,setPointerCapture:noop,
@@ -1508,15 +1508,39 @@ test('hover and keyboard previews agree with N and back, without mutating the ro
  assert.equal(run('previewStop()'),null)
  run('start.onpointerenter({pointerType:"mouse"});status(true);const dest=previewStop()')
  assert.ok(run('dest===tour.next&&focus!==dest&&seen===encode(tour.seen)&&JSON.stringify(snapshot())===before'))
- assert.match(run('$("info").textContent'),/下一处 · 17 行 74–78 列/)
+ assert.equal(run('$("info").textContent'),'下一处 接下一行\n17行 74–78列')
+ assert.match(run('start.title'),/接下一行/)
+ run('X=780;status(true);drawCloseup(dest)')
+ assert.equal(run('$("info").textContent'),'下一处 · 17 行 74–78 列 · 接下一行')
+ assert.equal(run('$("pickHint").textContent'),'预览·接下一行')
+ run('X=375')
  run('start.onpointerleave();status(true)')
  assert.ok(run('!previewStop()&&!$("info").textContent.includes("下一处")'))
  run('start.matches=()=>true;start.onfocus();press("n");updateLesson()')
  assert.ok(run('!previewStop()&&focus===dest&&skippedStops.length===1'))
  run('back.onpointerenter({pointerType:"mouse"});status(true)')
  assert.ok(run('previewStop()[0]===15*w+76&&$("info").textContent.startsWith("上一处")'))
+ assert.doesNotMatch(run('$("info").textContent'),/接下一行|最近同色|回到首处/)
  run('back.click();updateLesson()')
  assert.ok(run('!previewStop()&&JSON.stringify(snapshot())===before&&!historyBack.length'))
+})
+
+test('previews explain the next step, including disconnected beads, wrap and fill mode',()=>{
+ const run=pattern(['........','.#.#....','.#......','........','........','........','........','........'])
+ run(`
+  sampleColor(9)
+  function cue(){
+   updateLesson();$('start').onpointerenter({pointerType:'mouse'});status(true)
+   const label=$('info').textContent
+   $('start').onpointerleave()
+   return label
+  }
+ `)
+ assert.equal(run('cue()'),'下一处 接下一行\n3行 2列')
+ assert.equal(run('locate();cue()'),'下一处 最近同色\n2行 4列')
+ assert.equal(run('locate();cue()'),'下一处 回到首处\n2行 2列')
+ assert.equal(run('locate();chooseTool(2);cue()'),'下一块 最近一块\n2行 4列')
+ assert.ok(run('!filled[st]&&!historyBack.length&&focus[0]===9'))
 })
 
 function touchStops(){
