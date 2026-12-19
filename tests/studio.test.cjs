@@ -334,6 +334,55 @@ test('small-scale and detailed drawing share the same visible layers, hints and 
  assert.ok(run('tileAt(target,false)===tile.placed+finalGrid[target]'))
 })
 
+test('chart borders mark only the perimeter of pending cells, including corners, holes and row boundaries',()=>{
+ const run=pattern(['###','###','###'])
+ const mismatch=run(`
+  (()=>{
+   for(let bits=0;bits<512;bits++){
+    // The same mask can be built from unplaced colours or from placed beads.
+    for(const completed of [true,false]){
+     for(let i=0;i<9;i++){
+      const on=(bits>>i)&1
+      m[i]=completed?1-on:0;d[i]=completed?sel:on?sel:1
+     }
+     function inside(x,y){return x>=0&&x<3&&y>=0&&y<3&&(bits&(1<<(y*3+x)))!==0}
+     for(let i=0;i<9;i++){
+      const x=i%3,y=Math.floor(i/3),active=inside(x,y)
+      const sides=[inside(x,y-1),inside(x+1,y),inside(x,y+1),inside(x-1,y)]
+      let expected=0
+      sides.forEach((a,b)=>{if(a!==active)expected+=1<<b})
+      if(active&&expected)expected+=16
+      if(expected!==chartEdges(i))return {i,bits,completed,expected}
+     }
+    }
+   }
+   return null
+  })()
+ `)
+ assert.equal(mismatch,null)
+})
+
+test('a partial blueprint shows progress at both scales, clears it on completion and never leaks into the board',()=>{
+ const run=studio()
+ run(`
+  pixel=true;locateZoom=1;locate();paint()
+  const index0=focus[0],savedColor=sel
+  placeTarget();paint();switchTo(2);paint()
+  const unfilledCell=d.findIndex((c,i)=>c===sel&&!m[i]),stamp=pack()
+ `)
+ assert.ok(run('surface.cells[index0]===tile.checked+savedColor&&surface.cells[unfilledCell]===tile.chart+sel&&surface.edges[unfilledCell]&16'))
+ assert.match(run('$("info").textContent'),/已拼淡显/)
+ run('zoom(24/fit,L+(unfilledCell%w+.5)*scale,T+(Math.floor(unfilledCell/w)+.5)*scale);inspectCell(-1);paint()')
+ assert.ok(run('!surface.s&&surface.cells[unfilledCell]===tile.chart+sel&&surface.edges[unfilledCell]&16&&pack()===stamp'))
+ assert.match(run('$("info").textContent'),/圆格已拼/)
+ run('toggleOverview();switchTo(3);paint()')
+ assert.ok(run('!surface.edges.some(Boolean)&&surface.cells[index0]===tile.placed+savedColor&&pack()===stamp'))
+ run('bulk(true);switchTo(2);paint()')
+ assert.ok(run('!surface.edges.some(Boolean)&&surface.cells[index0]===tile.chart+savedColor&&filled[st]===steps[st]'))
+ run('rewind(historyBack,forward);switchTo(2);paint()')
+ assert.ok(run('surface.cells[index0]===tile.checked+savedColor&&surface.edges[unfilledCell]&16&&pack()===stamp'))
+})
+
 test('detail repaints snap adjacent cell borders to the very same device pixel',()=>{
  const run=studio()
  run(`

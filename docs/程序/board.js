@@ -415,8 +415,10 @@ function status(pointerOnly=false){
  }else if(index!=null){
   const end=!isHover&&target[1]!==index?'–'+(target[1]%w+1):''
   text=(1+Math.floor(index/w))+' 行 · '+(index%w+1)+end+' 列　'+colorName(d[index])
- }else if(mode===2&&filled[st]<steps[st]){
-  text=(solo?'仅本层':'本层蓝图')+' · '+(window.matchMedia?.('(pointer: coarse)').matches?'长按':'右键')+'取色开拼'
+ }else if(mode===2){
+  const pick=(window.matchMedia?.('(pointer: coarse)').matches?'长按':'右键')+'取色开拼'
+  const key='绿边 '+P[sel][0]+(filled[st]?scale<9?' · 已拼淡显':' · 圆格已拼':'')
+  text=filled[st]===steps[st]?'本层已拼完 · 全部色号':key+(compact?'\n':' · ')+pick
  }
  const area=activeRegion()
  if(area&&compact){

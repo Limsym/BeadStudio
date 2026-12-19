@@ -1,11 +1,11 @@
 // The artwork format reserves at most 128 colours. Use the upper bits for
 // appearance, so a paint pass can compare the composite, not just this layer.
-const tile={placed:0,lower:128,hint:256,muted:384,chart:512,ghost:640,paper:768}
+const tile={placed:0,lower:128,hint:256,muted:384,chart:512,checked:640,ghost:768,paper:896}
 function tileAt(i,guiding){
  if(mode===1)return tile.placed+finalGrid[i]
  const c=d[i]
  if(mode===2){
-  if(c!==255)return tile.chart+c
+  if(c!==255)return (m[i]&&filled[st]<steps[st]?tile.checked:tile.chart)+c
   return solo?tile.paper:tile.ghost+topAt(i,st-1,false)
  }
  if(m[i])return tile.placed+c
@@ -25,6 +25,21 @@ function paintTile(g,id,x,y,s,labels,height=s){
   return
  }
  const tiny=s<5
+ if(kind===tile.checked){
+  // In a partly completed chart, small white gaps between hundreds of
+  // circles would make a moiré pattern. Use a flat wash at full view.
+  g.fillStyle=css[c]
+  if(s<9){
+   g.globalAlpha=.62;g.fillRect(x,y,s,height);g.globalAlpha=1
+  }else{
+   g.beginPath();g.arc(x+s/2,y+height/2,Math.min(s,height)*.46,0,Math.PI*2);g.fill()
+  }
+  if(labels){
+   g.fillStyle=ink[c]
+   g.fillText(P[c][0],x+s/2,y+height*.53,s*.75)
+  }
+  return
+ }
  if(kind===tile.placed||kind===tile.lower){
   if(kind===tile.lower)g.globalAlpha=.38
   if(tiny&&!pixel&&kind===tile.placed){
@@ -102,7 +117,7 @@ function makeSheet(s){
 }
 function makeSurface(width,height){
  const canvas=make(width,height)
- return {canvas,g:canvas.getContext('2d'),cells:new Int16Array(w*h).fill(-1),grid:finalGrid,beads}
+ return {canvas,g:canvas.getContext('2d'),cells:new Int16Array(w*h).fill(-1),edges:new Uint8Array(w*h),grid:finalGrid,beads}
 }
 let surface=null
 // A few cream highlights can disappear against the pale lower layers.
@@ -123,6 +138,35 @@ function drawPaleHints(g){
  g.strokeStyle='#1c5655';g.lineJoin='round';g.globalAlpha=alpha;g.stroke()
  g.restore()
 }
+// A chart can contain thousands of disjoint patches. Store four edge
+// flags per cell (clockwise from the top) and a fifth for the green side.
+const chartGreens=[[5,102,90],[34,176,138]].map(rgb=>({
+ css:'rgb('+rgb+')',pixel:new Uint32Array(Uint8Array.of(...rgb,255).buffer)[0]
+}))
+function chartGreen(){return chartGreens[ink[sel]==='#fff'?1:0]}
+function chartMatch(i){return d[i]===sel&&!m[i]}
+function chartEdges(i){
+ const x=i%w,inside=chartMatch(i)
+ const sides=(chartMatch(i-w)!==inside?1:0)|((x<w-1&&chartMatch(i+1))!==inside?2:0)|
+  (chartMatch(i+w)!==inside?4:0)|((x>0&&chartMatch(i-1))!==inside?8:0)
+ return sides&&inside?16|sides:sides
+}
+function paintEdges(p,at,stride,s,edge){
+ const value=edge&16?chartGreen().pixel:0xffffffff
+ const bottom=at+stride*(s-1)
+ if(edge&1)p.fill(value,at,at+s)
+ if(edge&4)p.fill(value,bottom,bottom+s)
+ if(edge&2)for(let i=at;i<=bottom;i+=stride)p[i+s-1]=value
+ if(edge&8)for(let i=at;i<=bottom;i+=stride)p[i]=value
+}
+function chartBorder(g,x,y,w,h,edge){
+ const t=Math.min(w,h)>=26?2:1.5
+ g.fillStyle=edge&16?chartGreen().css:'#fff'
+ if(edge&1)g.fillRect(x,y,w,t)
+ if(edge&2)g.fillRect(x+w-t,y,t,h)
+ if(edge&4)g.fillRect(x,y+h-t,w,t)
+ if(edge&8)g.fillRect(x,y,t,h)
+}
 function paintOverview(g,guiding){
  // Bound the backing store even for imported 224 × 224 boards.
  const s=mode===1&&pixel?1:scale<5?4:scale<9?8:Math.min(12,Math.floor(2048/Math.max(w,h)))
@@ -133,12 +177,13 @@ function paintOverview(g,guiding){
   const data=surface.g.createImageData(stride,h*s)
   Object.assign(surface,{s,data,pixels:new Uint32Array(data.data.buffer,data.data.byteOffset,data.data.length/4)})
  }
- const {cells,pixels}=surface
+ const {cells,pixels,edges}=surface
+ const outline=mode===2&&counts[st][sel]
  let left=w,top=h,right=-1,bottom=-1
  for(let i=0;i<cells.length;i++){
-  const id=tileAt(i,guiding)
-  if(id===cells[i])continue
-  cells[i]=id
+  const id=tileAt(i,guiding),edge=outline?chartEdges(i):0
+  if(id===cells[i]&&edge===edges[i])continue
+  cells[i]=id;edges[i]=edge
   const x=i%w,y=Math.floor(i/w)
   left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=y
   let from=((id>>7)*sheet.stride+(id&127))*s,to=(y*stride+x)*s
@@ -146,14 +191,15 @@ function paintOverview(g,guiding){
    for(let j=0;j<s;j++)pixels[to+j]=sheet.pixels[from+j]
    from+=sheet.stride;to+=stride
   }
+  if(edge)paintEdges(pixels,(y*stride+x)*s,stride,s,edge)
  }
  if(right>=0){
-  surface.g.putImageData(surface.data,0,0,left*s,top*s,(right-left+1)*s,(bottom-top+1)*s)
   surface.outline=null
+  surface.g.putImageData(surface.data,0,0,left*s,top*s,(right-left+1)*s,(bottom-top+1)*s)
  }
  if(!pixel&&mode!==2)drawGaps(g,cells,L,T,scale,surface,left,top,right,bottom)
  g.save()
- g.imageSmoothingEnabled=!pixel
+ g.imageSmoothingEnabled=mode===2||!pixel
  g.drawImage(surface.canvas,L,T,w*scale,h*scale)
  g.restore()
  if(guiding)drawPaleHints(g)
@@ -167,7 +213,8 @@ function paintDetail(g,guiding,x1,y1,x2,y2){
    surface.canvas.width!==cvs.width||surface.canvas.height!==cvs.height){
   surface=makeSurface(cvs.width,cvs.height)
  }
- const {g:layer,cells,canvas}=surface
+ const {g:layer,cells,canvas,edges}=surface
+ const outline=mode===2&&counts[st][sel]
  if(surface.scale!==scale||surface.L!==L||surface.T!==T||surface.dpi!==dpi){
   Object.assign(surface,{scale,L,T,dpi})
   layer.setTransform(dpi,0,0,dpi,0,0)
@@ -180,9 +227,9 @@ function paintDetail(g,guiding,x1,y1,x2,y2){
  x1=Math.max(0,x1-1);y1=Math.max(0,y1-1);x2=Math.min(w,x2+1);y2=Math.min(h,y2+1)
  let left=w,top=h,right=-1,bottom=-1
  for(let y=y1;y<y2;y++)for(let x=x1;x<x2;x++){
-  const i=y*w+x,id=tileAt(i,guiding)
-  if(cells[i]===id)continue
-  cells[i]=id
+  const i=y*w+x,id=tileAt(i,guiding),edge=outline?chartEdges(i):0
+  if(cells[i]===id&&edges[i]===edge)continue
+  cells[i]=id;edges[i]=edge
   left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=y
   // Give both sides of a shared edge the same physical pixel, including
   // fractional display scaling. A repaint must not touch neighbouring cells.
@@ -192,6 +239,7 @@ function paintDetail(g,guiding,x1,y1,x2,y2){
   else{layer.fillStyle='#fbfbf7';layer.fillRect(l,t,width,height)}
   if(id>=tile.hint&&id<tile.ghost)layer.font=id>=tile.muted&&id<tile.chart?otherFont:codeFont
   paintTile(layer,id,l,t,width,mode>=2,height)
+  if(edge)chartBorder(layer,l,t,width,height,edge)
  }
  if(!pixel&&mode!==2)drawGaps(g,cells,L,T,scale,surface,left,top,right,bottom)
  g.save();g.setTransform(1,0,0,1,0,0);g.drawImage(canvas,0,0);g.restore()

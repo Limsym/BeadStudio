@@ -326,6 +326,7 @@ function drawCloseup(preview){
    g.font='bold '+(P[c][0].length>2?19:23)+'px Consolas,monospace'
    g.fillText(P[c][0],u+22,v+23,39)
   }
+  if(mode===2&&counts[st][sel])chartBorder(g,u,v,size,size,chartEdges(i))
  }
  const target=preview||mode===3&&tool<=2&&focus
  if(target){
