@@ -174,6 +174,9 @@ function beginStroke(e){
  const enlarge=e.pointerType==='touch'&&!pan&&scale<10&&tool!==2&&i>=0
  const sample=mode>=2&&e.button===2&&!space&&e.pointerType==='mouse'
  if(!pan||sample)inspectCell(i)
+ // A finger starting on the margin or ruler can still join a pinch.
+ // Never turn its path into a stroke when it later crosses the artwork.
+ if(!pan&&e.pointerType==='touch'&&i<0)return
  const straight=e.shiftKey&&!pan&&e.pointerType!=='touch'&&tool!==2&&i>=0
  op={id:e.pointerId,pan,enlarge,sample,ids:[],i,x,y,cx,cy,pending:e.pointerType==='touch',axis:straight?'pending':null}
  if(op.pending&&i>=0&&(mode===2&&!space||!pan&&tool<=1))holdToPick(op)
@@ -187,6 +190,7 @@ function moveStroke(e){
  if(touches.has(e.pointerId)){
   touches.set(e.pointerId,{x,y})
   if(pinch){if(touches.size>=2)movePinch();return}
+  if(!op)return
  }
  if(op&&op.id!==e.pointerId)return
  if(op?.picking){inspectCell(visibleCellAt(x,y));return}
@@ -268,7 +272,9 @@ function endStroke(e){
   }
   anchored=false
   z=30/fit;cx=a.i%w+.5;cy=Math.floor(a.i/w)+.5
-  clearTarget();viewChanged();return
+  positionBoard()
+  if(!focus||!visiblePart(focus))clearTarget()
+  viewChanged();return
  }
  if(a.ids.length){
   // A component may be cached from an earlier hover far from the tap.

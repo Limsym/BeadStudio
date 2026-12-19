@@ -810,6 +810,40 @@ test('picking cancels on a second finger, escape, leave, loss of focus and captu
  }
 })
 
+test('a finger starting in the margin can join a pinch but never paint or erase across the chart',()=>{
+ for(const tool of [0,1,2,3]){
+  const run=touchSampler()
+  run(`
+   chooseTool(${tool})
+   if(tool===3){bulk(true);chooseTool(3)}
+   const initial=pack(),history=historyBack.length
+   const margin=finger(-4),inside=finger(6)
+   beginStroke(margin);moveStroke(inside);endStroke(inside)
+  `)
+  assert.ok(run('historyBack.length===history&&pack()===initial&&z===1&&!op&&!touches.size'))
+  run(`
+   beginStroke(margin);beginStroke(finger(2,3,2))
+   moveStroke(finger(6,3,2));endStroke(finger(6,3,2));endStroke(margin)
+  `)
+  assert.ok(run('z>1&&pack()===initial&&!touches.size&&!pinch&&!op'))
+ }
+})
+
+test('a tap to magnify the green frame keeps its row and skipped stops available',()=>{
+ const run=guidedStudio(2)
+ run(`
+  press('n');paint();updateLesson()
+  const row=focus.join(),prior=skippedStops.at(-1).focus.join()
+  const point=pointer(1,L+(focus[0]%w+.5)*scale,T+(Math.floor(focus[0]/w)+.5)*scale)
+  beginStroke(point);endStroke(point);paint()
+ `)
+ assert.ok(run('scale>=29.99&&focus?.join()===row&&skippedStops.length===1&&!filled[st]'))
+ run('previousSpot();paint()')
+ assert.ok(run('focus?.join()===prior&&scale>=29.99&&!skippedStops.length&&!filled[st]'))
+ run('toggleOverview();paint();const far=pointer(1,L+scale*.5,T+scale*.5);beginStroke(far);endStroke(far);paint()')
+ assert.ok(run('!focus&&!tour&&!filled[st]&&scale>=29.99'))
+})
+
 test('ordinary touch drags preempt sampling, and a swipe at overview never zooms on release',()=>{
  const run=touchSampler()
  run('beginStroke(finger());moveStroke(finger(6));moveStroke(finger(-6));fire();endStroke(finger())')
