@@ -199,6 +199,7 @@ function suggestTarget(anchor,unfinished){
  }
 }
 function afterStroke(ids,anchor,before){
+ endPreview()
  skippedStops.length=0
  if(!guide||tool!==0&&tool!==2){clearTarget();return}
  if(focus&&anchor!=null&&before===sel&&counts[st][sel]){
@@ -255,6 +256,16 @@ function arrowFor(dx,dy){
 function directionTo([i,j]){
  return arrowFor((i%w+j%w+1)/2-cx,Math.floor(i/w)+.5-cy)
 }
+function runDirection([i,j],[a,b]){
+ const dy=Math.floor(a/w)-Math.floor(i/w)
+ const gap=Math.max(0,a%w-j%w)-Math.max(0,i%w-b%w)
+ // Two runs can touch at the very end of a long row. If the destination
+ // misses its middle five cells, point toward that end as well as the row.
+ const mid=(i%w+j%w)/2
+ const side=Math.max(0,a%w-mid)-Math.max(0,mid-b%w)
+ const dx=!gap&&Math.abs(side)>=3?Math.sign(side)*Math.min(Math.abs(side),Math.abs(dy)):gap
+ return {dx,dy,touching:Math.abs(gap)+Math.abs(dy)===1}
+}
 function nextTarget(){
  const limit=targetWidth(fit*locateScale())
  if(!tour||tour.current!==focus||tour.tool!==tool){
@@ -282,12 +293,11 @@ function nextTarget(){
   tour.wrap=true
  }else{
   tour.next=fitTarget(next,limit,focus)
-  const [a,b]=tour.next
-  const dx=Math.max(0,a%w-j%w)-Math.max(0,i%w-b%w),dy=Math.floor(a/w)-Math.floor(i/w)
+  const {dx,dy,touching}=runDirection(focus,tour.next)
   tour.arrow=arrowFor(dx,dy)
   if(rest)tour.reason='接完这一段'
   else if(tool===2)tour.reason='最近一块'
-  else if(Math.abs(dx)+Math.abs(dy)!==1)tour.reason='最近同色'
+  else if(!touching)tour.reason='最近同色'
   else tour.reason=!dy?'接着这一行':dy>0?'接下一行':'接上一行'
  }
  return tour
@@ -353,18 +363,23 @@ function showTarget(target,keepView=false){
 }
 // Backtrack N independently of Ctrl+Z. A drawing action, a new colour or a
 // manual search starts a new route. Older visits need no copy of the artwork.
+function sameViewport(stop){return stop.X===X&&stop.Y===Y&&stop.z===z}
+function returnFrame(stop){
+ return sameViewport(stop)?stop.focus:fitTarget(stop.focus,targetWidth(z*fit),stop.focus)
+}
 function previousSpot(){
  if(!ready||mode!==3||!guide||op||touches.size||navigating!==null)return
+ endPreview()
  const stop=skippedStops.pop()
  if(!stop)return
- const target=validTarget(stop.focus)
- if(!target||tool!==stop.tool){skippedStops.length=0;updateLesson();return}
+ if(!validTarget(stop.focus)||tool!==stop.tool){skippedStops.length=0;updateLesson();return}
+ const target=returnFrame(stop)
  tour=outsideTarget=splitFrame=null
- if(stop.X===X&&stop.Y===Y&&stop.z===z){
+ if(sameViewport(stop)){
   cx=stop.cx;cy=stop.cy;focus=target;hover=-1
- }else showTarget(fitTarget(target,targetWidth(z*fit),target),true)
+ }else showTarget(target,true)
  restoreSequence(stop)
- if(tour&&focus!==target)tour.seen.fill(0,target[0],target[1]+1)
+ if(tour&&target!==stop.focus)tour.seen.fill(0,stop.focus[0],stop.focus[1]+1)
  note('已返回 · '+(Math.floor(focus[0]/w)+1)+' 行 '+(focus[0]%w+1)+' 列')
  ui();rememberView()
 }
@@ -377,6 +392,7 @@ $('outside').onclick=()=>{
 }
 function locate(){
  if(op)return
+ endPreview()
  if(filled[st]===steps[st]){
   if(filled.reduce((a,b)=>a+b,0)===total){
    openReview();return

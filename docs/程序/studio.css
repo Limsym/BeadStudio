@@ -65,7 +65,9 @@ section{flex:1;min-width:0}
  #previousSpot span{display:none}
 }
 #notify{color:var(--green);font-weight:bold}
-@media(max-width:1259px){.readout:has(#notify:not(:empty)) #info{display:none}}
+#base #info.preview,#detail.preview #pickHint{display:inline;color:#264caa;font-weight:bold}
+#info.preview+#notify{display:none}
+@media(max-width:1259px){.readout:has(#notify:not(:empty)) #info:not(.preview){display:none}}
 @media(min-width:1260px){
  .readout{display:flex;align-items:center;gap:16px}
  #notify:not(:empty){padding-left:16px;border-left:1px solid var(--edge)}

@@ -29,6 +29,13 @@ function drawMap(inset){
  }
  g.strokeStyle='#15383b';g.lineWidth=8;g.strokeRect(x,y,width,height)
  g.strokeStyle='white';g.lineWidth=4;g.strokeRect(x,y,width,height)
+ const dest=previewStop()
+ if(dest&&!visiblePart(dest)){
+  g.beginPath()
+  g.arc((dest[0]%w+dest[1]%w+1)*sx/2,(Math.floor(dest[0]/w)+.5)*sy,9,0,Math.PI*2)
+  g.strokeStyle='white';g.lineWidth=5;g.stroke()
+  g.fillStyle=previewBlue;g.fill()
+ }
 }
 // Trace remaining runs twice so even a single pale bead stands out against
 // light and dark areas. The hit targets stay on the original grid.

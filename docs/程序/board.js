@@ -317,6 +317,12 @@ function status(pointerOnly=false){
  const area=activeRegion()
  if(area)text=P[area.color][0]+' '+P[area.color][1]+' · '+(op?'松开填入 ':'将填 ')+regionCount(area)
  else if(op?.region)text='已移出范围 · 松开取消'
+ const preview=previewStop()
+ if(preview){
+  const [a,b]=preview,cols=(a%w+1)+(a===b?'':'–'+(b%w+1))
+  text=previewLabel()+' · '+(Math.floor(a/w)+1)+' 行 '+cols+' 列'+(visiblePart(preview)?'':' · 画外')
+ }
+ $('info').classList.toggle('preview',!!preview)
  if($('info').textContent!==text)$('info').textContent=text
  if(pointerOnly)return
  $('fit').textContent=z>1?Math.round(z*100)+'% · 全图':detailView?'返回细节':'全图'

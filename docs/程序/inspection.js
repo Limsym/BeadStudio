@@ -2,6 +2,7 @@
 // canvas. Neither needs a new pass over the whole drawing.
 let inspectionFrame=0
 function inspectCell(index){
+ if(index>=0)endPreview()
  if(index===hover)return
  hover=index
  // A fill outline belongs to the board. Within one connected patch only
@@ -19,8 +20,16 @@ function paintInspection(){
  if($('detail').hidden===showDetail)$('detail').hidden=!showDetail
  if(mode<2)return
  status(true)
- if(showDetail&&$('detail').clientWidth)drawCloseup()
+ const preview=previewStop()
+ $('detail').classList.toggle('preview',!!preview)
+ if(showDetail&&$('detail').clientWidth)drawCloseup(preview)
  if(showDetail&&focus&&tool<=2&&scale<8&&!op&&!space)drawTargetTicks(g)
+ if(preview){
+  const inset=scale>=16?30:0
+  g.save();g.beginPath();g.rect(inset,inset,X-inset,Y-inset);g.clip()
+  drawPreview(g,preview)
+  g.restore();return
+ }
  if(hover<0||op?.pan||space)return
  const s=scale,x=L+hover%w*s,y=T+Math.floor(hover/w)*s
  g.save()
@@ -48,6 +57,71 @@ function paintInspection(){
  g.strokeStyle='#143c3b';g.lineWidth=s<8?1:1.8
  g.strokeRect(x,y,s,s)
  g.restore()
+}
+
+// Preview only the computed destination. Inspecting a button must never
+// advance the tour, change the camera or mark a bead.
+let previewControl=''
+function previewLabel(){return previewControl==='previousSpot'?'上一处':tool===2?'下一块':'下一处'}
+function previewStop(){
+ if(!previewControl||mode!==3||!guide||op||space||tool>2)return null
+ if(previewControl==='previousSpot'){
+  const last=skippedStops.at(-1)
+  return last?returnFrame(last):null
+ }
+ if(outsideTarget)return closestTarget(fit*locateScale())
+ return focus&&tour?.current===focus&&!tour.only?tour.next:null
+}
+function endPreview(){
+ if(previewControl){previewControl='';draw()}
+}
+for(const id of ['start','previousSpot']){
+ const button=$(id)
+ function peek(){
+  previewControl=id
+  if(previewStop())draw()
+  else previewControl=''
+ }
+ button.onpointerenter=e=>{if(e.pointerType!=='touch'&&!e.buttons)peek()}
+ button.onfocus=()=>{if(button.matches(':focus-visible'))peek()}
+ button.onpointerleave=button.onblur=()=>{if(previewControl===id)endPreview()}
+}
+const previewBlue='#3156bb'
+function previewBox(g,x,y,width,height,line=2){
+ g.save()
+ g.strokeStyle='white';g.lineWidth=line+2;g.strokeRect(x,y,width,height)
+ g.setLineDash([line*2,line*1.5])
+ g.strokeStyle=previewBlue;g.lineWidth=line;g.strokeRect(x,y,width,height)
+ g.restore()
+}
+function drawPreview(g,run){
+ const [i,j]=run,s=scale,x=L+i%w*s,y=T+Math.floor(i/w)*s,width=(j-i+1)*s
+ if(!visiblePart(run)){
+  const a=s>=16?44:14
+  const u=x+width/2,v=y+s/2
+  const {dx,dy}=focus?runDirection(focus,run):{dx:u-X/2,dy:v-Y/2}
+  const from=focus?L+(focus[0]%w+focus[1]%w+1)*s/2:u
+  const aim=Math.max(x+s/2,Math.min(x+width-s/2,from))
+  g.save()
+  g.translate(Math.max(a,Math.min(X-14,aim)),Math.max(a,Math.min(Y-14,v)))
+  g.rotate(Math.atan2(dy,dx))
+  g.beginPath();g.moveTo(-5,-7);g.lineTo(6,0);g.lineTo(-5,7)
+  g.lineJoin=g.lineCap='round'
+  g.strokeStyle='white';g.lineWidth=6;g.stroke()
+  g.strokeStyle=previewBlue;g.lineWidth=3;g.stroke()
+  g.restore()
+ }else if(s>=10)previewBox(g,x+1,y+1,width-2,s-2)
+ else{
+  // A second full outline would obscure the current frame at overview size.
+  const above=focus&&Math.floor(i/w)<Math.floor(focus[0]/w)
+  const v=above&&y>=5||y+s>Y-5?y-1.5:y+s+1.5
+  const pad=Math.max(0,(7-width)/2)
+  g.save();g.beginPath();g.moveTo(x-pad,v);g.lineTo(x+width+pad,v)
+  g.lineCap='round'
+  g.strokeStyle='white';g.lineWidth=5;g.stroke()
+  g.strokeStyle=previewBlue;g.lineWidth=2.5;g.stroke()
+  g.restore()
+ }
 }
 
 // Walk the exposed sides of the component clockwise. At a diagonal contact
@@ -120,14 +194,15 @@ function drawTargetTicks(g){
  g.restore()
 }
 
-function detailIndex(){
- if(hover>=0)return hover
+function detailIndex(preview){
+ if(!preview&&hover>=0)return hover
  // Show the whole short run, or the first five beads of a longer one.
- if(focus&&tool<=2)return focus[0]+Math.min(2,Math.floor((focus[1]-focus[0])/2))
+ const target=preview||tool<=2&&focus
+ if(target)return target[0]+Math.min(2,Math.floor((target[1]-target[0])/2))
  return Math.min(w-1,Math.max(0,Math.floor(cx)))+Math.min(h-1,Math.max(0,Math.floor(cy)))*w
 }
-function drawCloseup(){
- const center=detailIndex(),column=center%w,row=Math.floor(center/w)
+function drawCloseup(preview){
+ const center=detailIndex(preview),column=center%w,row=Math.floor(center/w)
  const g=$('closeup').getContext('2d'),size=44
  g.fillStyle='#d5ded9';g.fillRect(0,0,220,220)
  g.textAlign='center';g.textBaseline='middle'
@@ -152,16 +227,17 @@ function drawCloseup(){
    g.fillText(P[c][0],u+22,v+23,39)
   }
  }
- const target=tool<=2&&focus
+ const target=preview||tool<=2&&focus
  if(target){
   const [i,j]=target,x=(i%w-column+2)*size,y=(Math.floor(i/w)-row+2)*size
   if(y>=0&&y<220&&x<220&&x+(j-i+1)*size>0){
-   outlineTarget(g,x+1,y+1,(j-i+1)*size-2,size-2,5)
+   if(preview)previewBox(g,x+3,y+3,(j-i+1)*size-6,size-6,4)
+   else outlineTarget(g,x+1,y+1,(j-i+1)*size-2,size-2,5)
   }
  }
  // Brackets show the actual pointer, even when the previous bead is still
  // under the mouse and the recommended run has moved to another row.
- if(hover>=0){
+ if(hover>=0&&!preview){
   g.beginPath()
   for(const dx of [-1,1])for(const dy of [-1,1]){
    g.moveTo(110+dx*8,110+dy*17)
@@ -172,13 +248,14 @@ function drawCloseup(){
   g.strokeStyle='#163143';g.lineWidth=3.5;g.stroke()
  }
  const c=d[center],empty=c===255,placed=m[center]
- const span=hover<0&&target&&target[0]!==target[1]
+ const span=(hover<0||preview)&&target&&target[0]!==target[1]
  const columns=span?(target[0]%w+1)+'–'+(target[1]%w+1):column+1
  $('where').textContent=(row+1)+' 行 · '+columns+' 列'
  $('cellCode').textContent=empty?'':P[c][0]
  $('cellCode').style.cssText=empty?'':'background:'+css[c]+';color:'+ink[c]
  $('cellName').textContent=empty?'本层空格':P[c][1]
  $('cellState').textContent=empty?'无需拼豆':placed?'已拼':tool===0&&c!==sel?'其他颜色':span?'待拼 '+(target[1]-target[0]+1)+' 颗':'待拼'
+ if(preview){$('pickHint').textContent='预览 · '+previewLabel();return}
  const area=activeRegion()
  if(area)$('cellState').textContent='相连 '+fmt(area.ids.length)+' 颗'
  $('pickHint').textContent=hover<0?'移入查看细节':empty?'':counts[st][c]?'右键取色':'本色已完成'

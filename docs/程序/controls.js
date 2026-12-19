@@ -340,6 +340,7 @@ window.onkeydown=e=>{
 }
 window.onkeyup=e=>{if(e.code==='Space'){space=false;draw()}}
 window.onblur=()=>{
+ endPreview()
  space=false;touches.clear();pinch=navigating=null
  hover=-1;rollback()
 }

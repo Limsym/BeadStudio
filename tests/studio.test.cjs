@@ -487,6 +487,19 @@ test('the preview, button and N follow the connected C6 rows instead of crossing
  assert.ok(run('!filled[st]&&!historyBack.length&&!m.some(Boolean)'))
 })
 
+test('the arrow points towards the occupied end of a long run, preserving the actual adjacent row',()=>{
+ const run=guidedStudio()
+ run('for(let k=0;k<91;k++)locate();updateLesson()')
+ assert.ok(run('focus.join()===[106*w,107*w-1].join()&&tour.next.join()===[107*w+58,107*w+62].join()'))
+ assert.equal(run('tour.arrow'),'↘')
+ assert.equal(run('tour.reason'),'接下一行')
+ run('const dir=(a,b)=>{const {dx,dy}=runDirection(a,b);return arrowFor(dx,dy)}')
+ assert.equal(run('dir([96,191],[0,5])'),'↖')
+ assert.equal(run('dir([0,95],[142,145])'),'↓')
+ assert.equal(run('dir([75,77],[96,191])'),'↓')
+ assert.equal(run('dir([72,75],[76,82])'),'→')
+})
+
 test('Shift+N and the back button reverse a tour including wrap without undoing a bead',()=>{
  const run=pattern(['........','.#.#....','.#......','......#.','......#.','........','...#....','........'])
  run(`
@@ -527,6 +540,40 @@ test('backtracking retains current zoom and clears when changing colour or layer
  assert.ok(run('!skippedStops.length&&$("previousSpot").hidden'))
  run('press("n");updateLesson();stage(2);updateLesson()')
  assert.ok(run('!skippedStops.length&&$("previousSpot").hidden&&st===2'))
+})
+
+test('hover and keyboard previews agree with N and back, without mutating the route',()=>{
+ const run=guidedStudio()
+ run(`
+  const before=JSON.stringify(snapshot()),seen=encode(tour.seen)
+  const start=$("start"),back=$("previousSpot")
+  start.onpointerenter({pointerType:"touch"})
+ `)
+ assert.equal(run('previewStop()'),null)
+ run('start.onpointerenter({pointerType:"mouse"});status(true);const dest=previewStop()')
+ assert.ok(run('dest===tour.next&&focus!==dest&&seen===encode(tour.seen)&&JSON.stringify(snapshot())===before'))
+ assert.match(run('$("info").textContent'),/下一处 · 17 行 74–78 列/)
+ run('start.onpointerleave();status(true)')
+ assert.ok(run('!previewStop()&&!$("info").textContent.includes("下一处")'))
+ run('start.matches=()=>true;start.onfocus();press("n");updateLesson()')
+ assert.ok(run('!previewStop()&&focus===dest&&skippedStops.length===1'))
+ run('back.onpointerenter({pointerType:"mouse"});status(true)')
+ assert.ok(run('previewStop()[0]===15*w+76&&$("info").textContent.startsWith("上一处")'))
+ run('back.click();updateLesson()')
+ assert.ok(run('!previewStop()&&JSON.stringify(snapshot())===before&&!historyBack.length'))
+})
+
+test('a preview of an offscreen stop never moves the picture, and yields to the canvas pointer',()=>{
+ const run=pattern(['........','..#.....','........','........','........','........','..#.....','........'])
+ run(`
+  X=240;Y=184;z=48/fit;locateZoom=0;cx=3;cy=2;nearCenter()
+  sampleColor(10);updateLesson()
+  const view=JSON.stringify(camera())
+  $("start").onpointerenter({pointerType:"mouse"});status(true)
+ `)
+ assert.ok(run('previewStop()[0]===50&&$("info").textContent.endsWith("画外")&&view===JSON.stringify(camera())'))
+ run('inspectCell(10)')
+ assert.ok(run('!previewStop()&&focus[0]===10&&!m.some(Boolean)'))
 })
 
 function guidedStudio(index=1){
