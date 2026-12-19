@@ -295,6 +295,36 @@ test('two current notes leave room for both missed drawing controls ahead of a n
  }
 })
 
+test('the zoom fix follows missed controls and is the sole notice for an up-to-date board',()=>{
+ const articles=articleTree('2026122006')
+ for(const since of ['2026121903','2026122001','2026122005']){
+  const local=storage()
+  local.setItem(key,since)
+  const p=launch({articles,local}),n=p.nodes
+  const summary=n.releaseList.children[0].children
+  const tips=summary.filter(v=>v.tag==='ul').flatMap(v=>v.children.map(li=>li.body))
+  const groups=summary.filter(v=>v.tag==='h3').map(v=>v.textContent)
+  if(since==='2026121903'){
+   assert.deepEqual(groups,['新功能','体验改进','Bug 修复'])
+   assert.equal(tips.length,4)
+   assert.match(tips[0],/一键拼好绿框/)
+   assert.match(tips[1],/蓝图取色.*查漏/)
+   assert.match(tips[2],/接下一行.*最近同色/)
+  }else if(since==='2026122001'){
+   assert.deepEqual(groups,['体验改进','Bug 修复'])
+   assert.equal(tips.length,2)
+  }else{
+   assert.deepEqual(groups,['Bug 修复'])
+   assert.equal(tips.length,1)
+  }
+  assert.match(tips.at(-1),/放大后.*画外.*<kbd>D<\/kbd>.*<kbd>N<\/kbd>.*两端/)
+  n.allUpdates.onclick()
+  assert.deepEqual(n.releaseList.children,articles)
+  p.popup.close()
+  assert.equal(launch({articles,local}).opens(),0)
+ }
+})
+
 test('summary expands in place, can be dismissed or reopened, and scroll resets',()=>{
  const {popup,nodes,opens}=launch()
  nodes.releaseList.scrollTop=80

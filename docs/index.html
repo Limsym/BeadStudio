@@ -68,6 +68,15 @@
  <div id="releaseList" tabindex="0" role="region" aria-label="更新内容">
   <!-- Keep the newest release first. Use YYYYMMDDNN and mark short-form items with data-brief.
        data-brief="keep" lets an important tip survive a missed release. -->
+  <article data-release="2026122006">
+   <time datetime="2026-12-20">2026 年 12 月 20 日 · 第 6 次</time>
+   <h3>Bug 修复</h3>
+   <ul>
+    <li data-brief><b>放大后不再误拼画外的豆子</b><p>从全图返回细节，等绿框或黄框出现，按 <kbd>D</kbd> 只拼框里这一段。按 <kbd>N</kbd> 也只跳过这一段，长行两端没拼的豆子还能接着找。</p></li>
+    <li><b>快速换色也能从手边继续</b><p>按 <kbd>0</kbd> 回到全图后，可直接点色卡或按 <kbd>[</kbd>、<kbd>]</kbd> 换色。刚才取色的格子还看得见时，绿框会从它附近找新颜色。</p></li>
+    <li><b>换倍率后仍记得跳过的位置</b><p>按 <kbd>N</kbd> 或点「移到下一处」前往画外的长行，之前跳过的位置会留到本轮最后。「下一处」和「上一处」的提示列号也会跟着蓝线更新。</p></li>
+   </ul>
+  </article>
   <article data-release="2026122005">
    <time datetime="2026-12-20">2026 年 12 月 20 日 · 第 5 次</time>
    <h3>体验改进</h3>
@@ -433,13 +442,13 @@
  <p id="pictureStatus" role="status"></p>
  <div class="line"><button id="cancelPic" type="button">返回作品库</button><button class="primary" id="createArt" disabled>保存并开始</button></div>
 </form></dialog>
-<script src="程序/board.js?v=11"></script>
-<script src="程序/targets.js?v=11"></script>
-<script src="程序/view.js?v=10"></script>
+<script src="程序/board.js?v=12"></script>
+<script src="程序/targets.js?v=12"></script>
+<script src="程序/view.js?v=11"></script>
 <script src="程序/surface.js?v=9"></script>
 <script src="程序/paint.js?v=10"></script>
 <script src="程序/inspection.js?v=11"></script>
-<script src="程序/controls.js?v=10"></script>
+<script src="程序/controls.js?v=11"></script>
 <script src="程序/keyboard.js?v=9"></script>
 <script src="程序/guide.js?v=9"></script>
 <script src="程序/output.js?v=9"></script>
