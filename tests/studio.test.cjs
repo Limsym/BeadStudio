@@ -7,7 +7,7 @@ const path=require('node:path')
 const {gunzipSync}=require('node:zlib')
 const preview=require('../docs/preview.json')
 const art=JSON.parse(gunzipSync(Buffer.from(Object.values(preview)[0],'base64')))
-const scripts=['board','targets','view','paint','inspection','controls','library','web','backups','session'].map(name=>
+const scripts=['board','targets','view','surface','paint','inspection','controls','library','web','backups','session'].map(name=>
  fs.readFileSync(path.join(__dirname,'../docs/程序',name+'.js'),'utf8').replace(/\nbegin\(\)\s*$/,'')
 ).join('\n;\n')
 
@@ -17,12 +17,15 @@ function studio(index=1){
  const noop=()=>{}
  const nodes=new Map(),storage=new Map()
  function element(){
-  return {children:[],dataset:{},style:{},classList:{toggle:noop},addEventListener:noop,setPointerCapture:noop,
+  const pixels=(w,h)=>({data:new Uint8ClampedArray(4*w*h)})
+  const context={fillRect:noop,strokeRect:noop,clearRect:noop,setTransform:noop,drawImage:noop,fillText:noop,
+   save:noop,restore:noop,createImageData:pixels,getImageData:(x,y,w,h)=>pixels(w,h),putImageData:noop}
+  return {children:[],dataset:{},style:{setProperty:noop},classList:{toggle:noop},addEventListener:noop,setPointerCapture:noop,
    append(...nodes){this.children.push(...nodes);this.lastChild=nodes.at(-1)},replaceChildren(){this.children=[]},
    setAttribute:noop,removeAttribute:noop,
    showModal(){this.open=true},close(){this.open=false;this.onclose?.()},
    getBoundingClientRect:()=>({width:375,height:340}),querySelector:element,
-   getContext:()=>({fillRect:noop,setTransform:noop,drawImage:noop})}
+   getContext:()=>context}
  }
  const context=vm.createContext({
   art:{...art,reference:'data:image/png;base64,AA=='},index,atob,btoa,Image:class {},Option:class {},devicePixelRatio:1,location:{protocol:'https:'},
@@ -72,6 +75,60 @@ test('all sizes can complete eight layers and undo or redo the last layer',()=>{
   run('rewind(forward,historyBack)')
   assert.equal(run('filled[N]'),run('steps[N]'))
  }
+})
+
+test('a single full-board dab dirties just one tile and rollback restores its hint',()=>{
+ const run=studio(2)
+ run(`
+  locateZoom=1;locate();nearCenter()
+  const i=focus[0],rects=[]
+  paintOverview(ctx,true)
+  const initial=surface
+  surface.g.putImageData=(data,x,y,...rect)=>rects.push(rect)
+  paintOverview(ctx,true)
+ `)
+ assert.ok(run('!rects.length&&surface.cells[i]===tile.hint+sel'))
+ run('op={ids:[]};dab(i);paintOverview(ctx,true)')
+ assert.ok(run('surface===initial&&surface.cells[i]===tile.placed+sel&&rects.length===1'))
+ assert.ok(run('rects[0].join()===[i%w*surface.s,Math.floor(i/w)*surface.s,surface.s,surface.s].join()'))
+ run('rollback();paintOverview(ctx,true)')
+ assert.ok(run('surface.cells[i]===tile.hint+sel&&rects[0].join()===rects[1].join()'))
+ run('styleChange(true);paintOverview(ctx,true)')
+ assert.ok(run('surface!==initial&&surface.beads===beads&&sheet.beads===beads'))
+})
+
+test('small-scale and detailed drawing share the same visible layers, hints and blueprint',()=>{
+ const run=studio()
+ run(`
+  bulk(true);stage(2)
+  const empty=d.findIndex(c=>c===255),target=d.indexOf(sel)
+  const other=d.findIndex(c=>c!==255&&c!==sel)
+ `)
+ assert.ok(run('tileAt(empty,true)===tile.lower+layers[1][empty]'))
+ assert.ok(run('tileAt(target,true)===tile.hint+sel&&tileAt(other,true)===tile.muted+d[other]'))
+ run('solo=true')
+ assert.ok(run('tileAt(empty,true)===tile.paper'))
+ run('solo=false;guide=false')
+ assert.ok(run('tileAt(target,false)===tile.placed+layers[1][target]'))
+ run('setMode(2)')
+ assert.ok(run('tileAt(empty,false)===tile.ghost+layers[1][empty]&&tileAt(target,false)===tile.chart+sel'))
+ run('setMode(1)')
+ assert.ok(run('tileAt(target,false)===tile.demo+finalGrid[target]'))
+})
+
+test('detail repaints snap adjacent cell borders to the very same device pixel',()=>{
+ const run=studio()
+ run(`
+  devicePixelRatio=1.25;setMode(3);scale=17.35;L=.25;T=.35
+  paintDetail(ctx,true,0,0,8,1)
+  const boxes=[]
+  surface.g.fillRect=function(...args){if(this.fillStyle==='#fbfbf7')boxes.push(args)}
+  chooseTool(1);op={ids:[]}
+  for(let i=0;i<8;i++)dab(i)
+  paintDetail(ctx,true,0,0,8,1)
+ `)
+ assert.ok(run('boxes.length===8&&boxes.every((r,i)=>!i||Math.abs(r[0]-boxes[i-1][0]-boxes[i-1][2])<1e-8)'))
+ assert.ok(run('boxes.every(r=>r.every(v=>Math.abs(v*devicePixelRatio-Math.round(v*devicePixelRatio))<1e-8))'))
 })
 
 test('first tap, drag, flood fill and undo match the standard board',()=>{

@@ -7,7 +7,7 @@ function styleChange(value,initial=false){
  if(initial)return
  try{localStorage.setItem('BeadStudio:style',pixel?'pixel':'bead')}catch{}
  if(!ART)return
- beads=css.map(bead);finished=null;ui()
+ beads=css.map(bead);ui()
  if(mode===0||mode===2)note('已切换，成品和拼板中可查看效果')
 }
 $('round').onclick=()=>styleChange(false)
@@ -50,7 +50,7 @@ function bead(c){
  ring(9,0,'#342c2cc2');return a
 }
 
-let w,h,d,o,m,counts,nums,steps,filled,st,sel,mode=1,tool=0,solo=false,guide=true,historyBack=[],forward=[],key,snapshots={},X,Y,z,cx,cy,scale,L,T,fit,raf=0,hover=-1,focus=null,op=null,space=false,timer,finished
+let w,h,d,o,m,counts,nums,steps,filled,st,sel,mode=1,tool=0,solo=false,guide=true,historyBack=[],forward=[],key,snapshots={},X,Y,z,cx,cy,scale,L,T,fit,raf=0,hover=-1,focus=null,op=null,space=false,timer
 function clearNote(){
  clearTimeout(timer)
  $('notify').textContent=''
@@ -115,7 +115,7 @@ function load(index,custom){
  bounds(false)
  $('colors').scrollTop=0
  selectLayer(a?a.stage:1);historyBack=[];forward=[];hover=-1;sel=-1;mode=marks.some(q=>q&&q.some(Boolean))||a?.workspace?.painting===true?3:1;tool=0;solo=false;guide=true
- finished=null;nums=Array.from({length:N+1},()=>P.map(()=>0));steps=nums.map(()=>0)
+ nums=Array.from({length:N+1},()=>P.map(()=>0));steps=nums.map(()=>0)
  for(let s=1;s<=N;s++)layers[s].forEach(c=>{if(c!==255){nums[s][c]++;steps[s]++}})
  total=steps.reduce((a,b)=>a+b)
  $('layers').replaceChildren()

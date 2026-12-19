@@ -83,6 +83,17 @@ function outlineTarget(g,x,y,width,height,line=2){
  g.strokeStyle=spotlight?'#ffcf43':'#05665a';g.lineWidth=line
  g.strokeRect(x,y,width,height)
 }
+// Keep the stationary paper shadow out of the canvas repaint path. Crop
+// its offscreen edges well past the shadow blur when deeply zoomed.
+let paperInset=''
+function drawPaper(g){
+ const right=X-L-w*scale,bottom=Y-T-h*scale
+ const inset=[T,right,bottom,L].map(n=>Math.max(-48,n-2)+'px').join(' ')
+ if(inset!==paperInset){$('work').style.setProperty('--paper-inset',inset);paperInset=inset}
+ g.clearRect(0,0,X,Y)
+ g.fillStyle=mode===1?'#615256':'#fbfbf7'
+ g.fillRect(L-2,T-2,w*scale+4,h*scale+4)
+}
 function paint(){
  raf=0;if(!w||!X)return
  cvs.style.cursor=canvasCursor()
@@ -100,7 +111,8 @@ function paint(){
  drawMap(a)
  paintInspection()
  const guiding=mode===3&&guide&&steps[st]!==filled[st]
- let g=ctx;g.clearRect(0,0,X,Y);g.save();g.shadowColor='#23423c24';g.shadowBlur=18;g.shadowOffsetY=5;g.fillStyle=mode===1?'#615256':'#fbfbf7';g.fillRect(L-2,T-2,w*S+4,h*S+4);g.restore()
+ const g=ctx
+ drawPaper(g)
  if(mode===0){
   const task=online&&deferredArt.get(ART)
   if(task){
@@ -110,42 +122,10 @@ function paint(){
   }else if(ref.naturalWidth)g.drawImage(ref,L,T,w*S,h*S)
   return
  }
- if(!pixel&&mode===1&&S<10){if(!finished)finished=result(false);g.imageSmoothingQuality="high";g.drawImage(finished,L,T,w*S,h*S);g.imageSmoothingQuality="low";return}
  let x1=Math.max(0,Math.floor(-L/S)),x2=Math.min(w,Math.ceil((X-L)/S)),y1=Math.max(0,Math.floor(-T/S)),y2=Math.min(h,Math.ceil((Y-T)/S))
  g.textAlign='center';g.textBaseline='middle';g.font='bold '+Math.min(15,Math.floor(S*.48))+'px Consolas,monospace'
- for(let y=y1;y<y2;y++)for(let x=x1;x<x2;x++){
- let i=x+y*w,c=d[i],s=o[i],u=L+x*S,v=T+y*S
- let plan=s===st&&(mode===2||mode===3&&guide&&!m[i]),ghost=false,placed=false
- if(mode===1){c=finalGrid[i];placed=true}
- else if(!plan){
-   c=solo?(mode===3&&m[i]?d[i]:255):topAt(i,st,mode===3)
-   ghost=mode===2&&c!==255;placed=mode===3&&c!==255
- }
- if(placed){
-  // Fade only previously placed lower layers while tracing this layer.
-  if(guiding&&!m[i])g.globalAlpha=.38
-  if(pixel){
-   let l=Math.round(u),t=Math.round(v);g.fillStyle=css[c];g.fillRect(l,t,Math.round(u+S)-l,Math.round(v+S)-t)
-  }else if(S<5){g.fillStyle=css[c];g.fillRect(u,v,S+.36,S+.36);g.fillStyle='#261c2d70';g.fillRect(u+S*.39,v+S*.39,S*.22,S*.22)}
-  else g.drawImage(beads[c],u,v,S,S)
-  g.globalAlpha=1
- }else if(plan||ghost){
-  const muted=mode===3&&tool===0&&c!==sel
-  const gap=S<9?0:1
-  g.globalAlpha=ghost?.19:mode===2?1:muted?.16:pixel?.52:.77
-  g.fillStyle=css[c]
-  g.fillRect(u+gap,v+gap,S-2*gap+(gap?0:.3),S-2*gap+(gap?0:.3))
-  g.globalAlpha=1
-  if(plan&&mode===3&&!muted&&S>=9){
-   g.strokeStyle='#175e5c80';g.lineWidth=1
-   g.strokeRect(u+.5,v+.5,S-1,S-1)
-  }
-  if(plan&&a){
-   g.fillStyle=muted?'#727774':mode===2?ink[c]:pixel?'#192829':hintInk[c]
-   g.fillText(P[c][0],u+S/2,v+S*.53,S-3)
-  }
- }else if(S>5){g.fillStyle='#e0e5df';let k=Math.max(1,S*.1);g.fillRect(u+(S-k)/2,v+(S-k)/2,k,k)}
- }
+ if(S<16)paintOverview(g,guiding)
+ else paintDetail(g,guiding,x1,y1,x2,y2)
  if(mode>=2&&S>=5&&(mode===2||guide&&steps[st]!==filled[st])){
  g.beginPath();for(let x=x1;x<=x2;x++)if(!(x%8)){g.moveTo(L+x*S,T);g.lineTo(L+x*S,T+h*S)}
  for(let y=y1;y<=y2;y++)if(!(y%8)){g.moveTo(L,T+y*S);g.lineTo(L+w*S,T+y*S)}

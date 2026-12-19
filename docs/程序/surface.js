@@ -1,0 +1,140 @@
+// The artwork format reserves at most 128 colours. Use the upper bits for
+// appearance, so a paint pass can compare the composite, not just this layer.
+const tile={placed:0,lower:128,hint:256,muted:384,chart:512,ghost:640,demo:768,paper:896}
+function tileAt(i,guiding){
+ if(mode===1)return tile.demo+finalGrid[i]
+ const c=d[i]
+ if(mode===2){
+  if(c!==255)return tile.chart+c
+  return solo?tile.paper:tile.ghost+topAt(i,st-1,false)
+ }
+ if(m[i])return tile.placed+c
+ if(guide&&c!==255)return (tool===0&&c!==sel?tile.muted:tile.hint)+c
+ const lower=solo?255:topAt(i,st-1,true)
+ if(lower===255)return tile.paper
+ return (guiding?tile.lower:tile.placed)+lower
+}
+
+function paintTile(g,id,x,y,s,labels,height=s){
+ const c=id&127,kind=id-c
+ if(kind===tile.paper){
+  if(s>5){
+   const k=Math.max(1,s*.1)
+   g.fillStyle='#e0e5df';g.fillRect(x+(s-k)/2,y+(height-k)/2,k,k)
+  }
+  return
+ }
+ const tiny=s<5
+ if(kind===tile.placed||kind===tile.lower||kind===tile.demo){
+  if(kind===tile.lower)g.globalAlpha=.38
+  if(pixel||tiny||kind===tile.lower&&!labels){
+   g.fillStyle=css[c];g.fillRect(x,y,s,height)
+   if(tiny&&!pixel&&kind!==tile.lower){
+    // A literal reduction of a bead to four pixels loses either its hole
+    // or the rim. Soften the corners and keep one glint above the hole.
+    g.fillStyle=kind===tile.demo?'#615256':'#fbfbf7';g.globalAlpha=.42
+    for(const dx of [0,3])for(const dy of [0,3])g.fillRect(x+dx,y+dy,1,1)
+    g.globalAlpha=1;g.fillStyle='#ffffff3d';g.fillRect(x+1,y,2,.65)
+    g.fillStyle='#160d2540';g.fillRect(x+1,y+1,2,2)
+   }
+  }else g.drawImage(beads[c],x,y,s,height)
+  g.globalAlpha=1
+  return
+ }
+ const muted=kind===tile.muted,chart=kind===tile.chart,ghost=kind===tile.ghost
+ const gap=s>=9?1:0
+ g.globalAlpha=ghost?.19:chart?1:muted?.16:pixel?.52:tiny?.63:.77
+ g.fillStyle=css[c]
+ g.fillRect(x+gap,y+gap,s-2*gap,height-2*gap)
+ g.globalAlpha=1
+ if(kind===tile.hint){
+  g.strokeStyle=gap?'#175e5c80':tiny?'#175e5c1a':'#175e5c38';g.lineWidth=gap?1:.5
+  const inset=g.lineWidth/2
+  g.strokeRect(x+inset,y+inset,s-2*inset,height-2*inset)
+ }
+ if(labels&&!ghost){
+  g.fillStyle=muted?'#56655e':chart?ink[c]:pixel?'#192829':hintInk[c]
+  g.fillText(P[c][0],x+s/2,y+height*.53,s-3)
+ }
+}
+
+// For a full board, draw each type of bead once, then copy its pixels.
+// All sprites come from the local palette. No artwork pixels are read back.
+let sheet=null
+function makeSheet(s){
+ const stride=P.length*s
+ const canvas=make(stride,8*s),g=canvas.getContext('2d',{willReadFrequently:true})
+ for(const kind of Object.values(tile)){
+  const y=kind/128*s
+  g.fillStyle=kind===tile.demo?'#615256':'#fbfbf7';g.fillRect(0,y,stride,s)
+  for(let c=0;c<P.length;c++)paintTile(g,kind+c,c*s,y,s,false)
+ }
+ const data=g.getImageData(0,0,stride,canvas.height).data
+ return {beads,s,stride,pixels:new Uint32Array(data.buffer,data.byteOffset,data.length/4)}
+}
+function makeSurface(width,height){
+ const canvas=make(width,height)
+ return {canvas,g:canvas.getContext('2d'),cells:new Int16Array(w*h).fill(-1),grid:finalGrid,beads}
+}
+let surface=null
+function paintOverview(g,guiding){
+ // Bound the backing store even for imported 224 × 224 boards.
+ const s=mode===1&&pixel?1:scale<5?4:scale<9?8:Math.min(12,Math.floor(2048/Math.max(w,h)))
+ if(!sheet||sheet.s!==s||sheet.beads!==beads)sheet=makeSheet(s)
+ const stride=w*s
+ if(!surface||surface.grid!==finalGrid||surface.beads!==beads||surface.s!==s){
+  surface=makeSurface(stride,h*s)
+  const data=surface.g.createImageData(stride,h*s)
+  Object.assign(surface,{s,data,pixels:new Uint32Array(data.data.buffer,data.data.byteOffset,data.data.length/4)})
+ }
+ const {cells,pixels}=surface
+ let left=w,top=h,right=-1,bottom=-1
+ for(let i=0;i<cells.length;i++){
+  const id=tileAt(i,guiding)
+  if(id===cells[i])continue
+  cells[i]=id
+  const x=i%w,y=Math.floor(i/w)
+  left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=y
+  let from=((id>>7)*sheet.stride+(id&127))*s,to=(y*stride+x)*s
+  for(let row=0;row<s;row++){
+   for(let j=0;j<s;j++)pixels[to+j]=sheet.pixels[from+j]
+   from+=sheet.stride;to+=stride
+  }
+ }
+ if(right>=0)surface.g.putImageData(surface.data,0,0,left*s,top*s,(right-left+1)*s,(bottom-top+1)*s)
+ g.save()
+ g.imageSmoothingEnabled=!pixel
+ g.drawImage(surface.canvas,L,T,w*scale,h*scale)
+ g.restore()
+}
+
+// At reading distance the labels need native display resolution. Cache only
+// the viewport and rebuild it when the camera or device scale changes.
+function paintDetail(g,guiding,x1,y1,x2,y2){
+ const dpi=Math.min(2,devicePixelRatio||1)
+ if(!surface||surface.grid!==finalGrid||surface.beads!==beads||surface.s||
+   surface.canvas.width!==cvs.width||surface.canvas.height!==cvs.height){
+  surface=makeSurface(cvs.width,cvs.height)
+ }
+ const {g:layer,cells,canvas}=surface
+ if(surface.scale!==scale||surface.L!==L||surface.T!==T||surface.dpi!==dpi){
+  Object.assign(surface,{scale,L,T,dpi})
+  layer.setTransform(dpi,0,0,dpi,0,0)
+  layer.clearRect(0,0,X,Y)
+  cells.fill(-1)
+ }
+ layer.font=g.font;layer.textAlign='center';layer.textBaseline='middle'
+ for(let y=y1;y<y2;y++)for(let x=x1;x<x2;x++){
+  const i=y*w+x,id=tileAt(i,guiding)
+  if(cells[i]===id)continue
+  cells[i]=id
+  // Give both sides of a shared edge the same physical pixel, including
+  // fractional display scaling. A repaint must not touch neighbouring cells.
+  const l=Math.round((L+x*scale)*dpi)/dpi,t=Math.round((T+y*scale)*dpi)/dpi
+  const width=Math.round((L+(x+1)*scale)*dpi)/dpi-l,height=Math.round((T+(y+1)*scale)*dpi)/dpi-t
+  layer.fillStyle=mode===1?'#615256':'#fbfbf7'
+  layer.fillRect(l,t,width,height)
+  paintTile(layer,id,l,t,width,mode>=2,height)
+ }
+ g.save();g.setTransform(1,0,0,1,0,0);g.drawImage(canvas,0,0);g.restore()
+}
