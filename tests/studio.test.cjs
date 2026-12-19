@@ -1304,6 +1304,36 @@ test('changing between single and fill keeps the active area, away from the view
  assert.ok(run('focus.join()==="1,3"&&nextTarget().next.join()==="9,11"&&!filled[1]'))
 })
 
+test('Q after fill restores the entire visible single-colour run and D waits for the new frame',()=>{
+ const run=guidedStudio()
+ run(`
+  press('n');updateLesson();paint()
+  const row=focus.join(),next=nextTarget().next.join(),view=JSON.stringify(camera())
+  press('f');updateLesson();paint()
+ `)
+ assert.ok(run('tool===2&&focus[0]===focus[1]&&focus[0]===16*w+75'))
+ run('press("q");press("d");updateLesson()')
+ assert.ok(run('spotlight&&guide&&tool===0&&!filled[1]&&focus.join()===row&&nextTarget().next.join()===next'))
+ assert.equal(run('$("place").textContent'),'拼 5 颗')
+ run('paint();press("d");updateLesson();paint()')
+ assert.ok(run('filled[1]===5&&historyBack.length===1&&focus.join()===next&&JSON.stringify(camera())===view'))
+})
+
+test('switching tools and finding the colour preserve a pending offscreen stop without panning',()=>{
+ const row='.'.repeat(10)+'#'+'.'.repeat(8)+'#.###'+'.'.repeat(8)
+ const run=pattern([row,...Array(7).fill('.'.repeat(32))])
+ run(`
+  locateZoom=0;z=42/fit;cx=15.5;cy=.5;nearCenter()
+  sampleColor(19);paintCells(19);const view=JSON.stringify(camera())
+  chooseTool(2)
+ `)
+ assert.ok(run('!focus&&outsideTarget.join()==="22,22"&&!tour'))
+ run('$("spot").onclick()')
+ assert.ok(run('spotlight&&!focus&&outsideTarget.join()==="21,23"&&JSON.stringify(camera())===view'))
+ run('locate()')
+ assert.ok(run('focus.join()==="21,23"&&filled[1]===1'))
+})
+
 test('a placed bead separates fill targets, and a single region is never skipped twice',()=>{
  const run=pattern(['........','........','........','.#####..','........','........','........','........'])
  run('sampleColor(27);paintCells(27);sampleColor(25);chooseTool(2);updateLesson()')

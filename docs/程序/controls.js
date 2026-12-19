@@ -275,12 +275,19 @@ cvs.addEventListener('wheel',e=>{
 },{passive:false})
 
 function chooseTool(i){
- if(op)return
+ if(op||touches.size)return
  clearNote()
  const anchor=mode===3&&guide&&focus?Math.floor((focus[0]+focus[1])/2):null
+ const away=mode===3&&guide&&outsideTarget
  setMode(3);tool=i
  if(i===2)guide=true
- if(i===0||i===2&&anchor!=null)suggestTarget(anchor)
+ // A fill stop names one bead. A single-colour stop names a row. Rebuild
+ // the frame around the same bead even if it is waiting offscreen.
+ if(away&&(i===0||i===2)){
+  clearTarget()
+  const y=Math.floor(away[0]/w)
+  outsideTarget=fitTarget(nearestRun(runsIn(0,y,w,y+1),away),targetWidth(fit*locateScale()),away)
+ }else if(i===0||i===2&&anchor!=null)suggestTarget(anchor)
  else clearTarget()
  ui();rememberView()
 }
@@ -318,12 +325,14 @@ $('pendingOnly').onclick=()=>{
  catch{note('本次已切换，浏览器未能记住筛选偏好')}
 }
 $('spot').onclick=()=>{
- if(op||mode!==3||filled[st]===steps[st])return
- if(tool!==0)skippedStops.length=0
+ if(op||touches.size||mode!==3||filled[st]===steps[st])return
  spotlight=!spotlight
- guide=true;tool=0
- if(!focus&&!outsideTarget)suggestTarget()
- clearNote();ui();rememberView()
+ guide=true
+ if(tool!==0)chooseTool(0)
+ else{
+  if(!focus&&!outsideTarget)suggestTarget()
+  clearNote();ui();rememberView()
+ }
  if(spotlight&&!focus)note('下一处在画面外，点「定位下一处」')
 }
 function cycleColor(delta){
