@@ -120,6 +120,9 @@ function setMode(next){
  }
  hover=-1
  mode=next
+ // A tool, swatch or undo can use the restored camera immediately, before
+ // the next animation frame has a chance to recalculate visible cells.
+ if(mode>=2)positionBoard()
 }
 // Extra fields are optional, so an older progress file still opens at full view.
 function workspace(){

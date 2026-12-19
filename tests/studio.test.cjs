@@ -1140,6 +1140,10 @@ test('reselecting the current swatch and active tool keeps both skip routes inta
   if(key==='b')run('chooseColor(sel)')
   run(`press('${key}');updateLesson();paint()`)
   assert.equal(run('JSON.stringify([focus,nextTarget().next,skippedStops.length,workspace()])'),route)
+  for(const alt of [0,1,2]){
+   run(`switchTo(${alt});paint();press('${key}');updateLesson();paint()`)
+   assert.equal(run('JSON.stringify([focus,nextTarget().next,skippedStops.length,workspace()])'),route)
+  }
  }
 })
 

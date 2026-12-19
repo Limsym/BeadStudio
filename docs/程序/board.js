@@ -314,13 +314,10 @@ function chooseColor(c,anchor){
  if(mode<2&&!drawingView){
   sel=c;tool=0;clearTarget();locate();return
  }
- const returning=mode!==3
- if(returning){setMode(3);positionBoard()}
  if(guide&&c===sel&&anchor==null&&(focus||outsideTarget)){
-  if(tool!==0)chooseTool(0)
-  else if(returning){ui();rememberView()}
-  return
+  chooseTool(0);return
  }
+ setMode(3)
  const point=anchor??palettePoint()
  sel=c;tool=0;guide=true
  suggestTarget(point)

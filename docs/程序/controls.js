@@ -289,11 +289,16 @@ cvs.addEventListener('wheel',e=>{
 
 function chooseTool(i){
  if(op||touches.size)return
- if(mode===3&&tool===i&&guide&&(focus||outsideTarget))return
+ const returning=mode!==3
+ setMode(3)
+ if(tool===i&&guide&&(focus||outsideTarget)){
+  if(returning){ui();rememberView()}
+  return
+ }
  clearNote()
- const anchor=mode===3&&guide&&focus?Math.floor((focus[0]+focus[1])/2):palettePoint()
- const away=mode===3&&guide&&outsideTarget
- setMode(3);tool=i
+ const anchor=guide&&focus?Math.floor((focus[0]+focus[1])/2):palettePoint()
+ const away=guide&&outsideTarget
+ tool=i
  if(i===2)guide=true
  // A fill stop names one bead. A single-colour stop names a row. Rebuild
  // the frame around the same bead even if it is waiting offscreen.
