@@ -169,6 +169,7 @@ function commitView(){
 window.addEventListener('pagehide',commitView)
 document.addEventListener('visibilitychange',()=>{if(document.hidden){endPreview();commitView()}})
 function viewChanged(index=-1){
+ clearBoardNote()
  hover=index
  updateLesson()
  draw()
@@ -238,6 +239,43 @@ function revealRun([i,j]){
  positionBoard()
  return true
 }
+// Following a stroke must leave the picture still. When a frame grazes
+// an edge or ruler, offer to centre only the affected axis on request.
+function frameShift(){
+ if(mode!==3||!guide||!focus||tool>2||z<=1||op||pinch||space||navigating!==null)return
+ const [i,j]=focus,inset=scale>=16?30:0
+ function shift(start,end){
+  // An overly long row can't gain space without losing a visible end.
+  if(Math.min(start,end)>=3||start+end<0||Math.abs(start-end)<1)return 0
+  return (start-end)/2
+ }
+ const top=T+Math.floor(i/w)*scale
+ const dx=shift(L+i%w*scale-inset,X-L-(j%w+1)*scale)
+ const dy=shift(top-inset,Y-top-scale)
+ if(dx||dy)return {dx:dx/scale,dy:dy/scale}
+}
+function updateFrameButton(){
+ const button=$('bringFrame'),hidden=!frameShift()
+ if(button.hidden!==hidden)button.hidden=hidden
+ if(hidden)return
+ const [i,j]=focus,label=spotlight?'移回黄框':'移回绿框'
+ const position=(Math.floor(i/w)+1)+'行 '+(i%w+1)+(i===j?'':'–'+(j%w+1))+'列'
+ $('bringLabel').textContent=label
+ $('bringPosition').textContent=position
+ button.title=label+' · '+position+'，保持当前倍率 (C)'
+ button.setAttribute('aria-label',button.title)
+}
+function bringFrame(){
+ if(!ready||touches.size||!paintedTarget||paintedTarget!==focus)return
+ const shift=frameShift()
+ if(!shift)return
+ const follow=aiming()
+ endPreview();clearNote();invalidatePaintedView()
+ cx+=shift.dx;cy+=shift.dy
+ positionBoard();viewChanged()
+ if(follow)inspectCell(focus[0],true)
+}
+$('bringFrame').onclick=bringFrame
 function boundedZoom(value){
  return value<=1+1e-8?1:Math.min(Math.max(1,54/fit),value)
 }

@@ -106,17 +106,33 @@ function bead(color,c){
  else drawBead(g,c,0,0,72)
  return a
 }
+// Draw holes and highlights at the destination resolution. A partial
+// layer or a close-up usually needs just a few colours from the palette.
+function beadStamps(size){
+ const images=[]
+ return {beads,size,get(c){
+  if(!images[c]){
+   const a=make(size,size)
+   drawBead(a.getContext('2d'),c,0,0,size)
+   images[c]=a
+  }
+  return images[c]
+ }}
+}
 
 let w,h,d,o,m,counts,nums,steps,filled,st,sel,mode=1,tool=0,solo=false,guide=true,historyBack=[],forward=[],key,snapshots={},X,Y,z,cx,cy,scale,L,T,fit,raf=0,hover=-1,focus=null,op=null,space=false,timer
-let noticeCell=null
+let actionNotice=null
 function clearNote(){
  clearTimeout(timer)
- noticeCell=null
+ actionNotice=null
  $('notify').textContent=$('notify').title=''
+}
+function clearBoardNote(){
+ if(actionNotice)clearNote()
 }
 function note(text){
  const el=$('notify')
- noticeCell=null
+ actionNotice=null
  el.classList.toggle('past',false)
  el.textContent=el.title=text
  clearTimeout(timer)
@@ -127,7 +143,7 @@ function note(text){
 // Save warnings and other notices do not follow the pointer.
 function boardNote(text){
  note(text)
- noticeCell=hover
+ actionNotice={cell:hover,past:false}
 }
 let layers,marks,total,finalGrid,colorCount
 function pack(){
@@ -328,6 +344,7 @@ function chooseColor(c,anchor){
  if(guide&&c===sel&&anchor==null&&(focus||outsideTarget)){
   chooseTool(0);return
  }
+ clearBoardNote()
  setMode(3)
  if(anchor==null)syncPendingTarget()
  const point=anchor??palettePoint()
@@ -476,10 +493,11 @@ function status(pointerOnly=false){
   else text=label+' · '+row+' 行 '+cols+' 列'+(why?' · '+why:'')+(away?' · 画外':'')
  }
  $('info').classList.toggle('preview',!!preview)
+ $('info').classList.toggle('tracking',!$('bringFrame').hidden&&isHover&&!usesTouch())
  $('info').classList.toggle('inspecting',!!(aiming()||preview||op?.picking||op?.region||area&&hover>=0))
- if(noticeCell!=null&&hover!==noticeCell&&isHover){
+ if(actionNotice&&!actionNotice.past&&hover!==actionNotice.cell&&isHover){
   $('notify').classList.toggle('past',true)
-  noticeCell=null
+  actionNotice.past=true
  }
  if($('info').textContent!==text)$('info').textContent=$('info').title=text
  if(pointerOnly)return

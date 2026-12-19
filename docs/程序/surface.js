@@ -16,7 +16,7 @@ function tileAt(i,guiding){
  return (guiding?tile.lower:tile.placed)+lower
 }
 
-function paintTile(g,id,x,y,s,labels,height=s){
+function paintTile(g,id,x,y,s,labels,height=s,stamps){
  const c=id&127,kind=id-c
  if(kind===tile.paper){
   if(s>5){
@@ -44,14 +44,17 @@ function paintTile(g,id,x,y,s,labels,height=s){
  if(kind===tile.placed||kind===tile.lower){
   if(kind===tile.lower)g.globalAlpha=.38
   if(tiny&&!pixel&&kind===tile.placed){
-   // At four pixels keep one glint, a hole and translucent corners.
-   g.fillStyle=css[c];g.globalAlpha=.58;g.fillRect(x,y,4,4);g.globalAlpha=1
+   // Fold the rim and soft light into the base colour of the four-pixel
+   // sprite. A quieter glint and hole avoid stripes at fractional zoom.
+   const tint=paletteRGB[c].map(v=>Math.round(v*.82+16))
+   g.fillStyle='rgb('+tint.join(',')+')'
+   g.globalAlpha=.65;g.fillRect(x,y,4,4);g.globalAlpha=1
    g.fillRect(x+1,y,2,4);g.fillRect(x,y+1,4,2)
-   g.fillStyle='#ffffff3d';g.fillRect(x+1,y,2,.65)
-   g.fillStyle='#160d2540';g.fillRect(x+1,y+1,2,2)
+   g.fillStyle='#ffffff22';g.fillRect(x+1,y,2,.65)
+   g.fillStyle='#160d252d';g.fillRect(x+1,y+1,2,2)
   }else if(pixel||tiny||kind===tile.lower&&!labels){
    g.fillStyle=css[c];g.fillRect(x,y,s,height)
-  }else g.drawImage(beads[c],x,y,s,height)
+  }else g.drawImage(stamps?stamps.get(c):beads[c],x,y,s,height)
   g.globalAlpha=1
   return
  }
@@ -215,6 +218,14 @@ function paintDetail(g,guiding,x1,y1,x2,y2){
   surface=makeSurface(cvs.width,cvs.height)
  }
  const {g:layer,cells,canvas,edges}=surface
+ // Bound this cache to one size. Near the original 72 px the palette
+ // sprites already have enough detail and can be shared across zooms.
+ const size=Math.round(scale*dpi)
+ let stamps
+ if(!pixel&&mode!==2&&size<=48){
+  if(surface.stamps?.size!==size)surface.stamps=beadStamps(size)
+  stamps=surface.stamps
+ }
  const outline=mode===2&&counts[st][sel]
  if(surface.scale!==scale||surface.L!==L||surface.T!==T||surface.dpi!==dpi){
   Object.assign(surface,{scale,L,T,dpi})
@@ -239,7 +250,7 @@ function paintDetail(g,guiding,x1,y1,x2,y2){
   if(id<tile.lower)layer.clearRect(l,t,width,height)
   else{layer.fillStyle='#fbfbf7';layer.fillRect(l,t,width,height)}
   if(id>=tile.hint&&id<tile.ghost)layer.font=id>=tile.muted&&id<tile.chart?otherFont:codeFont
-  paintTile(layer,id,l,t,width,mode>=2,height)
+  paintTile(layer,id,l,t,width,mode>=2,height,stamps)
   if(edge)chartBorder(layer,l,t,width,height,edge)
  }
  if(!pixel&&mode!==2)drawGaps(g,cells,L,T,scale,surface,left,top,right,bottom)

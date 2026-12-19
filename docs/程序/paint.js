@@ -145,6 +145,7 @@ function paint(){
  const a=positionBoard(),S=scale
  if(!$('outside').hidden)$('outside').hidden=true
  if(mode===3&&!op&&!pinch)syncVisibleTarget()
+ updateFrameButton()
  drawMap(a)
  paintInspection()
  const guiding=mode===3&&guide&&steps[st]!==filled[st]

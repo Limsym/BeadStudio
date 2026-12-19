@@ -70,17 +70,10 @@ function result(placed,through=N,s=16){
   g.imageSmoothingEnabled=false
   g.drawImage(small,0,0,canvas.width,canvas.height)
  }else{
-  if(exportSprites?.beads!==beads||exportSprites.s!==s){
-   const stamps=P.map((_,c)=>{
-    const a=make(s,s)
-    drawBead(a.getContext('2d'),c,0,0,s)
-    return a
-   })
-   exportSprites={beads,s,stamps}
-  }
+  if(exportSprites?.beads!==beads||exportSprites.size!==s)exportSprites=beadStamps(s)
   drawGaps(g,grid,0,0,s)
   grid.forEach((c,i)=>{
-   if(c!==255)g.drawImage(exportSprites.stamps[c],i%w*s,Math.floor(i/w)*s)
+   if(c!==255)g.drawImage(exportSprites.get(c),i%w*s,Math.floor(i/w)*s)
   })
  }
  return canvas

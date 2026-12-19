@@ -403,6 +403,52 @@ test('detail repaints snap adjacent cell borders to the very same device pixel',
  assert.ok(run('boxes.every(r=>r.every(v=>Math.abs(v*devicePixelRatio-Math.round(v*devicePixelRatio))<1e-8))'))
 })
 
+test('detail draws each visible bead colour at the screen resolution and reuses it across pans',()=>{
+ const run=studio()
+ run(`
+  setMode(1);devicePixelRatio=1.25;scale=17.6;L=T=0
+  const rendered=[],originalDraw=drawBead
+  drawBead=(g,c,x,y,s)=>{rendered.push([c,s]);originalDraw(g,c,x,y,s)}
+  paintDetail(ctx,false,0,0,8,1)
+  const visible=new Set([...surface.cells].filter(c=>c>=0))
+  const stamp=surface.stamps
+ `)
+ assert.ok(run('visible.size>0&&rendered.length===visible.size&&rendered.every(([c,s])=>visible.has(c)&&s===22)'))
+ run('rendered.length=0;L=-.25;paintDetail(ctx,false,0,0,8,1)')
+ assert.ok(run('surface.stamps===stamp&&!rendered.length'))
+ run('scale=19.2;paintDetail(ctx,false,0,0,8,1)')
+ assert.ok(run('surface.stamps!==stamp&&rendered.length===visible.size&&rendered.every(([,s])=>s===24)'))
+ run('rendered.length=0;scale=46;paintDetail(ctx,false,0,0,8,1)')
+ assert.ok(run('!rendered.length'))
+ run('scale=16;styleChange(true);paintDetail(ctx,false,0,0,8,1)')
+ assert.ok(run('!rendered.length&&!surface.stamps'))
+ run('styleChange(false);setMode(2);paintDetail(ctx,false,0,0,8,1)')
+ assert.ok(run('!rendered.length&&!surface.stamps'))
+})
+
+test('PNG stamps only include placed colours and stay independent of zoom and palette changes',()=>{
+ const run=studio()
+ run(`
+  const calls=[],originalDraw=drawBead
+  drawBead=(g,c,x,y,s)=>{calls.push([c,s]);originalDraw(g,c,x,y,s)}
+  result(true)
+ `)
+ assert.ok(run('!calls.length'))
+ run(`
+  m[0]=1;recalc()
+  const first=d[0],mask=pack()
+  result(true);result(true)
+  const downloaded=exportSprites
+ `)
+ assert.ok(run('calls.length===1&&calls[0].join()===[first,16].join()'))
+ run('setMode(3);guide=false;scale=24;L=T=0;paintDetail(ctx,false,0,0,8,1);result(true)')
+ assert.ok(run('calls.length===2&&calls[1][1]===24&&exportSprites===downloaded&&surface.stamps!==exportSprites'))
+ run('result(true,N,8);result(true,N,8)')
+ assert.ok(run('calls.length===3&&calls[2][1]===8&&exportSprites!==downloaded'))
+ run('styleChange(true);result(true);styleChange(false);result(true,N,8)')
+ assert.ok(run('calls.length===4&&calls[3][1]===8&&exportSprites.beads===beads&&pack()===mask'))
+})
+
 test('shared shadows appear only between placed beads and clear on undo',()=>{
  const run=studio()
  run(`
@@ -734,6 +780,69 @@ test('a straight stroke pauses when the raw pointer leaves the board or crosses 
  assert.ok(run('n>1&&op.ids.length===n&&hover===-1'))
  run('moveStroke(mouse(255,80));endStroke(mouse(265,80,"pointerup"))')
  assert.ok(run('historyBack.length===1&&historyBack[0].ids.includes(cell(265,80))&&!m[cell(220,80)]'))
+})
+
+function edgeFrame(){
+ const run=guidedStudio()
+ run(`
+  X=777;Y=582;fit=(Y-36)/h;z=1.5;cx=48;cy=76.5
+  positionBoard();sampleColor(25*w+79);updateLesson();paint()
+  const nearEdge=()=>T+(Math.floor(focus[0]/w)+.5)*scale
+  const row=focus,following=tour.next,oldX=cx,button=$('bringFrame')
+ `)
+ return run
+}
+
+test('a row tight against the top can move inside without skipping, zooming or placing a bead',()=>{
+ for(const input of ['press("c")','button.click()']){
+  const run=edgeFrame()
+  assert.ok(run('nearEdge()===.9375&&!button.hidden&&row.join()==="2479,2488"'))
+  assert.match(run('button.title'),/移回绿框.*26行 80–89列.*保持当前倍率/)
+  run('press("c",{ctrlKey:true});press("c",{repeat:true})')
+  assert.equal(run('nearEdge()'),.9375)
+  run(input+';press("d");$("place").click()')
+  assert.ok(run('!paintedTarget&&!filled[st]&&!historyBack.length'))
+  run('paint()')
+  assert.ok(run('button.hidden&&nearEdge()>100&&cx===oldX&&z===1.5&&focus===row&&tour.next===following'))
+  run('press("d");updateLesson();paint()')
+  assert.ok(run('filled[st]===10&&focus===following'))
+  run('rewind(historyBack,forward);updateLesson();paint()')
+  assert.ok(run('!filled[st]&&focus.join()===row.join()&&nearEdge()>100&&button.hidden'))
+ }
+})
+
+test('moving a clipped spotlight preserves Q and never interferes with a live stroke or hidden hint',()=>{
+ const run=edgeFrame()
+ run('press("q");updateLesson();paint()')
+ assert.ok(run('showingMatches()&&!button.hidden&&$("bringLabel").textContent==="移回黄框"'))
+ run('op={ids:[]};button.click();op=null;press("g");paint();button.click()')
+ assert.ok(run('button.hidden&&nearEdge()===.9375&&!guide'))
+ run('press("g");paint();press("c");paint()')
+ assert.ok(run('showingMatches()&&button.hidden&&focus===row&&z===1.5&&!filled[st]'))
+ run('toggleOverview();paint()')
+ assert.ok(run('z===1&&button.hidden'))
+})
+
+test('bringing the frame inside keeps the Shift stroke on the board even with small lift-off drift',()=>{
+ for(const move of [false,true]){
+  const run=edgeFrame()
+  if(move)run('press("c");paint()')
+  run(`
+   const x=L+(row[1]%w+.5)*scale,y=nearEdge()
+   const sample=(t,type='pointermove')=>({
+    ...pointer(1,x-9*scale*t,y+(t>.22&&type==='pointermove'?Math.sin(t*6)*3.2:0),type),
+    pointerType:'mouse',shiftKey:true
+   })
+   beginStroke(sample(0,'pointerdown'))
+   for(let i=1;i<=8;i++)moveStroke(sample(i/8))
+   endStroke(sample(1,'pointerup'));updateLesson();paint()
+  `)
+  if(move)assert.ok(run('filled[st]===10&&focus===following&&historyBack.length===1'))
+  else{
+   assert.ok(run('filled[st]===7&&focus.join()==="2480,2482"'))
+   assert.equal(run('$("notify").textContent'),'已拼 7 颗 · 向右接 3 颗')
+  }
+ }
 })
 
 test('switching windows rolls back an unfinished stroke and frees the input state',()=>{
@@ -2322,6 +2431,65 @@ test('a middle dab finishes both ends before the following row, across undo, red
  assert.ok(run('focus.join()==="13,14"&&nextTarget().next.join()==="10,11"&&tour.first[0]===3'))
  run('locate();updateLesson();paintCells(10,11);updateLesson()')
  assert.ok(run('focus.join()==="18,22"&&!m[3]&&!m[13]&&!m[14]&&!splitFrame'))
+})
+
+test('finishing the eyelash in pieces keeps the original row 53 preview and explains both moves',()=>{
+ const run=guidedStudio()
+ run(`
+  stage(5);nearCenter();sampleColor(51*w+31);updateLesson();paint()
+  const describe=()=>[$('notify').textContent,focus?.join(),tour?.reason,tour?.arrow].join('|')
+  const before=focus.join(),wanted=tour.next.join(),view=JSON.stringify(camera())
+  const middle=51*w+31
+  m[middle]=1;completeStroke([middle],'已拼');updateLesson();paint()
+ `)
+ assert.ok(run('before===[51*w+29,51*w+34].join()&&wanted===[52*w+27,52*w+29].join()'))
+ assert.equal(run('describe()'),'已拼 1 颗 · 向左接 2 颗|4925,4926|接完这一段|→')
+ run('press("d");updateLesson();paint();const last=snapshot()')
+ assert.ok(run('tour.next.join()===wanted&&tour.reason==="接下一行"&&tour.arrow==="↙"'))
+ assert.equal(run('$("notify").textContent'),'已拼 2 颗 · 接完这一段 →')
+ run('press("n");updateLesson();paint()')
+ assert.ok(run('focus.join()===wanted&&filled[st]===3'))
+ run('press("N",{shiftKey:true});updateLesson();paint();press("d");updateLesson();paint()')
+ assert.equal(run('$("notify").textContent'),'已拼 3 颗 · 接下一行 ↙')
+ assert.ok(run('focus.join()===wanted&&filled[st]===6&&JSON.stringify(camera())===view'))
+ run('rewind(historyBack,forward);updateLesson();paint()')
+ assert.ok(run('tour.next.join()===wanted&&pack()===last.placed'))
+ run('load(index,last);nearCenter();updateLesson();paint()')
+ assert.ok(run('tour.next.join()===wanted&&tour.arrow==="↙"'))
+})
+
+test('changing colour or view retires the previous direction, including a faded one, but keeps save alerts',()=>{
+ for(const act of ['cycleColor(1)','zoom(1.2)','inspectCell(52*w+32);paintInspection();cycleColor(1)']){
+  const run=guidedStudio()
+  run(`
+   stage(5);nearCenter();sampleColor(51*w+31);updateLesson();paint()
+   const middle=51*w+31
+   m[middle]=1;completeStroke([middle],'已拼');updateLesson();paint()
+  `)
+  assert.match(run('$("notify").textContent'),/向左接/)
+  run(act+';paint()')
+  assert.equal(run('$("notify").textContent'),'')
+  run('blockWebSave(storageUnavailable);'+act+';paint()')
+  assert.match(run('$("notify").textContent'),/请先备份/)
+ }
+})
+
+test('a long split row stays by the last hand position when the original choice is far away',()=>{
+ const run=pattern(['................','################','#########....###',...Array(5).fill('................')])
+ run('sampleColor(17);updateLesson();const prior=tour.next.join();paintCells(...Array.from({length:15},(_,k)=>16+k));updateLesson()')
+ assert.equal(run('prior'),'32,40')
+ assert.equal(run('$("notify").textContent'),'已拼 15 颗 · 向右接 1 颗')
+ assert.ok(run('tour.next.join()==="45,47"&&tour.reason==="接下一行"'))
+ run('paintCells(31);updateLesson()')
+ assert.ok(run('focus.join()==="45,47"&&!splitFrame'))
+})
+
+test('a hidden route and a stroke outside the frame do not announce a recommended direction',()=>{
+ const run=pattern(['........','..#####.','..#####.','........','........','..#####.','........','........'])
+ run('sampleColor(11);updateLesson();$("hide").click();paintCells(10);updateLesson()')
+ assert.equal(run('$("notify").textContent'),'已拼 1 颗')
+ run('$("hide").click();paintCells(42);updateLesson()')
+ assert.equal(run('$("notify").textContent'),'已拼 1 颗')
 })
 
 test('freehand work and unrelated or malformed saved spans cannot redirect the green frame',()=>{
