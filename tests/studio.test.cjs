@@ -1961,6 +1961,32 @@ test('small target chevrons avoid the planned or previewed row including their w
  }
 })
 
+test('normal and blue arrows leave the last nearby beads clear even outside Q',()=>{
+ const run=pattern(Array(32).fill('#'.repeat(32)))
+ run(`
+  L=T=24;X=Y=176;scale=4;spotlight=false;hover=-1
+  const here=16*w+16,other=here+1
+  focus=[here,here]
+  const lines=[],g={save(){},restore(){},beginPath(){},stroke(){},
+   moveTo(x,y){lines.push([[x,y]])},lineTo(x,y){lines.at(-1).push([x,y])}}
+  function check(peek=false){
+   recalc();lines.length=0
+   if(peek)drawTargetTicks(g,focus,[other,other])
+   else drawTargetTicks(g,[other,other])
+   return lines.length
+  }
+  m.fill(1);m.fill(0,here-6,here+7)
+ `)
+ assert.ok(run('check()===2&&lines.every(([a,,b])=>a[1]===b[1])'))
+ assert.ok(run('check(true)===2&&lines.every(([a,,b])=>a[1]===b[1])&&g.strokeStyle===previewBlue'))
+ run('for(let i=1;i<=6;i++)m[here-i*w]=m[here+i*w]=0')
+ assert.ok(run('check()===0&&focus[0]===here&&!spotlight'))
+ run('m.fill(1,here+2,here+7)')
+ assert.ok(run('check()===1&&lines[0][1][0]>L+18*scale'))
+ run('m.fill(0)')
+ assert.ok(run('check()===2&&check(true)===2'))
+})
+
 test('Q arrows avoid all unfinished cells, leave room for the mint edge, and return when a gap opens',()=>{
  const run=pattern(Array(32).fill('#'.repeat(32)))
  run(`

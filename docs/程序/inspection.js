@@ -296,29 +296,32 @@ function drawRegion(g,area){
  g.restore()
 }
 
-// In Q every remaining bead matters. Test only the small rectangle under
-// each possible arrow, allowing for the mint outline of the nearby cells.
-function clearTick(x,y,rx,ry){
+// Check only the cells beneath a possible arrow, including the white rim.
+function clearTick(x,y,rx,ry,avoid){
  if(x-rx<0||y-ry<0||x+rx>X||y+ry>Y)return false
- const s=scale,pad=Math.min(2,s*.475)
+ const s=scale,pad=spotlight?Math.min(2,s*.475):0
  const l=Math.max(0,Math.floor((x-rx-L-pad)/s)),r=Math.min(w,Math.ceil((x+rx-L+pad)/s))
  const t=Math.max(0,Math.floor((y-ry-T-pad)/s)),b=Math.min(h,Math.ceil((y+ry-T+pad)/s))
+ if(avoid){
+  const row=Math.floor(avoid[0]/w)
+  if(t<=row&&row<b&&l<=avoid[1]%w&&avoid[0]%w<r)return false
+ }
  for(let v=t;v<b;v++)for(let u=l;u<r;u++){
   const i=u+v*w
   if(d[i]===sel&&!m[i])return false
  }
  return true
 }
-function spotlightTicks(left,right,y,near){
- // Prefer a close pair, then a wider pair. Keep just the nearer clear
- // side if two arrows would cover missing beads in both directions.
+function tickLayout(left,right,y,near,avoid,allowSingle){
+ // Keep the pair close together. When checking a colour or finishing
+ // its last few beads, a single clear arrow beats covering a stray bead.
  let one
- for(const gap of [near,12,18])for(const vertical of [false,true]){
+ for(const gap of spotlight?[near,12,18]:[near,9,12,15])for(const vertical of [false,true]){
   const sides=[-1,1].map(sign=>vertical?
-   clearTick((left+right)/2,y+sign*(scale/2+gap+2),6,4):
-   clearTick((sign===1?right:left)+sign*(gap+2),y,4,6))
+   clearTick((left+right)/2,y+sign*(scale/2+gap+2),6,4,avoid):
+   clearTick((sign===1?right:left)+sign*(gap+2),y,4,6,avoid))
   if(sides[0]&&sides[1])return {sides,vertical,gap}
-  if(!one&&sides.some(Boolean))one={sides,vertical,gap}
+  if(allowSingle&&!one&&sides.some(Boolean))one={sides,vertical,gap}
  }
  return one
 }
@@ -329,11 +332,12 @@ function drawTargetTicks(g,next,preview){
  if((j-i+1)*s>44||pointer>=i&&pointer<=j)return
  const left=L+i%w*s,right=L+(j%w+1)*s,y=T+(row+.5)*s
  let gap=Math.max(5,s+2.5),vertical=false,sides
- if(spotlight){
-  const layout=spotlightTicks(left,right,y,gap)
-  if(!layout)return
+ const sparse=spotlight||tool===0&&fewMatches()
+ const layout=spotlight||tool===0?tickLayout(left,right,y,gap,next,sparse):null
+ if(layout){
   ;({gap,vertical,sides}=layout)
- }else if(next){
+ }else if(sparse)return
+ else if(next){
   const [a,b]=next,dy=Math.abs(Math.floor(a/w)-row)*s
   const distance=Math.max(a%w-j%w-1,i%w-b%w-1)*s
   const overhang=Math.max(i%w-a%w,b%w-j%w)*s
