@@ -27,7 +27,7 @@
 </div></aside>
 <section><div id="top">
 <div id="focusHeader" hidden><b id="focusLayer"></b><span id="focusColor"></span></div>
-<div class="tabs" id="modes" role="group" aria-label="视图"><button>原画</button><button>成品</button><button>蓝图</button><button>拼板</button></div>
+<div class="tabs" id="modes" role="group" aria-label="视图"><button>原画</button><button>成品</button><button title="查看本层色号，右键或长按取色开拼">蓝图</button><button>拼板</button></div>
 <div class="tabs" id="styles" role="group" aria-label="画面风格"><button id="round" aria-pressed="true" class="on">拼豆</button><button id="square" aria-pressed="false">方块像素</button></div><div class="actions" id="history"><button id="undo" title="撤销 Ctrl+Z" aria-label="撤销"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5 3 11l6 6M3 11h11q7 0 7 8"/></svg></button><button id="redo" title="重做 Ctrl+Y" aria-label="重做"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 6 6-6 6m6-6H10q-7 0-7 8"/></svg></button></div></div>
 <div id="work"><canvas id="canvas" aria-label="拼豆画板" aria-describedby="boardKeys" aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Enter I" tabindex="-1"></canvas><canvas id="overlay" aria-hidden="true"></canvas><button id="outside" hidden title="平移到提示位置，保持当前倍率"></button>
 <span id="boardKeys" hidden>单色、跟色或擦除时，方向键逐格移动，回车操作一颗。按 I 取色。</span></div>
@@ -86,8 +86,8 @@
       <path d="M7 14V7h7m12 0h7v7M7 26v7h7m12 0h7v-7"/>
       <circle cx="20" cy="20" r="9" fill="#efa451"/><circle cx="20" cy="20" r="3.4" fill="#9d5123"/>
      </svg>
-     <b>长按取色，顺手查漏</b>
-     <p>在「单色」或「跟色」下长按，滑到想要的格子，松开取色。点「找本色」看还缺哪几颗。用鼠标时，指向格子按 <kbd>I</kbd> 取色、<kbd>Q</kbd> 查漏。</p>
+     <b>从蓝图取色，回拼板查漏</b>
+     <p>在蓝图上右键点格子，或指向它按 <kbd>I</kbd>，原地回到拼板。触屏可长按、滑动、松开取色。按 <kbd>Q</kbd> 或点「找本色」看还缺哪几颗。</p>
     </li>
     <li><b>全图下精确拼一颗</b><p>鼠标指到附近，用方向键逐格微调，看准行列后按回车拼一颗。按 <kbd>I</kbd> 取色，切到「擦除」后按回车也能只擦一颗。</p></li>
     <li><b>填充前先看范围</b><p>按 <kbd>F</kbd> 或点「填充」，移入或按住可看轮廓和总颗数。「含画外」表示还有格子在视野外。松开填入，移出轮廓再松开或按 <kbd>Esc</kbd> 取消。</p></li>
@@ -249,7 +249,8 @@
  </details>
  <details>
   <summary>取色、换色和查漏</summary>
-  <p>右键点格子，或移到格子上按 <kbd>I</kbd> 取色。用手指时，在单色或跟色下长按，滑动看附近五行五列，松开取色。移出画布再松开可取消。</p>
+  <p>右键点格子，或移到格子上按 <kbd>I</kbd> 取色。在蓝图上也能这样选色，直接回到拼板。蓝图下方会显示格子是否已拼。</p>
+  <p>用手指时，在蓝图、单色或跟色下长按，滑动看附近五行五列，松开取色。移出画布再松开可取消。</p>
   <p>点色卡原地换色，优先找刚落豆或取色的位置附近。对照蓝图、原画或成品后点色卡，保留拼板倍率。点回当前色还能保留跳过的位置。</p>
   <p>按 <kbd>Q</kbd> 或点「找本色」，亮框标出本层还缺的同色格，黄框标出推荐段。点「仅待拼」隐藏已完成的颜色，再点一次显示全部。</p>
  </details>

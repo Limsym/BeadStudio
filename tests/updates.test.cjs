@@ -45,7 +45,7 @@ test('the guided release has a short actionable summary and keeps fixes separate
  const [place,pick]=brief[0]
  assert.match(place,/<kbd>D<\/kbd>[\s\S]*<kbd>N<\/kbd>.*<kbd>Shift<\/kbd>/)
  assert.match(place,/id="tryPractice"[^>]*aria-controls="modal">试拼三段/)
- assert.match(pick,/长按.*[\s\S]*<kbd>I<\/kbd>.*<kbd>Q<\/kbd>/)
+ assert.match(pick,/蓝图.*[\s\S]*右键.*<kbd>I<\/kbd>.*长按.*<kbd>Q<\/kbd>/)
  assert.match(brief[1][0],/下一处.*蓝线/)
  assert.match(brief[2][0],/松手.*画外/)
 })

@@ -103,7 +103,7 @@ for(const id of ['layers','colors']){
 // touch also rolls back any uncommitted marks made by the first finger.
 const touches=new Map()
 let pinch=null
-// A held finger in single or follow mode can sample like a mouse right click.
+// A held finger on a chart or in single or follow mode can sample like a right click.
 // Keep the timer with this contact, never with a later stroke or pinch.
 function stopHold(){
  if(op?.hold){clearTimeout(op.hold);op.hold=0}
@@ -122,7 +122,7 @@ function holdToPick(stroke){
   if(op!==stroke||!stroke.hold||!stroke.pending||touches.size!==1||
      document.hidden||document.querySelector('dialog[open]'))return
   stroke.hold=0
-  stroke.picking=true
+  stroke.picking=true;stroke.pan=false
   const p=touches.get(stroke.id)
   clearNote();inspectCell(visibleCellAt(p.x,p.y));draw()
  },400)
@@ -166,17 +166,17 @@ function beginStroke(e){
   if(touches.size>1){startPinch();return}
  }else if(op||touches.size)return
  e.preventDefault()
- if(mode===3&&document.activeElement!==cvs)cvs.focus?.({preventScroll:true})
+ if(mode>=2&&document.activeElement!==cvs)cvs.focus?.({preventScroll:true})
  const i=visibleCellAt(x,y)
  const pan=mode!==3||space||tool===4||e.button!==0
  // Only a finger needs the larger tap target. Mouse and pen always draw
  // on the first press, including at full-board scale.
  const enlarge=e.pointerType==='touch'&&!pan&&scale<10&&tool!==2&&i>=0
- const sample=mode===3&&e.button===2&&!space&&e.pointerType==='mouse'
+ const sample=mode>=2&&e.button===2&&!space&&e.pointerType==='mouse'
  if(!pan||sample)inspectCell(i)
  const straight=e.shiftKey&&!pan&&e.pointerType!=='touch'&&tool!==2&&i>=0
  op={id:e.pointerId,pan,enlarge,sample,ids:[],i,x,y,cx,cy,pending:e.pointerType==='touch',axis:straight?'pending':null}
- if(op.pending&&!pan&&tool<=1&&i>=0)holdToPick(op)
+ if(op.pending&&i>=0&&(mode===2&&!space||!pan&&tool<=1))holdToPick(op)
  if(!pan&&tool===2){clearNote();op.region=regionAt(i)}
  if(pan||tool===2)draw()
  if(!op.pending)cvs.setPointerCapture(e.pointerId)
@@ -192,8 +192,8 @@ function moveStroke(e){
  if(op?.picking){inspectCell(visibleCellAt(x,y));return}
  if(op?.hold&&Math.hypot(x-op.x,y-op.y)>=4)stopHold()
  if(op?.pan){
-  if(op.sample&&Math.hypot(x-op.x,y-op.y)<4)return
-  op.sample=false
+  if((op.sample||mode===2&&op.pending)&&Math.hypot(x-op.x,y-op.y)<4)return
+  op.sample=op.pending=false
   cx=op.cx-(x-op.x)/scale;cy=op.cy-(y-op.y)/scale
   clearTarget();hover=-1;draw();return
  }
@@ -306,7 +306,7 @@ function chooseTool(i){
  ui();rememberView()
 }
 function sampleColor(i){
- if(mode!==3||op||i<0)return
+ if(mode<2||op||i<0)return
  if(o[i]!==st){note('这里没有本层的格子');return}
  const c=d[i]
  if(!counts[st][c]){note(P[c][0]+' 已完成');return}
@@ -398,7 +398,7 @@ window.onkeydown=e=>{
  const toolIndex=['b','a','f','e','v'].indexOf(k)
  if(toolIndex>=0)chooseTool(toolIndex)
  else if(k==='?'||k==='？')dialog(true)
- else if(k==='i'&&mode===3&&hover>=0)sampleColor(hover)
+ else if(k==='i'&&mode>=2&&hover>=0)sampleColor(hover)
  else if(k==='q'&&mode===3)$('spot').click()
  else if((k==='['||k===']')&&mode===3)cycleColor(k==='['?-1:1)
  else if(k==='n'){

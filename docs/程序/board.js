@@ -399,6 +399,10 @@ function updateLesson(remaining=steps[st]-filled[st],color=P[sel][0]+' '+P[sel][
  $('lesson').title=lesson
  updateStart(remaining,color)
 }
+function chartState(i){
+ if(o[i]!==st)return solo?'本层空格':'下层参考'
+ return m[i]?'已拼':d[i]===sel?'本色待拼':'待拼'
+}
 function status(pointerOnly=false){
  const compact=X<440
  const colorName=c=>P[c][0]+(compact&&P[c][1].length>4?'':' '+P[c][1])
@@ -407,13 +411,15 @@ function status(pointerOnly=false){
  const index=isHover?hover:target?.[0]
  let text=['作品参考','成品示范 · '+colorCount+' 色',solo?'仅本层 · 放大看色号':'本层蓝图 · 下层淡显',
   steps[st]===filled[st]?'本层已完成 · '+fmt(steps[st])+' 颗':guide?(z*fit<10&&tool!==2?smallBoardHint():pixel?'实色为已拼 · 色号为提示':'方格为提示 · 圆豆已拼'):'已拼至本层 · 提示关闭'][mode]
- if(index!=null){
+ if(aiming()||mode===2&&hover>=0){
+  const coords=(1+Math.floor(hover/w))+' 行 · '+(1+hover%w)+' 列'
+  const name=o[hover]===st?(mode===2&&!compact?colorName(d[hover]):P[d[hover]][0])+' · ':''
+  text=coords+(compact?'\n':'　')+name+(mode===2?chartState(hover):aimHint())
+ }else if(index!=null){
   const end=!isHover&&target[1]!==index?'–'+(target[1]%w+1):''
   text=(1+Math.floor(index/w))+' 行 · '+(index%w+1)+end+' 列　'+colorName(d[index])
- }
- if(aiming()){
-  const coords=(1+Math.floor(hover/w))+' 行 · '+(1+hover%w)+' 列'
-  text=coords+(compact?'\n':'　')+(o[hover]===st?P[d[hover]][0]+' · ':'')+aimHint()
+ }else if(mode===2&&filled[st]<steps[st]){
+  text=(solo?'仅本层':'本层蓝图')+' · '+(window.matchMedia?.('(pointer: coarse)').matches?'长按':'右键')+'取色开拼'
  }
  const area=activeRegion()
  if(area&&compact){

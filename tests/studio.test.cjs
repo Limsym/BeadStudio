@@ -773,6 +773,50 @@ test('ordinary touch drags preempt sampling, and a swipe at overview never zooms
  assert.ok(run('!op&&filled[1]===6&&historyBack.length===2'))
 })
 
+test('the chart distinguishes placed, selected, other and lower beads, then picks in place with I or right click',()=>{
+ const run=studio()
+ run(`
+  stage(5);paint()
+  const eye=51*w+31,other=52*w+32,bg=d.indexOf(255),board=JSON.stringify(camera())
+  function chartHover(i){inspectCell(i);paintInspection();return $("info").textContent}
+  function chartMouse(i,dx=0){return {...pointer(1,L+(i%w+.5)*scale+dx,T+(Math.floor(i/w)+.5)*scale),pointerType:'mouse',button:2}}
+  $('detail').clientWidth=220
+ `)
+ assert.ok(run('mode===2&&chartHover(bg).includes("下层参考")&&$("cellState").textContent==="下层参考"'))
+ run('sampleColor(bg)')
+ assert.ok(run('mode===2&&chartHover(other).includes("E3 · 待拼")&&$("cellCode").textContent==="E3"'))
+ assert.ok(run('chartHover(eye).includes("A1 · 本色待拼")&&$("cellState").textContent==="本色待拼"'))
+ run('window.onkeydown({key:"i",target:{matches:()=>false},preventDefault(){}});paint()')
+ assert.ok(run('tool===0&&mode===3&&sel===d[eye]&&focus[0]<=eye&&focus[1]>=eye&&!filled[st]&&board===JSON.stringify(camera())'))
+ run('placeTarget();paint();switchTo(2);paint()')
+ assert.ok(run('chartHover(eye).includes("A1 · 已拼")&&$("cellState").textContent==="已拼"'))
+ run('const before=pack();beginStroke(chartMouse(other));endStroke(chartMouse(other));paint()')
+ assert.ok(run('mode===3&&sel===d[other]&&focus[0]===other&&board===JSON.stringify(camera())&&pack()===before'))
+ run('bulk(false);switchTo(2);paint();sampleColor(other)')
+ assert.ok(run('mode===2&&$("notify").textContent.includes("已完成")'))
+})
+
+test('a held chart preview works independently of the last tool and keeps pan, pinch and tap separate',()=>{
+ for(const tool of [0,1,2,3,4]){
+  const run=touchSampler()
+  run(`
+   chooseTool(${tool});switchTo(2);const initial=camera()
+   beginStroke(finger(2));moveStroke(finger(3));fire();paintInspection()
+  `)
+  assert.ok(run('mode===2&&op.picking&&!op.pan&&op.shown===27&&$("info").textContent.includes("松开取色")'))
+  run('endStroke(finger(4))')
+  assert.ok(run('mode===3&&sel===1&&focus[0]===27&&tool===0&&!filled[st]&&JSON.stringify(camera())===JSON.stringify(initial)'))
+  run('switchTo(2);beginStroke(finger());endStroke(finger(3));fire()')
+  assert.ok(run('mode===2&&focus[0]===27&&sel===1&&JSON.stringify(camera())===JSON.stringify(initial)'))
+  run('hold(2);beginStroke(finger(4,3,2));endStroke(finger(4,3,2));endStroke(finger(2))')
+  assert.ok(run('mode===2&&sel===1&&!op&&!touches.size&&!pinch&&!filled[st]'))
+  run('beginStroke(finger());moveStroke(finger(6));fire()')
+  assert.ok(run('op.pan&&!op.picking&&!focus'))
+  run('endStroke(finger(6))')
+  assert.ok(run('mode===2&&sel===1&&!op&&!touches.size&&!filled[st]'))
+ }
+})
+
 test('narrow readouts put the exact quantity and offscreen warning ahead of a transient notice',()=>{
  const run=pattern(Array(8).fill('########'))
  run(`

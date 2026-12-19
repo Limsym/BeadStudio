@@ -18,14 +18,14 @@ function paintInspection(){
  setAimIndex(aiming()?hover:-1)
  const g=$('overlay').getContext('2d')
  g.clearRect(0,0,X,Y)
- const showDetail=mode===3&&guide&&scale<16&&tool!==4
+ const showDetail=scale<16&&(mode===2||mode===3&&guide&&tool!==4)
  if($('detail').hidden===showDetail)$('detail').hidden=!showDetail
  if(mode<2)return
  status(true)
  const preview=previewStop()
  $('detail').classList.toggle('preview',!!preview)
  if(showDetail&&$('detail').clientWidth)drawCloseup(preview)
- if(showDetail&&focus&&tool<=2&&scale<8&&!op&&!space&&!pinch){
+ if(showDetail&&mode===3&&focus&&tool<=2&&scale<8&&!op&&!space&&!pinch){
   drawTargetTicks(g,preview||(tour?.current===focus?tour.next:null))
  }
  if(preview){
@@ -295,7 +295,7 @@ function drawTargetTicks(g,next){
 function detailIndex(preview){
  if(!preview&&hover>=0)return hover
  // Show the whole short run, or the first five beads of a longer one.
- const target=preview||tool<=2&&focus
+ const target=preview||mode===3&&tool<=2&&focus
  if(target)return target[0]+Math.min(2,Math.floor((target[1]-target[0])/2))
  return Math.min(w-1,Math.max(0,Math.floor(cx)))+Math.min(h-1,Math.max(0,Math.floor(cy)))*w
 }
@@ -310,14 +310,16 @@ function drawCloseup(preview){
   const i=x+w*y,c=d[i]
   g.fillStyle='#fbfbf7';g.fillRect(u+1,v+1,size-2,size-2)
   if(c===255){
-   const lower=solo?255:topAt(i,st-1,true)
+   const lower=solo?255:topAt(i,st-1,mode===3)
    if(lower!==255){
-    g.globalAlpha=.32;g.drawImage(beads[lower],u,v,size,size);g.globalAlpha=1
+    if(mode===2){g.globalAlpha=.19;g.fillStyle=css[lower];g.fillRect(u+1,v+1,size-2,size-2)}
+    else{g.globalAlpha=.32;g.drawImage(beads[lower],u,v,size,size)}
+    g.globalAlpha=1
    }
   }else if(m[i]){
    g.drawImage(beads[c],u,v,size,size)
   }else{
-   const muted=tool===0&&c!==sel
+   const muted=mode===3&&tool===0&&c!==sel
    g.fillStyle=css[c];g.globalAlpha=muted?.22:1
    g.fillRect(u+1,v+1,size-2,size-2);g.globalAlpha=1
    g.fillStyle=muted?mutedInk:ink[c]
@@ -325,7 +327,7 @@ function drawCloseup(preview){
    g.fillText(P[c][0],u+22,v+23,39)
   }
  }
- const target=preview||tool<=2&&focus
+ const target=preview||mode===3&&tool<=2&&focus
  if(target){
   const [i,j]=target,x=(i%w-column+2)*size,y=(Math.floor(i/w)-row+2)*size
   if(y>=0&&y<220&&x<220&&x+(j-i+1)*size>0){
@@ -352,6 +354,11 @@ function drawCloseup(preview){
  $('cellCode').textContent=empty?'':P[c][0]
  $('cellCode').style.cssText=empty?'':'background:'+css[c]+';color:'+ink[c]
  $('cellName').textContent=empty?'本层空格':P[c][1]
+ if(mode===2){
+  $('cellState').textContent=chartState(center)
+  $('pickHint').textContent=hover<0?'移入查看细节':empty?'':counts[st][c]?'右键取色开拼':'本色已完成'
+  return
+ }
  $('cellState').textContent=empty?'无需拼豆':placed?'已拼':tool===0&&c!==sel?'其他颜色':span?'待拼 '+(target[1]-target[0]+1)+' 颗':'待拼'
  if(preview){$('pickHint').textContent='预览 · '+previewLabel();return}
  if(aiming()){$('pickHint').textContent=aimHint();return}
