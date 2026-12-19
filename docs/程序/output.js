@@ -1,25 +1,58 @@
 function chart(s){
- let d=s?layers[s]:finalGrid,o=d.map(c=>c===255?0:s)
- let S=26,M=64,W=Math.max(1200,w*S+2*M),H=h*S,u=222,cols=Math.floor((W-100)/258),list=P.map((_,i)=>i).filter(c=>s?nums[s][c]:d.includes(c))
- let a=make(W,H+u+135+Math.ceil(list.length/cols)*55),g=a.getContext('2d')
- g.fillStyle='#fffef9';g.fillRect(0,0,W,a.height);g.textBaseline='middle'
- function label(x,y,t,f=25,c='#234144'){g.fillStyle=c;g.font='600 '+f+'px "Microsoft YaHei UI",sans-serif';g.fillText(t,x,y,W-2*M)}
- label(M,57,base+'      ·      '+(s?pad(s)+'   '+lessons[s][0]:'整幅色号图'),42)
- label(M,125,w+' × '+h+'     /     '+fmt(s?steps[s]:d.length)+' 颗     /     每 8 格一组     /     '+(s?'只拼带色号的格子，淡色显示前序图层。':'从左上角第 1 行、第 1 列开始。'),24,'#427872')
- g.textAlign='center'
- for(let x=0;x<w;x++)for(let y=0;y<h;y++){
- let i=x+y*w,c=d[i],p=M+x*S,q=u+y*S
- if(s&&c===255)c=topAt(i,s-1,false);if(c!==255){g.globalAlpha=s&&o[i]<s?.21:1;g.fillStyle=css[c];g.fillRect(p,q,S,S);g.globalAlpha=1
- if(!s||s===o[i]){g.fillStyle=ink[c];g.font='bold 15px Consolas,monospace';g.fillText(P[c][0],p+S/2,q+S/2+1)}}
+ const grid=s?layers[s]:finalGrid,amounts=s?nums[s]:P.map(()=>0)
+ if(!s)for(const c of grid)amounts[c]++
+ const list=P.map((_,i)=>i).filter(i=>amounts[i])
+ const cell=26,margin=64,top=222,width=Math.max(1200,w*cell+2*margin)
+ const left=(width-w*cell)/2,bottom=top+h*cell
+ // Leave a full line for colour names, including imported 16-character names.
+ const nameLength=Math.max(...list.map(c=>P[c][1].length))
+ const gap=24,offset=58,quantityWidth=100
+ const cols=Math.max(1,Math.floor((width-2*margin+gap)/Math.max(252,nameLength*18+88)))
+ const step=(width-2*margin+gap)/cols,caption=step-offset-gap
+ const canvas=make(width,bottom+110+Math.ceil(list.length/cols)*72),g=canvas.getContext('2d')
+ g.fillStyle='#fffef9';g.fillRect(0,0,width,canvas.height);g.textBaseline='middle'
+ function label(x,y,text,size,color='#234144',max=width-2*margin){
+  g.fillStyle=color;g.font='600 '+size+'px "Microsoft YaHei UI",sans-serif'
+  g.fillText(text,x,y,max)
  }
- for(let k=0;k<2;k++)for(let i=0;i<=(k?h:w);i++){
- let p=M+(k?0:i*S),q=u+(k?i*S:0)
- g.strokeStyle=i%8?'#41504f33':'#1d4146c9';g.lineWidth=i%8?1:2;g.beginPath();g.moveTo(p,q);g.lineTo(p+(k?w*S:0),q+(k?0:H));g.stroke()
- if(i<(k?h:w))for(let j of [0,1])label(k?(j?w*S+1.5*M:M/2):p+S/2,k?q+S/2:(j?u+H+28:u-28),i+1,i%8?14:16,i%8?'#516767':'#007565')
+ label(margin,57,base+'      ·      '+(s?pad(s)+'   '+lessons[s][0]:'整幅色号图'),42)
+ const stats=w+' × '+h+'     /     '+fmt(s?steps[s]:grid.length)+' 颗     /     '+list.length+' 色'
+ label(margin,125,stats+'     /     每 8 格一组     /     '+(s?'只拼带色号的格子，淡色显示前序图层。':'从左上角第 1 行、第 1 列开始。'),24,'#427872')
+ g.textAlign='center';g.font='bold 15px Consolas,monospace'
+ for(let i=0;i<grid.length;i++){
+  const target=grid[i],c=target===255?topAt(i,s-1,false):target
+  if(c===255)continue
+  const x=left+i%w*cell,y=top+Math.floor(i/w)*cell
+  g.globalAlpha=target===255?.21:1;g.fillStyle=css[c];g.fillRect(x,y,cell,cell);g.globalAlpha=1
+  if(target!==255){
+   g.fillStyle=ink[c];g.fillText(P[c][0],x+cell/2,y+cell/2+1,cell-4)
+  }
  }
- g.textAlign='left';list.forEach((c,i)=>{let x=M+i%cols*(W-2*M)/cols,y=u+H+98+Math.floor(i/cols)*55;g.drawImage(beads[c],x,y-20,40,40)
- label(x+51,y,P[c][0]+'  '+P[c][1]+'  × '+(s?nums[s][c]:d.reduce((n,v)=>n+(v===c),0)),21)})
- return a
+ for(const row of [false,true]){
+  const length=row?h:w
+  for(let i=0;i<=length;i++){
+   const x=left+(row?0:i*cell),y=top+(row?i*cell:0)
+   g.strokeStyle=i%8?'#41504f33':'#1d4146c9';g.lineWidth=i%8?1:2
+   g.beginPath();g.moveTo(x,y);g.lineTo(row?left+w*cell:x,row?y:bottom);g.stroke()
+   if(i===length)continue
+   const color=i%8?'#516767':'#007565',font=i%8?14:16
+   if(row){
+    for(const u of [left-32,left+w*cell+32])label(u,y+cell/2,i+1,font,color,54)
+   }else{
+    for(const v of [top-28,bottom+28])label(x+cell/2,v,i+1,font,color,cell-2)
+   }
+  }
+ }
+ list.forEach((c,i)=>{
+  const x=margin+i%cols*step,y=bottom+100+Math.floor(i/cols)*72
+  g.drawImage(beads[c],x,y-23,46,46)
+  g.textAlign='left'
+  label(x+offset,y-12,P[c][0],22,'#1c4547',caption-quantityWidth-10)
+  label(x+offset,y+14,P[c][1],18,'#516767',caption)
+  g.textAlign='right'
+  label(x+step-gap,y-12,'× '+fmt(amounts[c]),20,'#1c4547',quantityWidth)
+ })
+ return canvas
 }
 let exportSprites
 function result(placed,through=N){

@@ -14,8 +14,22 @@ function styleChange(value,initial=false){
 $('round').onclick=()=>styleChange(false)
 $('square').onclick=()=>styleChange(true)
 styleChange(pixel,true)
-let ART,P,lessons,css,paletteRGB,ink,hintInk,base,beads,N,workID
+let ART,P,lessons,css,paletteRGB,ink,hintInk,pixelInk,base,beads,N,workID
 const sizeID=b=>b.w+'x'+b.h, identity=a=>a.id+'@'+a.revision
+const mutedInk='#40524f'
+function labelInk(alpha){
+ return paletteRGB.map(color=>{
+  const rgb=color.map((v,i)=>{
+   const c=Math.round(v*alpha+[251,251,247][i]*(1-alpha))/255
+   return c<=.04045?c/12.92:((c+.055)/1.055)**2.4
+  })
+  const luminance=.2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2]
+  // Keep the regular ink above 4.5:1. On midtones choose black or white
+  // against the actual composite, including the hint's paper backing.
+  if(luminance>=.235)return '#171e21'
+  return (luminance+.05)/.05>=1.05/(luminance+.05)?'#000':'#fff'
+ })
+}
 function selectWork(a){
  if(ART)commitView()
  ART=a;workID=identity(a);P=a.palette;lessons=[[],...a.lessons];N=a.lessons.length
@@ -25,17 +39,7 @@ function selectWork(a){
  ref.src=a.reference
  css=P.map(q=>'#'+q[2])
  paletteRGB=css.map(c=>c.slice(1).match(/../g).map(v=>parseInt(v,16)))
- function labelInk(alpha){
-  // Contrast against the actual composited hint, including its paper backing.
-  return paletteRGB.map(q=>{
-   const rgb=q.map((v,i)=>{
-    let c=(v*alpha+[251,251,247][i]*(1-alpha))/255
-    return c<=.04045?c/12.92:((c+.055)/1.055)**2.4
-   })
-   return .2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2]>.19?'#171e21':'#fff'
-  })
- }
- ink=labelInk(1);hintInk=labelInk(.77)
+ ink=labelInk(1);hintInk=labelInk(.77);pixelInk=labelInk(.52)
 
  beads=css.map(bead)
  let entry=book.works[workID]||{current:'',boards:{}}

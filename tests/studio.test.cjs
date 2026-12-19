@@ -19,7 +19,8 @@ function studio(index=1){
  function element(){
   const pixels=(w,h)=>({data:new Uint8ClampedArray(4*w*h)})
   const context={fillRect:noop,strokeRect:noop,clearRect:noop,setTransform:noop,drawImage:noop,fillText:noop,
-   save:noop,restore:noop,beginPath:noop,rect:noop,clip:noop,createImageData:pixels,getImageData:(x,y,w,h)=>pixels(w,h),putImageData:noop}
+   save:noop,restore:noop,beginPath:noop,rect:noop,clip:noop,moveTo:noop,lineTo:noop,stroke:noop,
+   createImageData:pixels,getImageData:(x,y,w,h)=>pixels(w,h),putImageData:noop}
   return {children:[],dataset:{},style:{setProperty:noop},classList:{toggle:noop},addEventListener:noop,setPointerCapture:noop,
    append(...nodes){this.children.push(...nodes);this.lastChild=nodes.at(-1);this.firstChild=this.children[0]},
    replaceChildren(...nodes){this.children=[];this.append(...nodes)},
@@ -30,7 +31,7 @@ function studio(index=1){
    getContext:()=>context}
  }
  const context=vm.createContext({
-  art:{...art,reference:'data:image/png;base64,AA=='},index,atob,btoa,Image:class {},Option:class {},devicePixelRatio:1,location:{protocol:'https:'},
+  art:{...structuredClone(art),reference:'data:image/png;base64,AA=='},index,atob,btoa,Image:class {},Option:class {},devicePixelRatio:1,location:{protocol:'https:'},
   document:{body:element(),addEventListener:noop,createElement:element,getElementById(id){
    if(!nodes.has(id)){
     const node=element()
@@ -67,6 +68,43 @@ test('startup builds the correct selected swatch and contrast labels',()=>{
  const run=studio()
  assert.ok(run('+$("colors").children[0].dataset.color===sel&&P[sel][0]==="C6"'))
  assert.ok(run('hintInk.length===P.length&&ink.length===P.length'))
+})
+
+test('codes keep at least 4.5:1 contrast over real colours and all greys, including faded hints',()=>{
+ const run=studio()
+ const light=rgb=>rgb.reduce((sum,c,i)=>sum+[.2126,.7152,.0722][i]*(c<=10?c/3294.6:((c/255+.055)/1.055)**2.4),0)+.05
+ const colors=run('paletteRGB.push(...Array.from({length:256},(_,i)=>[i,i,i]));paletteRGB')
+ for(const alpha of [1,.77,.52,.16,.22]){
+  const labels=run(alpha<.3?'paletteRGB.map(()=>mutedInk)':'labelInk('+alpha+')')
+  colors.forEach((color,i)=>{
+   const hex=labels[i].slice(1),rgb=(hex.length===3?hex.replace(/./g,'$&$&'):hex).match(/../g).map(v=>parseInt(v,16))
+   const foreground=light(rgb),background=light(color.map((v,k)=>Math.round(v*alpha+[251,251,247][k]*(1-alpha))))
+   assert.ok(Math.max(foreground/background,background/foreground)>=4.5)
+  })
+ }
+})
+
+test('a blueprint labels just the target beads and counts every visible colour once in its legend',()=>{
+ const run=studio(0)
+ run(`
+  const originalCreate=document.createElement,labels=[]
+  document.createElement=name=>{
+   const node=originalCreate(name)
+   if(name==='canvas')node.getContext('2d').fillText=(text,x,y,limit)=>labels.push({text,x,y,limit})
+   return node
+  }
+  P[0][0]='B00';P[0][1]='abcdefghijklmno1'
+  function checkChart(k){
+   labels.length=0
+   const canvas=chart(k),rows=labels.filter(v=>v.y>h*26+222+55)
+   const counts=rows.filter(v=>v.text.startsWith('× ')).map(v=>+v.text.slice(2).replaceAll(',',''))
+   const codes=labels.filter(v=>v.limit===22)
+   return codes.length===(k?steps[k]:w*h)&&counts.reduce((a,b)=>a+b,0)===codes.length&&
+    counts.length===(k?nums[k].filter(Boolean).length:colorCount)&&
+    rows.every(v=>v.limit>0&&v.y<canvas.height&&v.x<canvas.width)
+  }
+ `)
+ assert.ok(run('checkChart(0)&&checkChart(5)'))
 })
 
 test('all sizes can complete eight layers and undo or redo the last layer',()=>{

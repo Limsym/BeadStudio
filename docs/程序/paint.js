@@ -125,7 +125,7 @@ function paint(){
   return
  }
  let x1=Math.max(0,Math.floor(-L/S)),x2=Math.min(w,Math.ceil((X-L)/S)),y1=Math.max(0,Math.floor(-T/S)),y2=Math.min(h,Math.ceil((Y-T)/S))
- g.textAlign='center';g.textBaseline='middle';g.font='bold '+Math.min(15,Math.floor(S*.48))+'px Consolas,monospace'
+ g.textAlign='center';g.textBaseline='middle';g.font='bold '+Math.min(15,Math.floor(S*.65))+'px Consolas,monospace'
  if(S<16)paintOverview(g,guiding)
  else paintDetail(g,guiding,x1,y1,x2,y2)
  if(mode>=2&&S>=5&&(mode===2||guide&&steps[st]!==filled[st])){

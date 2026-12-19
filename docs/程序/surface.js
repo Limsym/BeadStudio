@@ -51,7 +51,7 @@ function paintTile(g,id,x,y,s,labels,height=s){
   g.strokeRect(x+inset,y+inset,s-2*inset,height-2*inset)
  }
  if(labels&&!ghost){
-  g.fillStyle=muted?'#56655e':chart?ink[c]:pixel?'#192829':hintInk[c]
+  g.fillStyle=muted?mutedInk:chart?ink[c]:pixel?pixelInk[c]:hintInk[c]
   g.fillText(P[c][0],x+s/2,y+height*.53,s-3)
  }
 }
@@ -152,7 +152,8 @@ function paintDetail(g,guiding,x1,y1,x2,y2){
   layer.clearRect(0,0,X,Y)
   cells.fill(-1)
  }
- layer.font=g.font;layer.textAlign='center';layer.textBaseline='middle'
+ const codeFont=g.font,otherFont=Math.min(14,Math.floor(scale*.56))+'px Consolas,monospace'
+ layer.textAlign='center';layer.textBaseline='middle'
  // Include neighbours just outside the viewport for the edge shadows.
  x1=Math.max(0,x1-1);y1=Math.max(0,y1-1);x2=Math.min(w,x2+1);y2=Math.min(h,y2+1)
  let left=w,top=h,right=-1,bottom=-1
@@ -167,6 +168,7 @@ function paintDetail(g,guiding,x1,y1,x2,y2){
   const width=Math.round((L+(x+1)*scale)*dpi)/dpi-l,height=Math.round((T+(y+1)*scale)*dpi)/dpi-t
   if(id<tile.lower)layer.clearRect(l,t,width,height)
   else{layer.fillStyle='#fbfbf7';layer.fillRect(l,t,width,height)}
+  if(id>=tile.hint&&id<tile.ghost)layer.font=id>=tile.muted&&id<tile.chart?otherFont:codeFont
   paintTile(layer,id,l,t,width,mode>=2,height)
  }
  if(!pixel&&mode!==2)drawGaps(g,cells,L,T,scale,surface,left,top,right,bottom)

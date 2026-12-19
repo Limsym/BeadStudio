@@ -147,7 +147,7 @@ function drawCloseup(){
    const muted=tool===0&&c!==sel
    g.fillStyle=css[c];g.globalAlpha=muted?.22:1
    g.fillRect(u+1,v+1,size-2,size-2);g.globalAlpha=1
-   g.fillStyle=muted?'#536663':ink[c]
+   g.fillStyle=muted?mutedInk:ink[c]
    g.font='bold '+(P[c][0].length>2?19:23)+'px Consolas,monospace'
    g.fillText(P[c][0],u+22,v+23,39)
   }
