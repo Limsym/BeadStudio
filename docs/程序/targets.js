@@ -1,8 +1,48 @@
-// A target is an inclusive horizontal interval of bead indices. The temporary
-// tour belongs to the current suggestion, never to the saved drawing.
+// A target is an inclusive horizontal interval of bead indices. Skips belong
+// to the current suggestion, and are always separate from placed beads.
 let tour=null,outsideTarget=null
 function clearTarget(){
  focus=tour=outsideTarget=null
+}
+function validTarget(value){
+ if(!Array.isArray(value)||value.length!==2)return null
+ const [i,j]=value
+ if(!Number.isInteger(i)||!Number.isInteger(j)||i<0||j<i||j>=d.length||
+    Math.floor(i/w)!==Math.floor(j/w)||tool===2&&i!==j)return null
+ for(let k=i;k<=j;k++)if(d[k]!==sel||m[k])return null
+ return [i,j]
+}
+// Save only unfinished skips. Trim empty bytes from both ends so skipping a
+// short row does not add a full-board mask to every progress file.
+function savedRoute(){
+ const current=focus||outsideTarget
+ if(!tour||!current||tour.current!==current||tour.first===current||tour.tool!==tool)return
+ const bytes=new Uint8Array(Math.ceil(d.length/8))
+ let start=bytes.length,end=0
+ for(let i=0;i<d.length;i++)if(tour.seen[i]&&!m[i]){
+  const j=i>>3
+  bytes[j]|=1<<(i&7)
+  start=Math.min(start,j);end=j+1
+ }
+ if(end)return {first:tour.first,start,bits:encode(bytes.subarray(start,end))}
+}
+function restoreRoute(route){
+ const current=focus||outsideTarget,first=validTarget(route?.first)
+ if(!current||!first||tool>2)return
+ const {start,bits}=route,limit=Math.ceil(d.length/8)
+ if(!Number.isInteger(start)||start<0||start>=limit||typeof bits!=='string'||
+    !bits.length||bits.length>4*Math.ceil((limit-start)/3))return
+ let bytes
+ try{bytes=decode(bits)}catch{return}
+ if(start+bytes.length>limit)return
+ const seen=new Uint8Array(d.length)
+ for(let k=0;k<bytes.length*8;k++)if(bytes[k>>3]&(1<<(k&7))){
+  const i=start*8+k
+  if(d[i]!==sel||m[i])return
+  seen[i]=1
+ }
+ for(let i=first[0];i<=first[1];i++)if(!seen[i])return
+ tour={first,current,tool,seen}
 }
 function runsIn(left,top,right,bottom,skip){
  const runs=[]

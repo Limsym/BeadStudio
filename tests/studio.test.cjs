@@ -653,6 +653,51 @@ test('fill navigation skips whole four-connected regions, without marking diagon
  assert.ok(run('!m.some(Boolean)&&counts[1][0]===7&&focus[0]===7'))
 })
 
+test('reopening a long N tour restores the same row, next direction and Q highlight',()=>{
+ const run=guidedStudio()
+ run(`
+  press('q')
+  for(let i=0;i<92;i++){press('n');updateLesson();paint()}
+  const before=JSON.stringify([focus,tour.first,tour.next,tour.arrow])
+  const saved=JSON.parse(JSON.stringify(snapshot()))
+ `)
+ assert.equal(run('focus.join()'),[107*96+58,107*96+62].join())
+ assert.equal(run('tour.next.join()'),[107*96+66,107*96+95].join())
+ assert.ok(run('saved.workspace.route.bits.length<saved.placed.length/8'))
+ run('load(1,saved);updateLesson();paint()')
+ assert.ok(run('spotlight&&JSON.stringify([focus,tour.first,tour.next,tour.arrow])===before'))
+ run('press("n");updateLesson();paint()')
+ assert.ok(run('focus[0]===107*w+66&&focus[1]===107*w+95&&!filled[st]'))
+})
+
+test('a saved offscreen target stays offscreen until N, and broken routes cannot alter progress',()=>{
+ const row='.'.repeat(10)+'#'+'.'.repeat(8)+'#.#'+'.'.repeat(10)
+ const run=pattern([row,...Array(7).fill('.'.repeat(32))])
+ run(`
+  locateZoom=0;z=42/fit;cx=15.5;cy=.5;nearCenter()
+  sampleColor(19);paintCells(19);$('spot').onclick()
+  const saved=JSON.parse(JSON.stringify(snapshot()))
+  load(0,saved);nearCenter()
+ `)
+ assert.ok(run('!focus&&spotlight&&outsideTarget[0]===21&&filled[st]===1'))
+ run('locate()')
+ assert.equal(run('focus[0]'),21)
+ run(`
+  for(const bits of ['!','/w==','A'.repeat(1000)]){
+   saved.workspace.route={first:[10,10],start:0,bits}
+   saved.workspace.focus=[19,19]
+   saved.workspace.outside=[21,21]
+   load(0,saved)
+   if(pack()!==saved.placed||focus||outsideTarget?.[0]!==21||tour)throw Error('invalid skips')
+   saved.workspace.outside=[21,32]
+   load(0,saved)
+   if(pack()!==saved.placed||focus||outsideTarget||tour)throw Error('invalid workspace')
+  }
+  delete saved.workspace;load(0,saved)
+ `)
+ assert.ok(run('filled[st]===1&&m[19]&&pack()===saved.placed&&!spotlight&&z===1'))
+})
+
 test('a clipped long run continues at its visible edge with no overlaps, even when starting in the middle',()=>{
  const run=pattern(['.'.repeat(32),'#'.repeat(32),...Array(6).fill('.'.repeat(32))])
  run(`

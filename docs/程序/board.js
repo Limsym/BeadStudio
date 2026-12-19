@@ -2,6 +2,7 @@ const $=id=>document.getElementById(id), cvs=$('canvas'),ctx=cvs.getContext('2d'
 const online=/^https?:$/.test(location.protocol)
 let pixel=false,spotlight=false,pendingOnly=false
 try{pixel=localStorage.getItem('BeadStudio:style')==='pixel'}catch{}
+try{pendingOnly=localStorage.getItem('BeadStudio:pendingOnly')==='1'}catch{}
 function styleChange(value,initial=false){
  pixel=value;active('styles',pixel?1:0)
  if(initial)return

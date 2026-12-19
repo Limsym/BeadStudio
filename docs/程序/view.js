@@ -98,7 +98,8 @@ function setMode(next){
 // Extra fields are optional, so an older progress file still opens at full view.
 function workspace(){
  const view=drawingView?.camera||camera()
- return {view,painting:mode===3,detail:drawingView?drawingView.detail:detailView,sel,tool,guide,solo,focus}
+ return {view,painting:mode===3,detail:drawingView?drawingView.detail:detailView,sel,tool,guide,solo,
+  focus,outside:outsideTarget||undefined,spotlight:spotlight||undefined,route:savedRoute()}
 }
 function restoreWorkspace(state){
  drawingView=detailView=null
@@ -110,12 +111,11 @@ function restoreWorkspace(state){
  if(Number.isInteger(state.tool)&&state.tool>=0&&state.tool<=4)tool=state.tool
  guide=state.guide!==false
  solo=state.solo===true
- if(Array.isArray(state.focus)){
-  let [i,j]=state.focus
-  if(Number.isInteger(i)&&Number.isInteger(j)&&i>=0&&j>=i&&j<d.length&&
-    Math.floor(i/w)===Math.floor(j/w)&&d.subarray(i,j+1).every(c=>c===sel)&&
-    !m.subarray(i,j+1).some(Boolean))focus=[i,j]
- }
+ if(tool>2||!counts[st][sel])return
+ spotlight=state.spotlight===true&&guide&&tool===0&&sel===state.sel
+ focus=validTarget(state.focus)
+ if(!focus)outsideTarget=validTarget(state.outside)
+ if(sel===state.sel&&tool===state.tool)restoreRoute(state.route)
 }
 function rememberView(){
  if(mode!==3||loading||!ready)return

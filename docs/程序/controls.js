@@ -267,6 +267,8 @@ $('pendingOnly').onclick=()=>{
  pendingOnly=!pendingOnly
  lastSelection=-1
  updatePalette()
+ try{localStorage.setItem('BeadStudio:pendingOnly',pendingOnly?'1':'0')}
+ catch{note('本次已切换，浏览器未能记住筛选偏好')}
 }
 $('spot').onclick=()=>{
  if(op||mode!==3||filled[st]===steps[st])return
