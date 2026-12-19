@@ -93,7 +93,7 @@ function convert(a){
  if(!valid(v))throw Error()
  return v
 }
-function selectLayer(s){st=s;d=layers[s];m=marks[s];o=d.map(c=>c===255?0:s)}
+function selectLayer(s){st=s;d=layers[s];m=marks[s];o=d.map(c=>c===255?0:s);clearTarget()}
 function topAt(i,k,placed){for(let j=k;j>0;j--)if(layers[j][i]!==255&&(!placed||marks[j][i]))return layers[j][i];return 255}
 function load(index,custom){
  clearNote()
@@ -114,7 +114,7 @@ function load(index,custom){
  $('map').height=Math.round(192*h/w)
  bounds(false)
  $('colors').scrollTop=0
- selectLayer(a?a.stage:1);historyBack=[];forward=[];focus=null;hover=-1;sel=-1;mode=marks.some(q=>q&&q.some(Boolean))||a?.workspace?.painting===true?3:1;tool=0;solo=false;guide=true
+ selectLayer(a?a.stage:1);historyBack=[];forward=[];hover=-1;sel=-1;mode=marks.some(q=>q&&q.some(Boolean))||a?.workspace?.painting===true?3:1;tool=0;solo=false;guide=true
  finished=null;nums=Array.from({length:N+1},()=>P.map(()=>0));steps=nums.map(()=>0)
  for(let s=1;s<=N;s++)layers[s].forEach(c=>{if(c!==255){nums[s][c]++;steps[s]++}})
  total=steps.reduce((a,b)=>a+b)
@@ -147,7 +147,7 @@ function stage(s){
  selectLayer(s);pick()
  if(tool===3||tool===4)tool=0
  guide=steps[st]!==filled[st]
- focus=null;hover=-1
+ hover=-1
  save();ui()
  revealInList($('layers'),$('layers').children[s-1])
 }
@@ -206,11 +206,11 @@ function updatePalette(){
   lastSelection=sel
  }
 }
-function chooseColor(c){
+function chooseColor(c,anchor){
  if(op||!counts[st][c])return
- sel=c;tool=0;guide=true;focus=null
- if(mode!==3){locate();return}
- focus=nearbyRun()
+ sel=c;tool=0;guide=true
+ if(mode!==3){clearTarget();locate();return}
+ suggestTarget(anchor)
  ui();rememberView()
  if(!focus&&z>1)note(P[c][0]+' 在画面外，点「定位下一处」')
 }
@@ -246,8 +246,6 @@ function ui(){
  $('kit').hidden=mode!==3
  $('bucket').hidden=mode===3
  $('hint').textContent=[color+' · 余 '+fmt(counts[st][sel]),'拖动自动匹配颜色','点一格填相连同色','仅擦除本层','拖动画布'][tool]
- $('start').textContent=!remaining?(done===total?'欣赏我的作品　✓':'前往未完成图层　→'):mode===3?'定位下一处　'+P[sel][0]+'　→':(filled[st]?'继续拼':'开始拼')+'　'+color+'　→'
- $('start').title=remaining?'定位到下一个待拼色块 (N)':''
  $('fillColor').disabled=!remaining;$('fillLayer').disabled=!remaining
  $('fillColor').textContent=remaining?'填满本色 '+P[sel][0]:'本色已完成'
  $('fillLayer').textContent=remaining?'填满本层':'本层已完成'
@@ -262,74 +260,11 @@ function updateLesson(remaining=steps[st]-filled[st],done=filled.reduce((a,b)=>a
   if(tool===2)lesson='点第 '+y+' 行、第 '+x+' 列的绿框，填满相连的 '+color+'。'
   else lesson='第 '+y+' 行，第 '+x+(j===f?' 列。点绿框放一颗':' 至 '+(j%w+1)+' 列。沿绿框拖动，放 '+(j-f+1)+' 颗')+' '+color+'。'
  }
- if(mode===3&&spotlight)lesson='亮框标出剩余的 '+fmt(counts[st][sel])+' 颗 '+color+'。切换色卡可继续查找。'
+ if(mode===3&&spotlight)lesson='亮框标出剩余的 '+fmt(counts[st][sel])+' 颗 '+color+'。'+(focus?'黄框是当前位置，按 N 找下一处。':'切换色卡可继续查找。')
  if(!remaining)lesson=done===total?'全部 '+fmt(total)+' 颗已拼好。可以在「存档与导出」保存你的作品。':'本层 '+fmt(steps[st])+' 颗已拼好。点「回看作品」欣赏画面，或继续下一层。'
  $('lesson').textContent=lesson
  $('lesson').title=lesson
-}
-// Find runs in row order. Nearby suggestions stay inside the visible board.
-function runsIn(left,top,right,bottom,limit=w){
- const runs=[]
- for(let y=top;y<bottom;y++){
-  for(let x=left;x<right;x++){
-   const i=x+y*w
-   if(d[i]!==sel||m[i])continue
-   let j=i
-   while(x+1<right&&j-i+1<limit&&d[j+1]===sel&&!m[j+1]){j++;x++}
-   runs.push([i,j])
-  }
- }
- return runs
-}
-function nearbyRun(anchor){
- if(!scale||!counts[st][sel])return null
- const inset=scale>=16?32:0
- const left=Math.max(0,Math.ceil((inset-L)/scale)),top=Math.max(0,Math.ceil((inset-T)/scale))
- const right=Math.min(w,Math.floor((X-L)/scale)),bottom=Math.min(h,Math.floor((Y-T)/scale))
- const x=anchor==null?cx:anchor%w,y=anchor==null?cy:Math.floor(anchor/w)
- return nearestRun(runsIn(left,top,right,bottom),x,y)
-}
-function nearestRun(runs,x,y){
- let best=null,distance=Infinity
- for(const [i,j] of runs){
-  const gap=Math.hypot(Math.max(0,i%w-x,x-j%w),Math.floor(i/w)-y)
-  if(gap<distance){distance=gap;best=[i,j]}
- }
- return best
-}
-function closestTarget(){
- return nearestRun(runsIn(0,0,w,h,Math.max(1,Math.floor((X-76)/scale))),cx,cy)
-}
-$('outside').onclick=()=>{
- if(op||!spotlight||mode!==3)return
- const target=closestTarget()
- if(!target)return
- focus=target
- cx=target[0]%w+(target[1]-target[0]+1)/2
- cy=Math.floor(target[0]/w)+.5
- clearNote();viewChanged()
-}
-function locate(){
- if(op)return
- if(filled[st]===steps[st]){
-  if(filled.reduce((a,b)=>a+b,0)===total){
-   openReview();return
-  }
-  stage(steps.findIndex((v,i)=>v>filled[i]));return
- }
- if(!counts[st][sel])pick()
- setMode(3);guide=true
- if(tool>=3)tool=0
- // Split long rows so both ends of the instruction fit on screen.
- const sc=fit*locateScale()
- const runs=runsIn(0,0,w,h,Math.max(1,Math.floor((X-76)/sc)))
- let k=focus?runs.findIndex(([i,j])=>focus[0]>=i&&focus[0]<=j):-1
- focus=runs[(k+1)%runs.length]
- const [a,b]=focus
- z=Math.max(1,sc/fit)
- cx=a%w+(b-a+1)/2;cy=Math.floor(a/w)+.5
- hover=-1
- ui();rememberView()
+ updateStart(remaining,done,color)
 }
 function status(pointerOnly=false){
  const isHover=hover>=0&&mode>=2&&o[hover]===st&&(mode===2||m[hover]||guide)
