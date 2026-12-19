@@ -1,6 +1,6 @@
 <!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>拼豆工坊 · BeadStudio</title><meta name="description" content="逐层拼出一幅画。拼豆与方块像素随时切换，支持本地图片制版、自动保存和蓝图导出。">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cg fill='none' stroke-width='6' stroke='%232b7878'%3E%3Ccircle cx='10' cy='10' r='6'/%3E%3Ccircle cx='30' cy='10' r='6' stroke='%23f3ac6d'/%3E%3Ccircle cx='10' cy='30' r='6' stroke='%236ec2b4'/%3E%3Ccircle cx='30' cy='30' r='6'/%3E%3C/g%3E%3C/svg%3E">
-<link rel="stylesheet" href="程序/studio.css?v=4">
+<link rel="stylesheet" href="程序/studio.css?v=6">
 <body><header><div class="brand"><svg width="38" height="38" viewBox="0 0 40 40"><g fill="none" stroke-width="5.8"><circle cx="10" cy="11" r="6" stroke="#2b7878"/><circle cx="29" cy="10" r="6" stroke="#f3ac6d"/><circle cx="10" cy="30" r="6" stroke="#6ec2b4"/><circle cx="29" cy="29" r="6" stroke="#235660"/></g></svg><div><strong>拼豆工坊</strong><small id="currentWork">离线作品库</small></div></div>
 <div class="actions"><button id="library">作品库</button><button id="disk" data-state="busy">正在连接…</button><select id="size" aria-label="画板大小"></select><button id="help" aria-label="新手指南"><span>新手指南</span></button><button id="files" class="outline">存档<span>与导出</span></button></div></header>
 <main><aside id="left"><div class="summary"><div class="line"><b>总进度</b><strong id="percent"></strong></div><progress id="prog" aria-label="总进度"></progress><div class="line"><small id="total"></small><small id="saved"></small><button id="review" hidden>回看作品</button></div></div>
@@ -66,16 +66,37 @@
  <button id="retryWrite" hidden>重试保存</button>
  <button id="refreshBook" hidden>载入最新进度</button>
  <p id="filedesc"></p>
- <button id="demo">导出完整示范　PNG</button>
- <button id="one">下载本层蓝图　PNG</button>
- <button id="all">下载整幅色号图　PNG</button>
- <button id="mine">导出我的作品　PNG</button>
- <button id="packArt">下载作品包　.bead.json</button>
- <button id="backup">保存本尺寸进度　JSON</button>
- <button id="restore">导入 JSON 进度（兼容旧版）</button>
+ <h3>备份与恢复</h3>
+ <p id="backupTip">完整备份含当前作品的原图、色卡和各尺寸进度。自制图请注意隐私，换设备只需这一个文件。</p>
+ <div class="fileGrid">
+  <button id="portable" class="primary">下载完整备份</button>
+  <button id="restore" title="支持完整备份、单尺寸进度和旧版存档">导入备份</button>
+  <button id="backup" title="保存本尺寸进度 JSON">仅本尺寸进度</button>
+  <button id="packArt" title="下载不含进度的 .bead.json 作品包">仅作品包</button>
+ </div>
  <input type="file" hidden id="input" accept=".json">
- <button id="reset">清空本尺寸进度</button>
+ <p id="fileMessage" role="status"></p>
+ <div class="line"><h3>导出图片</h3><small id="imageStyle"></small></div>
+ <div class="fileGrid">
+  <button id="mine" title="只导出已经拼好的部分">我的作品</button>
+  <button id="demo">完整示范</button>
+  <button id="one">本层蓝图</button>
+  <button id="all">整幅色号图</button>
+ </div>
+ <div class="line resetRow">
+  <button id="reset">清空本尺寸进度</button>
+  <button id="recover" hidden>撤回上次替换</button>
+ </div>
 </div></dialog>
+<dialog id="importReview" aria-labelledby="importTitle">
+ <div class="line"><h2 id="importTitle">核对备份</h2><button id="cancelImport" aria-label="取消导入">✕</button></div>
+ <div class="importWork"><img id="importCover" alt=""><div><b id="importName"></b><small id="importMeta"></small></div></div>
+ <div class="importLine"><b>恢复尺寸</b><b>当前颗数</b><b>备份颗数</b></div>
+ <div id="importSizes"></div>
+ <p id="importTip">只替换勾选的尺寸，其他尺寸和作品保持不变。若要保留当前版本，请先下载完整备份。</p>
+ <p id="importError" role="alert"></p>
+ <div class="line"><button id="backImport">返回</button><button class="primary" id="confirmImport">恢复所选进度</button></div>
+</dialog>
 <dialog id="linker" aria-labelledby="linktitle"><canvas id="landscape" width="768" height="210"></canvas>
 <div class="tag">拼豆工坊　 /　 离线作品库</div><h2 id="linktitle">打开你的工坊</h2>
 <p id="linkdesc">把包含此网页的 <b>拼豆工坊</b> 文件夹拖到这里，或点下方按钮选择。授权后可以读取作品、添加图纸和自动保存进度。</p>
@@ -97,9 +118,10 @@
 <script src="程序/paint.js?v=4"></script>
 <script src="程序/inspection.js?v=4"></script>
 <script src="程序/controls.js?v=4"></script>
-<script src="程序/output.js?v=2"></script>
-<script src="程序/library.js?v=2"></script>
-<script src="程序/picture.js?v=2"></script>
-<script src="程序/web.js?v=5"></script>
+<script src="程序/output.js?v=6"></script>
+<script src="程序/library.js?v=6"></script>
+<script src="程序/picture.js?v=6"></script>
+<script src="程序/web.js?v=6"></script>
+<script src="程序/backups.js?v=6"></script>
 <script src="程序/session.js?v=5"></script>
 </body></html>

@@ -137,10 +137,8 @@ function userArt(a){
  })
 }
 async function addWebArt(a){
- verifyArt(a)
- if(catalog.has(identity(a)))throw Error('作品库已有此编号和版本。')
- await userArt(a)
- catalog.set(identity(a),a);selectWork(a);$('shelf').close()
+ await storeArtwork(a)
+ selectWork(a);$('shelf').close()
 }
 async function webStart(){
  $('linktitle').textContent='正在打开拼豆工坊'
@@ -150,15 +148,19 @@ async function webStart(){
  $('attach').hidden=true;linker.showModal()
  $('linker').oncancel=e=>e.preventDefault()
  $('disk').onclick=()=>dialog(false)
- $('galleryHint').textContent='每幅作品的进度保存在当前浏览器。导入的作品和图片只在本机处理，换设备前请导出备份。'
+ $('galleryHint').textContent='作品和进度保存在当前浏览器，只在本机处理。可导入作品包或完整备份。'
  $('reload').textContent='导入作品包'
  $('reload').onclick=()=>$('packFile').click()
  $('packFile').onchange=async e=>{
   let file=e.target.files[0];e.target.value='';if(!file)return
-  try{if(file.size>16000000)throw Error();await addWebArt(JSON.parse(await file.text()));note('已加入本机作品库')}
+  try{
+   const value=await readBackupFile(file)
+   if(value.format===backupFormat){previewRestore(value);return}
+   await addWebArt(value);note('已加入本机作品库')
+  }
   catch(err){msg('未添加作品，请检查文件格式、重复编号或浏览器存储权限。')}
  }
- $('whereSaved').textContent='网页版按作品和尺寸自动保存在当前浏览器。清除站点数据或换设备前，请导出进度 JSON。自制作品还需下载作品包，在新设备先导入作品包，再恢复进度。'
+ $('whereSaved').textContent='网页版按作品和尺寸自动保存在当前浏览器。清除站点数据或换设备前，在「存档与导出」下载完整备份。新设备点「导入备份」并勾选要恢复的尺寸。也可导入原来的单尺寸 JSON。'
  async function get(url){
   let response=await fetch(url,{cache:'no-cache'})
   if(!response.ok)throw Error('HTTP '+response.status)
