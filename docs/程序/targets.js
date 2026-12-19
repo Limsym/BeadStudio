@@ -348,7 +348,8 @@ function updateStart(remaining,color){
   direction.textContent=plan?.arrow||(outsideTarget?directionTo(outsideTarget):'◎')
   const target=stop?'第 '+(Math.floor(stop[0]/w)+1)+' 行，第 '+(stop[0]%w+1)+' 列':
    focus?'回到当前提示':'从视野中心就近找'
-  button.title=target+' (N) · '+(tool===2?'每块只停一次':'先接同一行，再找相邻行，接不上就找最近的同色格')
+  const reason=plan?plan.reason+' · ':''
+  button.title=target+' (N) · '+reason+(tool===2?'每块只停一次':'先接同一行，再找相邻行，接不上就找最近的同色格')
  }
 }
 function showTarget(target,keepView=false){

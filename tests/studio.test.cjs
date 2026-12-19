@@ -19,7 +19,7 @@ function studio(index=1,offline=false){
  function element(){
   const pixels=(w,h)=>({data:new Uint8ClampedArray(4*w*h)})
   const context={fillRect:noop,strokeRect:noop,clearRect:noop,setTransform:noop,drawImage:noop,fillText:noop,
-   save:noop,restore:noop,beginPath:noop,closePath:noop,rect:noop,roundRect:noop,arc:noop,clip:noop,moveTo:noop,lineTo:noop,stroke:noop,
+   save:noop,restore:noop,beginPath:noop,closePath:noop,rect:noop,roundRect:noop,arc:noop,clip:noop,moveTo:noop,lineTo:noop,stroke:noop,setLineDash:noop,
    translate:noop,scale:noop,fill:noop,
    createImageData:pixels,getImageData:(x,y,w,h)=>pixels(w,h),putImageData:noop}
   return {children:[],dataset:{},style:{setProperty:noop},classList:{toggle:noop,add:noop},addEventListener:noop,setPointerCapture:noop,
@@ -941,16 +941,72 @@ test('pointing at a gap shows its own coordinates, leaving the board restores th
   assert.ok(run('d[gap]===255&&original[1]>original[0]&&!past'))
   assert.match(run('read(gap)'),/144 行 · 96 列\s+本层空格$/)
   assert.ok(run('past&&$("where").textContent==="144 行 · 96 列"&&!$("cellCode").textContent'))
-  assert.match(run('read(-1)'),/52 行 · 30–35 列\s+绿框 A1/)
+  const span=width===320?'52行 30–35列\n':'52 行 · 30–35 列　'
+  assert.equal(run('read(-1)'),span+'绿框 A1 深墨')
   run('$("spot").click();paint()')
   assert.match(run('read(gap)'),/144 行 · 96 列\s+本层空格$/)
-  assert.match(run('read(-1)'),/52 行 · 30–35 列\s+黄框 A1/)
+  assert.equal(run('read(-1)'),span+'黄框 A1 深墨')
   assert.ok(run('focus===original&&tour.next===planned&&!filled[st]'))
   run('blockWebSave(storageUnavailable);read(gap);read(eye)')
   assert.ok(run('!past&&$("notify").textContent.includes("请先备份")'))
   run('guide=false;spotlight=false;paint()')
   assert.equal(run('read(gap)'),run('read(eye)'))
  }
+})
+
+test('a small board distinguishes the finished eyelash from its neighbour and offers the right picker',()=>{
+ const run=studio()
+ run(`
+  X=320;locateZoom=1;stage(5);locate();paint()
+  const eye=51*w+31,other=52*w+32
+  function read(i){inspectCell(i);paintInspection();return $('info').textContent}
+  sampleColor(eye);paint()
+ `)
+ assert.equal(run('read(eye)'),'52 行 · 32 列\nA1 深墨 · 待拼')
+ run('m[eye]=1;completeStroke([eye],"已拼");paint();$("spot").click();paint()')
+ assert.equal(run('read(eye)'),'52 行 · 32 列\nA1 深墨 · 已拼')
+ assert.match(run('read(eye+1)'),/A1 深墨 · 待拼$/)
+ assert.match(run('read(other)'),/E3 孔雀 · 右键取色$/)
+ run('window.matchMedia=()=>({matches:true})')
+ assert.match(run('read(other)'),/E3 孔雀 · 长按取色$/)
+ run('chooseTool(1);paint()')
+ assert.match(run('read(other)'),/E3 孔雀 · 待拼$/)
+ run('chooseTool(3);paint()')
+ assert.match(run('read(other)'),/E3 孔雀 · 未拼$/)
+ assert.match(run('read(eye)'),/A1 深墨 · 已拼$/)
+ run('guide=false;paint()')
+ assert.doesNotMatch(run('read(other)'),/取色|E3|待拼|未拼/)
+})
+
+test('the compact readout fits a three-digit span and prioritizes the code over a long name',()=>{
+ const run=studio(2)
+ run('X=320;locateZoom=1;locate();paint();focus=[14569,14589];hover=-1;status(true)')
+ assert.equal(run('$("info").textContent'),'114行 106–126列\n绿框 C6 杏黄')
+ run('P[sel][0]="C16";P[sel][1]="霞光杏黄";inspectCell(14569);paintInspection()')
+ assert.equal(run('$("info").textContent'),'114 行 · 106 列\nC16 · 待拼')
+ run('X=730;status(true)')
+ assert.match(run('$("info").textContent'),/C16 霞光杏黄 · 待拼/)
+})
+
+test('a missed colour offers the next action for the last input on a hybrid tablet',()=>{
+ const run=pattern(Array(8).fill('#.#.#.#.'))
+ run(`
+  fit=12;cx=4;cy=4;nearCenter()
+  window.matchMedia=()=>({matches:true})
+  function miss(type){
+   const p={...pointer(3,L+3.5*scale,T+3.5*scale),pointerType:type}
+   beginStroke(p);endStroke(p);drawCloseup()
+   return $('notify').textContent+' / '+$('pickHint').textContent
+  }
+ `)
+ const code=run('P[1][0]')
+ assert.equal(run('miss("mouse")'),'需要 '+code+' · 右键取色 / 右键取色')
+ assert.equal(run('miss("pen")'),'需要 '+code+' · 点选色卡 / 点选色卡')
+ run('window.matchMedia=()=>({matches:false})')
+ assert.equal(run('miss("touch")'),'需要 '+code+' · 长按取色 / 长按取色')
+ run('moveStroke({...pointer(4,L+3.5*scale,T+3.5*scale),pointerType:"mouse"});drawCloseup()')
+ assert.equal(run('$("pickHint").textContent'),'右键取色')
+ assert.ok(run('sel===0&&!filled[st]&&!historyBack.length&&!op&&!touches.size'))
 })
 
 test('narrow readouts put the exact quantity and offscreen warning ahead of a transient notice',()=>{
@@ -1452,15 +1508,39 @@ test('hover and keyboard previews agree with N and back, without mutating the ro
  assert.equal(run('previewStop()'),null)
  run('start.onpointerenter({pointerType:"mouse"});status(true);const dest=previewStop()')
  assert.ok(run('dest===tour.next&&focus!==dest&&seen===encode(tour.seen)&&JSON.stringify(snapshot())===before'))
- assert.match(run('$("info").textContent'),/下一处 · 17 行 74–78 列/)
+ assert.equal(run('$("info").textContent'),'下一处 接下一行\n17行 74–78列')
+ assert.match(run('start.title'),/接下一行/)
+ run('X=780;status(true);drawCloseup(dest)')
+ assert.equal(run('$("info").textContent'),'下一处 · 17 行 74–78 列 · 接下一行')
+ assert.equal(run('$("pickHint").textContent'),'预览·接下一行')
+ run('X=375')
  run('start.onpointerleave();status(true)')
  assert.ok(run('!previewStop()&&!$("info").textContent.includes("下一处")'))
  run('start.matches=()=>true;start.onfocus();press("n");updateLesson()')
  assert.ok(run('!previewStop()&&focus===dest&&skippedStops.length===1'))
  run('back.onpointerenter({pointerType:"mouse"});status(true)')
  assert.ok(run('previewStop()[0]===15*w+76&&$("info").textContent.startsWith("上一处")'))
+ assert.doesNotMatch(run('$("info").textContent'),/接下一行|最近同色|回到首处/)
  run('back.click();updateLesson()')
  assert.ok(run('!previewStop()&&JSON.stringify(snapshot())===before&&!historyBack.length'))
+})
+
+test('previews explain the next step, including disconnected beads, wrap and fill mode',()=>{
+ const run=pattern(['........','.#.#....','.#......','........','........','........','........','........'])
+ run(`
+  sampleColor(9)
+  function cue(){
+   updateLesson();$('start').onpointerenter({pointerType:'mouse'});status(true)
+   const label=$('info').textContent
+   $('start').onpointerleave()
+   return label
+  }
+ `)
+ assert.equal(run('cue()'),'下一处 接下一行\n3行 2列')
+ assert.equal(run('locate();cue()'),'下一处 最近同色\n2行 4列')
+ assert.equal(run('locate();cue()'),'下一处 回到首处\n2行 2列')
+ assert.equal(run('locate();chooseTool(2);cue()'),'下一块 最近一块\n2行 4列')
+ assert.ok(run('!filled[st]&&!historyBack.length&&focus[0]===9'))
 })
 
 function touchStops(){
@@ -1790,6 +1870,38 @@ test('small-scale detail shows the whole suggested row and separately brackets t
  assert.match(run('$("pickHint").textContent'),/绿框 ↓ 17 行/)
  run('spotlight=true;drawCloseup()')
  assert.equal(run('frames.at(-1)[0]'),'#ffcf43')
+})
+
+test('the close-up offers D only for the current span and changes its advice with the tool',()=>{
+ const run=studio()
+ run(`
+  locateZoom=1;locate();paint();locate();paint()
+  const row=focus[0],near=15*w+76,other=d.findIndex(c=>c!==sel)
+  function hint(i){
+   inspectCell(i);drawCloseup()
+   return $('pickHint').textContent
+  }
+ `)
+ assert.equal(run('hint(-1)'),'按 D 拼 5 颗')
+ assert.equal(run('hint(row)'),'按 D 拼 5 颗')
+ assert.equal(run('hint(near)'),'拖动连拼')
+ assert.equal(run('hint(other)'),'右键取色')
+ run('window.matchMedia=()=>({matches:true})')
+ assert.equal(run('hint(row)'),'点「拼 5 颗」')
+ assert.equal(run('hint(near)'),'轻点放大')
+ assert.equal(run('hint(other)'),'长按取色')
+ run('switchTo(2);paint()')
+ assert.equal(run('hint(other)'),'长按取色开拼')
+ run('window.matchMedia=()=>({matches:false});chooseTool(1);paint()')
+ assert.equal(run('hint(other)'),'拖动自动跟色')
+ run('chooseTool(3);paint()')
+ assert.equal(run('hint(other)'),'只擦已拼格')
+ run('m[near]=1;recalc()')
+ assert.equal(run('hint(near)'),'拖动擦除')
+ run('chooseTool(2);paint()')
+ assert.equal(run('hint(other)'),'按住可预览')
+ run('space=true')
+ assert.equal(run('hint(other)'),'拖动平移')
 })
 
 test('tiny target markers clear on the target, during a stroke, with guides off and at larger zoom',()=>{
