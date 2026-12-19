@@ -1,5 +1,28 @@
 // Keep the drawing camera independent of the full-size reference and demo.
 let drawingView=null, detailView=null, viewTimer=0
+let expanded=false
+// Move the real save indicator, including its warning state and click action.
+// Focus mode is temporary and never changes a work's saved preferences.
+function setExpanded(on){
+ if(expanded===on)return
+ expanded=on
+ document.body.classList.toggle('expanded',on)
+ $('focusHeader').hidden=!on
+ if(on)$('focusHeader').append($('disk'))
+ else $('size').before($('disk'))
+ const label=on?'退出专注':'专注拼制'
+ $('expand').title=label+(on?' (Esc)':' (X)')
+ $('expand').setAttribute('aria-pressed',on)
+ $('expand').setAttribute('aria-label',label)
+ $('expandName').textContent=on?'退出':'专注'
+}
+function toggleExpanded(){
+ if(mode!==3||op||touches.size||navigating!==null)return
+ setExpanded(!expanded)
+ hover=-1
+ clearNote();bounds()
+}
+$('expand').onclick=toggleExpanded
 const zoomKey='BeadStudio:locateZoom'
 // Zero means keep the current camera scale. Other values are relative to fit.
 let locateZoom=2,pendingZoom
@@ -83,6 +106,7 @@ function toggleOverview(){
 }
 function setMode(next){
  if(next===mode)return
+ if(next!==3)setExpanded(false)
  if(mode>=2&&next<2){
   drawingView={camera:camera(),detail:detailView}
   detailView=null

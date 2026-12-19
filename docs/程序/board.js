@@ -97,6 +97,7 @@ function convert(a){
 function selectLayer(s){st=s;d=layers[s];m=marks[s];o=d.map(c=>c===255?0:s);clearTarget()}
 function topAt(i,k,placed){for(let j=k;j>0;j--)if(layers[j][i]!==255&&(!placed||marks[j][i]))return layers[j][i];return 255}
 function load(index,custom){
+ setExpanded(false)
  clearNote()
  spotlight=false
  clearTimeout(viewTimer);viewTimer=0
@@ -243,6 +244,11 @@ function ui(){
  $('number').textContent='第 '+pad(st)+' / '+pad(N)+' 层'
  $('title').textContent=lessons[st][0]
  const color=P[sel][0]+' '+P[sel][1]
+ $('expand').hidden=mode!==3
+ $('focusLayer').textContent=pad(st)+' · '+lessons[st][0]
+ $('focusLayer').title='第 '+st+' 层 · '+fmt(filled[st])+' / '+fmt(steps[st])+' 颗'
+ $('focusColor').textContent=remaining?color+' · 余 '+fmt(counts[st][sel]):'本层完成 ✓'
+ $('focusColor').style.setProperty('--swatch',css[sel])
  updateLesson(remaining,done,color)
  $('kit').hidden=mode!==3
  $('bucket').hidden=mode===3

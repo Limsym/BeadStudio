@@ -328,6 +328,7 @@ window.onkeydown=e=>{
  else if((k==='['||k===']')&&mode===3)cycleColor(k==='['?-1:1)
  else if(k==='n')locate()
  else if(k==='d'&&mode===3&&tool===0&&guide)placeTarget()
+ else if(k==='x'&&mode===3||k==='escape'&&expanded)toggleExpanded()
  else if(k==='g'&&mode===3)$('hide').click()
  else if(k==='0')toggleOverview()
  else if(k==='-'||k==='+'||k==='=')$(k==='-'?'minus':'plus').click()

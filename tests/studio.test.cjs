@@ -22,15 +22,21 @@ function studio(index=1){
    save:noop,restore:noop,createImageData:pixels,getImageData:(x,y,w,h)=>pixels(w,h),putImageData:noop}
   return {children:[],dataset:{},style:{setProperty:noop},classList:{toggle:noop},addEventListener:noop,setPointerCapture:noop,
    append(...nodes){this.children.push(...nodes);this.lastChild=nodes.at(-1)},replaceChildren(){this.children=[]},
-   setAttribute:noop,removeAttribute:noop,click(){if(!this.disabled)this.onclick?.()},
+   setAttribute:noop,removeAttribute:noop,click(){if(!this.disabled)this.onclick?.()},before(node){this.previousSibling=node},
    showModal(){this.open=true},close(){this.open=false;this.onclose?.()},
    getBoundingClientRect:()=>({width:375,height:340}),querySelector:element,
    getContext:()=>context}
  }
  const context=vm.createContext({
   art:{...art,reference:'data:image/png;base64,AA=='},index,atob,btoa,Image:class {},Option:class {},devicePixelRatio:1,location:{protocol:'https:'},
-  document:{addEventListener:noop,createElement:element,getElementById(id){
-   if(!nodes.has(id))nodes.set(id,element())
+  document:{body:element(),addEventListener:noop,createElement:element,getElementById(id){
+   if(!nodes.has(id)){
+    const node=element()
+    if(id==='start')Object.defineProperty(node,'textContent',{get(){
+     return nodes.get('startLabel')?.textContent+' '+nodes.get('startDirection')?.textContent
+    }})
+    nodes.set(id,node)
+   }
    return nodes.get(id)
   }},
   window:{addEventListener:noop},requestAnimationFrame:()=>1,setTimeout:()=>1,clearTimeout:noop,
@@ -392,6 +398,26 @@ function guidedStudio(index=1){
  `)
  return run
 }
+
+test('focus mode keeps the save action and preview, and Escape returns to the workbench',()=>{
+ const run=guidedStudio(2)
+ run(`
+  const disk=$('disk');disk.dataset.state='bad'
+  press('q');updateLesson();paint()
+  const inked=pack(),row=focus,next=nextTarget().next,history=historyBack.length
+  $('work').getBoundingClientRect=()=>({width:375,height:expanded?512:340})
+  const old=scale
+  press('x');paint()
+ `)
+ assert.ok(run('expanded&&!$("focusHeader").hidden&&$("focusHeader").lastChild===disk&&disk.dataset.state==="bad"'))
+ assert.ok(run('scale>old&&z===1&&focus===row&&nextTarget().next===next&&spotlight'))
+ assert.ok(run('pack()===inked&&historyBack.length===history'))
+ run('press("d");updateLesson();paint();press("Escape");paint()')
+ assert.ok(run('!expanded&&$("focusHeader").hidden&&$("size").previousSibling===disk&&disk.dataset.state==="bad"'))
+ assert.ok(run('scale===old&&focus===next&&filled[st]===row[1]-row[0]+1'))
+ run('press("x");switchTo(1)')
+ assert.ok(run('!expanded&&mode===1'))
+})
 
 test('D and the visible count button place exactly one displayed row and follow the N preview',()=>{
  const run=guidedStudio()

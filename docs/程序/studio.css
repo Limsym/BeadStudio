@@ -160,7 +160,9 @@ p{font-size:13px;line-height:1.75;color:#4d6466;margin:7px 0 14px}
 .primary{background:var(--green);color:white;font-weight:bold;padding:11px 8px;width:100%;font-size:14px}
 .primary:hover:enabled,.outline:hover:enabled{background:#164949;color:white}
 .startRow{clear:both;display:flex;gap:6px;min-width:0;container-type:inline-size}
-#start{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;padding-inline:4px}
+#start{display:flex;align-items:center;justify-content:center;gap:5px;flex:1;min-width:0;padding-inline:4px}
+#startLabel{min-width:0;overflow:hidden;text-overflow:ellipsis}
+#startDirection{flex:none;line-height:1;font-size:1.1em}
 #place{flex:none;width:72px;padding:8px 3px;font-size:13px}
 .startRow:has(#place:not([hidden])) #start{padding-inline:2px;font-size:12px}
 .startRow:has(#place:enabled:not([hidden])) #start{color:var(--green);background:var(--soft);border-color:#bfded4}

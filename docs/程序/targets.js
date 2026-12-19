@@ -243,6 +243,7 @@ function advanceTour(plan,placed){
 }
 function updateStart(remaining,done,color){
  const button=$('start'),place=$('place')
+ const text=$('startLabel'),direction=$('startDirection')
  place.hidden=mode!==3||!remaining||tool!==0||!guide
  place.disabled=!focus
  if(!place.hidden){
@@ -252,10 +253,12 @@ function updateStart(remaining,done,color){
   place.setAttribute('aria-label',place.title)
  }
  if(!remaining){
-  button.textContent=done===total?'欣赏我的作品　✓':'前往未完成图层　→'
+  text.textContent=done===total?'欣赏我的作品':'前往未完成图层'
+  direction.textContent=done===total?'✓':'→'
   button.title=''
  }else if(mode!==3){
-  button.textContent=(filled[st]?'继续拼':'开始拼')+'　'+color+'　→'
+  text.textContent=(filled[st]?'继续拼':'开始拼')+'　'+color
+  direction.textContent='→'
   button.title='定位到待拼格 (N)'
  }else{
   const plan=guide&&focus&&tool<=2?nextTarget():null
@@ -263,7 +266,8 @@ function updateStart(remaining,done,color){
   const stop=plan?.next||outsideTarget
   // Leave the arrow visible on narrow toolbars, even with three-letter codes.
   const code=!place.hidden&&plan?.wrap?'':' '+P[sel][0]
-  button.textContent=label+code+' '+(plan?.arrow||(outsideTarget?directionTo(outsideTarget):'◎'))
+  text.textContent=label+code
+  direction.textContent=plan?.arrow||(outsideTarget?directionTo(outsideTarget):'◎')
   const target=stop?'第 '+(Math.floor(stop[0]/w)+1)+' 行，第 '+(stop[0]%w+1)+' 列':
    focus?'回到当前提示':'从视野中心就近找'
   button.title=target+' (N) · '+(tool===2?'每块只停一次':'先接同一行，再找相邻行，接不上就找最近的同色格')
