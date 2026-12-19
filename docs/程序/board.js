@@ -238,17 +238,21 @@ function active(id,n){
   el.setAttribute('aria-pressed',i===n)
  })
 }
-let paletteLayer=null,paletteStyle=null,lastSelection=-1
+let paletteLayer=null,paletteStyle=null,lastSelection=-1,lastRemaining=-1
 function updatePalette(){
  const wrap=$('colors')
- const filtering=pendingOnly&&filled[st]<steps[st]
+ const left=counts[st].filter(n=>n>0).length,filtering=pendingOnly&&left>0
  wrap.classList.toggle('pending',filtering)
- $('pendingOnly').disabled=filled[st]===steps[st]
+ $('pendingOnly').disabled=!left
  $('pendingOnly').classList.toggle('on',filtering)
  $('pendingOnly').setAttribute('aria-pressed',filtering)
- // Reuse the buttons (including keyboard focus and scroll) across strokes.
- if(paletteLayer!==d||paletteStyle!==pixel){
-  paletteLayer=d;paletteStyle=pixel;lastSelection=-1
+ $('pendingOnly').title=filtering?'显示全部颜色':'只显示还没拼完的颜色'
+ $('pendingOnly').setAttribute('aria-label','仅待拼，本层还剩 '+left+' 色')
+ if(lastRemaining!==left)$('pendingColors').textContent=left+' 色'
+ // Keep focus and scroll across strokes and style changes. A new layer
+ // needs new controls, a style change only needs new swatch pictures.
+ if(paletteLayer!==d){
+  paletteLayer=d;paletteStyle=null;lastSelection=-1
   wrap.replaceChildren()
   wrap.scrollTop=wrap.scrollLeft=0
   for(const c of order()){
@@ -256,7 +260,6 @@ function updatePalette(){
    b.className='sw'
    b.dataset.color=c
    b.title='#'+P[c][2].toUpperCase()+' · 本层共 '+fmt(nums[st][c])+' 颗'
-   a.getContext('2d').drawImage(beads[c],0,0)
    const code=document.createElement('b'),name=document.createElement('span')
    code.textContent=P[c][0];name.textContent=P[c][1];name.className='colorName'
    b.append(a,code,name,document.createElement('small'))
@@ -266,16 +269,27 @@ function updatePalette(){
  }
  for(const b of wrap.children){
   const c=+b.dataset.color,remaining=counts[st][c]
-  b.classList.toggle('on',c===sel)
-  b.setAttribute('aria-pressed',c===sel)
+  if(paletteStyle!==pixel){
+   const g=b.firstChild.getContext('2d')
+   g.clearRect(0,0,72,72);g.drawImage(beads[c],0,0)
+  }
+  if(lastSelection!==sel&&(lastSelection<0||c===sel||c===lastSelection)){
+   b.classList.toggle('on',c===sel)
+   b.setAttribute('aria-pressed',c===sel)
+  }
+  if(+b.dataset.remaining===remaining)continue
+  b.dataset.remaining=remaining
   b.disabled=!remaining
-  b.setAttribute('aria-label',P[c][0]+' '+P[c][1]+' '+(remaining?fmt(remaining)+' 颗':'已完成'))
-  b.lastChild.textContent=remaining?fmt(remaining)+' 颗':'✓ 已完成'
+  const amount=remaining?fmt(remaining)+' 颗':'已完成'
+  b.setAttribute('aria-label',P[c][0]+' '+P[c][1]+' '+amount)
+  b.lastChild.textContent=(remaining?'':'✓ ')+amount
  }
- if(lastSelection!==sel){
+ paletteStyle=pixel
+ if(lastSelection!==sel||filtering&&lastRemaining!==left){
   revealInList(wrap,wrap.querySelector('.on'))
   lastSelection=sel
  }
+ lastRemaining=left
 }
 // Keep a run of swatch changes centred on the hand. A suggested colour
 // can be far away. Its proposed stop is not a new starting point until

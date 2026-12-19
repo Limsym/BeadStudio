@@ -72,6 +72,31 @@ test('startup builds the correct selected swatch and contrast labels',()=>{
  assert.ok(run('hintInk.length===P.length&&ink.length===P.length'))
 })
 
+test('the remaining colour filter follows completion, undo and style changes without rebuilding swatches',()=>{
+ const run=studio()
+ run(`
+  stage(5);setMode(3);updatePalette()
+  const palette=$('colors'),first=palette.children[0],n=palette.children.length
+  let filtering=false,changes=0
+  palette.classList.toggle=(key,active)=>{if(key==='pending')filtering=active}
+  for(const b of palette.children)b.setAttribute=(key,value)=>{if(key==='aria-label')changes++}
+  $('pendingOnly').click()
+  palette.scrollLeft=143;palette.scrollTop=82
+  styleChange(true);updatePalette();styleChange(false);updatePalette()
+ `)
+ assert.ok(run('pendingOnly&&filtering&&localStorage.getItem("BeadStudio:pendingOnly")==="1"'))
+ assert.ok(run('n===27&&$("pendingColors").textContent==="27 色"&&palette.children[0]===first&&!changes'))
+ assert.ok(run('palette.scrollLeft===143&&palette.scrollTop===82'))
+ run('bulk(false);updatePalette()')
+ assert.ok(run('changes===1&&first.disabled&&$("pendingColors").textContent==="26 色"'))
+ run('rewind(historyBack,forward);updatePalette()')
+ assert.ok(run('changes===2&&!first.disabled&&$("pendingColors").textContent==="27 色"'))
+ run('bulk(true);updatePalette()')
+ assert.ok(run('pendingOnly&&!filtering&&$("pendingOnly").disabled&&$("pendingColors").textContent==="0 色"'))
+ run('stage(6);updatePalette()')
+ assert.ok(run('filtering&&!$("pendingOnly").disabled&&palette.children[0]!==first'))
+})
+
 test('decode preserves all byte values across chunks, and thumbnails composite only nonblank cells',()=>{
  const run=studio()
  run(`
