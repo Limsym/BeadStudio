@@ -113,13 +113,14 @@ function beginStroke(e){
  const enlarge=e.pointerType==='touch'&&!pan&&scale<10&&tool!==2&&i>=0
  const sample=mode===3&&e.button===2&&!space&&e.pointerType==='mouse'
  if(!pan||sample)inspectCell(i)
- op={id:e.pointerId,pan,enlarge,sample,ids:[],i,x,y,cx,cy,pending:e.pointerType==='touch'}
+ const straight=e.shiftKey&&!pan&&e.pointerType!=='touch'&&tool!==2&&i>=0
+ op={id:e.pointerId,pan,enlarge,sample,ids:[],i,x,y,cx,cy,pending:e.pointerType==='touch',axis:straight?'pending':null}
  if(pan)draw()
  if(!op.pending)cvs.setPointerCapture(e.pointerId)
  if(!pan&&!enlarge&&!op.pending)dab(i)
 }
 function moveStroke(e){
- const x=e.offsetX,y=e.offsetY
+ let x=e.offsetX,y=e.offsetY
  if(touches.has(e.pointerId)){
   touches.set(e.pointerId,{x,y})
   if(pinch){if(touches.size>=2)movePinch();return}
@@ -132,6 +133,18 @@ function moveStroke(e){
   clearTarget();hover=-1;draw();return
  }
  if(op?.enlarge)return
+ if(op?.axis){
+  if(op.axis==='pending'){
+   const dx=Math.abs(x-op.x),dy=Math.abs(y-op.y)
+   // At 1× a single bead may be narrower than normal pointer jitter. Wait
+   // for a clear heading, but let even a very short release settle the axis.
+   const travel=Math.max(dx,dy)
+   if(e.type!=='pointerup'&&(travel<4||travel<8&&Math.abs(dx-dy)<2))return
+   op.axis=dx>=dy?'row':'column'
+  }
+  if(op.axis==='row')y=op.y
+  else x=op.x
+ }
  const i=cell(x,y)
  if(op&&tool!==2){
   if(op.pending){
@@ -153,8 +166,13 @@ function endStroke(e){
  if(!op||op.id!==e.pointerId)return
  if(e.type!=='pointerup'){rollback();return}
  const a=op
+ // A quick drag can end between two pointermove events. Process the final
+ // segment while the original tool and undo group are still active.
+ if(!a.enlarge&&(a.pan||tool!==2)&&Number.isFinite(e.offsetX)&&Number.isFinite(e.offsetY)&&
+    (e.offsetX!==a.x||e.offsetY!==a.y))moveStroke(e)
  if(a.pending&&!a.pan&&!a.enlarge)dab(a.i)
  op=null
+ if(a.axis){inspectCell(cell(e.offsetX,e.offsetY));draw()}
  if(a.sample){
   sampleColor(a.i)
   draw();return
@@ -278,4 +296,7 @@ window.onkeydown=e=>{
  e.preventDefault()
 }
 window.onkeyup=e=>{if(e.code==='Space'){space=false;draw()}}
-window.onblur=()=>{space=false;draw()}
+window.onblur=()=>{
+ space=false;touches.clear();pinch=navigating=null
+ hover=-1;rollback()
+}

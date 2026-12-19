@@ -168,6 +168,64 @@ test('camera and selection survive previews, color switches, completion and relo
  assert.ok(run('z===1&&tool===0&&focus===null&&counts[st][sel]>0'))
 })
 
+test('fast mouse and pen releases reach the final bead even without pointermove',()=>{
+ for(const type of ['mouse','pen']){
+  const run=studio()
+  run(`
+   locateZoom=1;locate();cx=w/2;cy=h/2;nearCenter()
+   const eventAt=(i,kind)=>({...pointer(1,L+(i%w+.5)*scale,T+(Math.floor(i/w)+.5)*scale,kind),pointerType:'${type}'})
+   function finish(){beginStroke(eventAt(focus[0],'pointerdown'));endStroke(eventAt(focus[1],'pointerup'))}
+   finish();finish()
+  `)
+  assert.ok(run('filled[st]===6&&historyBack.length===2&&historyBack[1].ids.length===5'))
+  run('rewind(historyBack,forward)')
+  assert.ok(run('filled[st]===1&&historyBack.length===1'))
+ }
+})
+
+test('Shift draws one straight row or column, supports reversing and never affects the next stroke',()=>{
+ const run=studio(2)
+ run(`
+  chooseTool(1);nearCenter()
+  const start=100*w+40
+  function pen(i,kind='pointermove',shiftKey=false){
+   return {...pointer(1,L+(i%w+.5)*scale,T+(Math.floor(i/w)+.5)*scale,kind),pointerType:'pen',shiftKey}
+  }
+  beginStroke(pen(start,'pointerdown',true))
+  moveStroke(pen(start+w+1))
+ `)
+ assert.ok(run('op.axis==="pending"&&op.ids.length===1'))
+ run(`
+  moveStroke(pen(start+w+12));moveStroke(pen(start+4*w+5))
+  endStroke(pen(start+3*w-2,'pointerup'))
+ `)
+ assert.ok(run('filled[st]===15&&m.subarray(start-2,start+13).every(Boolean)&&historyBack.length===1'))
+ run(`
+  rewind(historyBack,forward)
+  beginStroke(pen(start,'pointerdown',true));endStroke(pen(start+10*w-3,'pointerup'))
+ `)
+ assert.ok(run('filled[st]===11&&historyBack[0].ids.every(i=>i%w===40)'))
+ run(`
+  chooseTool(3);beginStroke(pen(start,'pointerdown',true));endStroke(pen(start+10*w+3,'pointerup'))
+ `)
+ assert.ok(run('filled[st]===0&&historyBack.length===2'))
+ run(`
+  chooseTool(1);beginStroke(pen(start,'pointerdown'));endStroke(pen(start+5*w+5,'pointerup'))
+ `)
+ assert.ok(run('m[start+5*w+5]&&!m[start+5]&&!m[start+5*w]'))
+})
+
+test('switching windows rolls back an unfinished stroke and frees the input state',()=>{
+ const run=studio()
+ run(`
+  chooseTool(1);z=18/fit;nearCenter()
+  beginStroke(pointer(4,155,155,'pointerdown'));moveStroke(pointer(4,197,155,'pointermove'))
+ `)
+ assert.ok(run('op.ids.length>1&&touches.size===1'))
+ run('window.onblur();endStroke(pointer(4,203,155))')
+ assert.ok(run('!op&&!touches.size&&!pinch&&!m.some(Boolean)&&!historyBack.length&&hover===-1'))
+})
+
 test('a second touch cancels provisional marks and a pinch cannot draw or flood fill',()=>{
  const run=studio()
  run('locateZoom=32/fit;locate();nearCenter();chooseTool(1);beginStroke(pointer(1,187,170));moveStroke(pointer(1,210,170))')

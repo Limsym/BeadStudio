@@ -21,6 +21,14 @@ function paintInspection(){
  if(hover<0||op?.pan||space)return
  const s=scale,x=L+hover%w*s,y=T+Math.floor(hover/w)*s
  g.save()
+ if(op?.axis==='row'||op?.axis==='column'){
+  const row=op.axis==='row'
+  g.fillStyle='#1684751c'
+  g.fillRect(row?L:x,row?y:T,row?w*s:s,row?s:h*s)
+  g.strokeStyle='#075c55aa';g.lineWidth=1;g.setLineDash([3,3])
+  g.strokeRect(row?L:x,row?y:T,row?w*s:s,row?s:h*s)
+  g.setLineDash([])
+ }
  if(s>=16){
   const left=Math.max(0,L-30),top=Math.max(0,T-30)
   g.fillStyle='#106b61'
