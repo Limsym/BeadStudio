@@ -386,7 +386,7 @@ function guidedStudio(index=1){
   function press(key,extra={}){
    window.onkeydown({key,code:'Key'+key.toUpperCase(),target:{matches:()=>false},preventDefault(){},...extra})
   }
-  Object.assign(ctx,{beginPath(){},moveTo(){},lineTo(){},stroke(){},rect(){},fill(){}})
+  Object.assign(ctx,{beginPath(){},closePath(){},moveTo(){},lineTo(){},stroke(){},rect(){},fill(){}})
   paintInspection=()=>{}
   locateZoom=1;locate();updateLesson();paint()
  `)
@@ -568,6 +568,75 @@ test('finishing a run in pieces keeps deliberate N skips until the other stops a
  assert.equal(run('focus[0]'),54)
  run('paintCells(54)')
  assert.ok(run('focus[0]===9&&nextTarget().only&&counts[st][sel]===1'))
+})
+
+test('fill preview counts unplaced cells, shows offscreen coverage and matches the committed stroke',()=>{
+ const run=guidedStudio()
+ run(`
+  press('d');updateLesson();paint()
+  press('d');updateLesson();paint()
+  chooseTool(2);updateLesson();paint()
+  const anchor=focus[0],area=activeRegion()
+  function over(i,kind,source='mouse'){
+   return {...pointer(7,L+(i%w+.5)*scale,T+(Math.floor(i/w)+.5)*scale,kind),pointerType:source}
+  }
+ `)
+ assert.ok(run('filled[1]===6&&area.ids.length===6023&&area===regionAt(area.ids.at(-1))'))
+ assert.match(run('$("lesson").textContent'),/6,023 颗/)
+ assert.equal(run('regionCount(area)'),'6,023 颗')
+ assert.equal(run('z=2;nearCenter();regionCount(area)'),'6,023 颗（含画外）')
+ run(`
+  z=1;nearCenter()
+  beginStroke(over(anchor,'pointerdown'));moveStroke(over(area.ids[5],'pointermove'))
+ `)
+ assert.ok(run('op.region===area&&!op.ids.length&&filled[1]===6&&!m[anchor]'))
+ run('endStroke(over(area.ids[5],"pointerup"))')
+ assert.ok(run('filled[1]===6029&&area.ids.every(i=>m[i])&&historyBack.length===3&&!regionAt(anchor)'))
+ run('rewind(historyBack,forward)')
+ assert.ok(run('filled[1]===6&&regionAt(anchor)!==area&&regionAt(anchor).ids.length===6023'))
+})
+
+test('releasing outside a fill or pressing Escape never marks the original or neighbouring patch',()=>{
+ const run=guidedStudio()
+ run(`
+  chooseTool(2);updateLesson();paint()
+  const origin=focus[0],other=d.findIndex(c=>c!==d[origin])
+  function hit(i,kind,source){
+   return {...pointer(2,L+(i%w+.5)*scale,T+(Math.floor(i/w)+.5)*scale,kind),pointerType:source}
+  }
+  for(const source of ['mouse','pen','touch']){
+   beginStroke(hit(origin,'pointerdown',source))
+   moveStroke(hit(other,'pointermove',source))
+   if(activeRegion())throw Error('wrong preview while cancelling')
+   endStroke(hit(other,'pointerup',source))
+  }
+  beginStroke(hit(origin,'pointerdown','mouse'));press('Escape')
+  endStroke(hit(origin,'pointerup','mouse'))
+ `)
+ assert.ok(run('!op&&!touches.size&&!m.some(Boolean)&&!historyBack.length'))
+ assert.match(run('$("notify").textContent'),/取消填充/)
+})
+
+test('fill outlines reproduce holes, borders and diagonal contacts in every 3 × 3 mask',()=>{
+ const run=studio()
+ assert.ok(run(`
+  w=h=3
+  function matchesMask(bits){
+   const mask=Uint8Array.from({length:w*h},(_,i)=>bits>>i&1)
+   const ids=Array.from(mask.keys()).filter(i=>mask[i]),covered=new Uint8Array(w*h)
+   for(const path of regionLoops({mask,ids})){
+    for(let j=0;j<path.length;j+=2){
+     const x=path[j],y=path[j+1],u=path[(j+2)%path.length],v=path[(j+3)%path.length]
+     if(x!==u&&y!==v||x<0||x>w||y<0||y>h)return false
+     // A ray from a cell centre crosses an odd number of vertical edges inside.
+     for(let row=Math.min(y,v);row<Math.max(y,v);row++)
+      for(let col=0;col<x;col++)covered[row*w+col]^=1
+    }
+   }
+   return covered.every((n,i)=>n===mask[i])
+  }
+  Array.from({length:512},(_,i)=>i).every(matchesMask)
+ `))
 })
 
 test('fill navigation skips whole four-connected regions, without marking diagonals or wrapping a row',()=>{

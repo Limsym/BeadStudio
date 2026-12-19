@@ -32,6 +32,33 @@ function fillRegion(i,mask,ids=[]){
  }
 }
 
+// Keep a single connected component, shared by the preview and the release.
+// Crossing another cell of this area should not trigger a new flood search.
+let fillCache=null
+function regionAt(i){
+ if(!Number.isInteger(i)||o[i]!==st||m[i])return null
+ if(fillCache?.layer===o&&fillCache.mask[i])return fillCache
+ const mask=new Uint8Array(d.length),ids=[]
+ fillRegion(i,mask,ids)
+ let left=w,right=-1,top=h,bottom=-1
+ for(const k of ids){
+  const x=k%w,y=Math.floor(k/w)
+  left=Math.min(left,x);right=Math.max(right,x)
+  top=Math.min(top,y);bottom=Math.max(bottom,y)
+ }
+ return fillCache={layer:o,mask,ids,left,right,top,bottom,color:d[i]}
+}
+function activeRegion(){
+ if(mode!==3||tool!==2||space||op?.pan)return null
+ if(op)return op.region?.mask[hover]?op.region:null
+ return guide?regionAt(hover>=0?hover:focus?.[0]):null
+}
+function regionCount(area){
+ const [l,t,r,b]=visibleGrid()
+ const clipped=area.left<l||area.right>=r||area.top<t||area.bottom>=b
+ return fmt(area.ids.length)+' 颗'+(clipped?'（含画外）':'')
+}
+
 // Measure edge to edge, so the row directly below a long run is one cell
 // away even if its centre is far away. Break ties along the row, then down.
 function nearestRun(runs,from){

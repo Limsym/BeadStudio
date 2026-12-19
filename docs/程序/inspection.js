@@ -4,6 +4,9 @@ let inspectionFrame=0
 function inspectCell(index){
  if(index===hover)return
  hover=index
+ // A fill outline belongs to the board. Within one connected patch only
+ // the small cursor overlay needs to move.
+ if(tool===2&&activeRegion()!==paintedRegion)draw()
  if(!raf&&!inspectionFrame)inspectionFrame=requestAnimationFrame(()=>{
   inspectionFrame=0
   if(!raf)paintInspection()
@@ -44,6 +47,54 @@ function paintInspection(){
  g.strokeRect(x-1,y-1,s+2,s+2)
  g.strokeStyle='#143c3b';g.lineWidth=s<8?1:1.8
  g.strokeRect(x,y,s,s)
+ g.restore()
+}
+
+// Walk the exposed sides of the component clockwise. At a diagonal contact
+// turn right, keeping the occupied cell on the same side. Retain only corners,
+// including separate loops for holes, instead of stroking every single edge.
+function regionLoops({mask,ids}){
+ const width=w+1,edges=new Uint8Array(width*(h+1)),step=[1,width,-1,-width]
+ const starts=[],loops=[]
+ for(const i of ids){
+  const x=i%w,v=i+Math.floor(i/w)
+  if(!mask[i-w]){edges[v]|=1;starts.push(v)}
+  if(x===w-1||!mask[i+1])edges[v+1]|=2
+  if(!mask[i+w])edges[v+width+1]|=4
+  if(!x||!mask[i-1])edges[v+width]|=8
+ }
+ for(const start of starts){
+  if(!(edges[start]&1))continue
+  const path=[start%width,Math.floor(start/width)]
+  let v=start,direction=0
+  do{
+   edges[v]&=~(1<<direction)
+   v+=step[direction]
+   if(v===start)break
+   if(edges[v]&(1<<direction))continue
+   path.push(v%width,Math.floor(v/width))
+   const right=(direction+1)%4
+   direction=edges[v]&(1<<right)?right:(direction+3)%4
+  }while(edges[v])
+  loops.push(path)
+ }
+ return loops
+}
+function drawRegion(g,area){
+ const s=scale,line=s<6?Math.max(.8,Math.min(1.25,s*.4)):2
+ area.loops??=regionLoops(area)
+ g.save();g.beginPath()
+ for(const path of area.loops){
+  g.moveTo(L+path[0]*s,T+path[1]*s)
+  for(let k=2;k<path.length;k+=2)g.lineTo(L+path[k]*s,T+path[k+1]*s)
+  g.closePath()
+ }
+ // Deepen the actual selected colour. Keep codes legible at reading scale.
+ g.fillStyle=css[area.color];g.globalAlpha=s>=16?.08:op?.6:.35
+ g.fill('evenodd');g.globalAlpha=1
+ g.lineJoin='round'
+ g.strokeStyle='#ffffffed';g.lineWidth=line*2;g.stroke()
+ g.strokeStyle=op?'#034e45':'#087463';g.lineWidth=line;g.stroke()
  g.restore()
 }
 
@@ -128,7 +179,10 @@ function drawCloseup(){
  $('cellCode').style.cssText=empty?'':'background:'+css[c]+';color:'+ink[c]
  $('cellName').textContent=empty?'本层空格':P[c][1]
  $('cellState').textContent=empty?'无需拼豆':placed?'已拼':tool===0&&c!==sel?'其他颜色':span?'待拼 '+(target[1]-target[0]+1)+' 颗':'待拼'
+ const area=activeRegion()
+ if(area)$('cellState').textContent='相连 '+fmt(area.ids.length)+' 颗'
  $('pickHint').textContent=hover<0?'移入查看细节':empty?'':counts[st][c]?'右键取色':'本色已完成'
+ if(area)$('pickHint').textContent=op?'移出范围取消':'按住可预览'
  if(hover>=0&&placed&&target&&c===sel&&!op){
   const [i,j]=target,goal=Math.floor(i/w)
   const dx=Math.max(0,i%w-column)-Math.max(0,column-j%w)

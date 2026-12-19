@@ -1,11 +1,15 @@
 // A stroke is one undo entry, even when the pointer crosses several colours.
 function dab(i){
  if(i<0||o[i]!==st||m[i]===(tool===3?0:1)||tool===0&&d[i]!==sel)return
- if(tool===2)fillRegion(i,m,op.ids)
+ if(tool===2){
+  const area=op.region||regionAt(i)
+  for(const k of area.ids){m[k]=1;op.ids.push(k)}
+ }
  else{m[i]=tool===3?0:1;op.ids.push(i)}
  draw()
 }
 function countChanges(ids){
+ fillCache=null
  for(const i of ids){
   const delta=m[i]?1:-1
   counts[st][d[i]]-=delta
@@ -93,6 +97,7 @@ const touches=new Map()
 let pinch=null
 function rollback(){
  if(op?.ids)for(const i of op.ids)m[i]=1-m[i]
+ if(op?.ids?.length)fillCache=null
  op=null
  draw()
 }
@@ -133,9 +138,10 @@ function beginStroke(e){
  if(!pan||sample)inspectCell(i)
  const straight=e.shiftKey&&!pan&&e.pointerType!=='touch'&&tool!==2&&i>=0
  op={id:e.pointerId,pan,enlarge,sample,ids:[],i,x,y,cx,cy,pending:e.pointerType==='touch',axis:straight?'pending':null}
- if(pan)draw()
+ if(!pan&&tool===2){clearNote();op.region=regionAt(i)}
+ if(pan||tool===2)draw()
  if(!op.pending)cvs.setPointerCapture(e.pointerId)
- if(!pan&&!enlarge&&!op.pending)dab(i)
+ if(!pan&&!enlarge&&!op.pending&&tool!==2)dab(i)
 }
 function moveStroke(e){
  let x=e.offsetX,y=e.offsetY
@@ -188,7 +194,14 @@ function endStroke(e){
  // segment while the original tool and undo group are still active.
  if(!a.enlarge&&(a.pan||tool!==2)&&Number.isFinite(e.offsetX)&&Number.isFinite(e.offsetY)&&
     (e.offsetX!==a.x||e.offsetY!==a.y))moveStroke(e)
- if(a.pending&&!a.pan&&!a.enlarge)dab(a.i)
+ if(!a.pan&&!a.enlarge&&tool===2){
+  const end=cell(e.offsetX,e.offsetY)
+  if(a.region&&!a.region.mask[end]){
+   op=null;hover=end;draw();note('已移出范围，取消填充');return
+  }
+  if(a.region)dab(a.i)
+  else draw()
+ }else if(a.pending&&!a.pan&&!a.enlarge)dab(a.i)
  op=null
  if(a.axis){inspectCell(cell(e.offsetX,e.offsetY));draw()}
  if(a.sample){
@@ -290,6 +303,7 @@ $('fillColor').onclick=()=>bulk(false)
 $('bucket').onclick=()=>chooseTool(2)
 
 window.onkeydown=e=>{
+ if(e.key==='Escape'&&op?.region){e.preventDefault();rollback();note('已取消填充');return}
  if(!ready||op||touches.size||e.isComposing||document.querySelector('dialog[open]')||
     e.target.matches('select,input,textarea,[contenteditable]')||e.altKey)return
  const k=e.key.toLowerCase()

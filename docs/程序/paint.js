@@ -94,9 +94,9 @@ function drawPaper(g){
  g.fillStyle=mode===1?'#615256':'#fbfbf7'
  g.fillRect(L-2,T-2,w*scale+4,h*scale+4)
 }
-let paintedTarget=null
+let paintedTarget=null,paintedRegion=null
 function paint(){
- paintedTarget=null
+ paintedTarget=paintedRegion=null
  raf=0;if(!w||!X)return
  cvs.style.cursor=canvasCursor()
  scale=z*fit;let S=scale,a=mode>=2&&S>=16?30:0
@@ -133,6 +133,8 @@ function paint(){
  for(let y=y1;y<=y2;y++)if(!(y%8)){g.moveTo(L,T+y*S);g.lineTo(L+w*S,T+y*S)}
  g.strokeStyle='#24464544';g.lineWidth=1;g.stroke()
  }
+ paintedRegion=activeRegion()
+ if(paintedRegion)drawRegion(g,paintedRegion)
  if(mode===3&&spotlight)drawMatches(g,x1,y1,x2,y2)
  if(mode===3&&guide&&focus&&tool<=2){
   paintedTarget=focus
