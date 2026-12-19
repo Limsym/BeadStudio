@@ -389,6 +389,7 @@ window.onkeydown=e=>{
  }
  const toolIndex=['b','a','f','e','v'].indexOf(k)
  if(toolIndex>=0)chooseTool(toolIndex)
+ else if(k==='?'||k==='？')dialog(true)
  else if(k==='i'&&mode===3&&hover>=0)sampleColor(hover)
  else if(k==='q'&&mode===3)$('spot').click()
  else if((k==='['||k===']')&&mode===3)cycleColor(k==='['?-1:1)

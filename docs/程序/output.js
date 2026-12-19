@@ -259,11 +259,12 @@ $('viewer').onclose=()=>{
 $('demo').onclick=()=>output(-2)
 $('one').onclick=()=>output(st);$('all').onclick=()=>output(0);$('mine').onclick=()=>output(-1)
 function dialog(help){
- if(op)return
- $('caption').textContent=help?'跟着图层拼一幅画':'存档与导出'
+ if(op||touches.size)return
+ $('caption').textContent=help?'新手指南':'存档与导出'
  $('how').hidden=!help
  $('manage').hidden=help
- if(!help)showSaveOptions()
+ if(help){resetPractice();$('how').scrollTop=0}
+ else showSaveOptions()
  $('modal').showModal();$('modal').scrollTop=0
 }
 $('close').onclick=()=>$('modal').close();$('help').onclick=()=>dialog(true);$('files').onclick=()=>dialog(false)

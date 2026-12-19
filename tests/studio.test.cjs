@@ -7,7 +7,7 @@ const path=require('node:path')
 const {gunzipSync}=require('node:zlib')
 const preview=require('../docs/preview.json')
 const art=JSON.parse(gunzipSync(Buffer.from(Object.values(preview)[0],'base64')))
-const scripts=['board','targets','view','surface','paint','inspection','controls','output','library','web','backups','session'].map(name=>
+const scripts=['board','targets','view','surface','paint','inspection','controls','guide','output','library','web','backups','session'].map(name=>
  fs.readFileSync(path.join(__dirname,'../docs/程序',name+'.js'),'utf8').replace(/\nbegin\(\)\s*$/,'')
 ).join('\n;\n')
 
@@ -915,6 +915,37 @@ function guidedStudio(index=1){
  `)
  return run
 }
+
+test('the guide practices N, D and Shift+N on three isolated rows, even during a real tour',()=>{
+ const run=guidedStudio()
+ run(`
+  press("d");updateLesson();paint();press("n");updateLesson();paint()
+  const exerciseState=()=>JSON.stringify([snapshot(),historyBack,forward,skippedStops,focus,tour.next,sel,tool,z])
+  const before=exerciseState()
+  document.querySelector=()=>$("modal").open?$("modal"):null
+  function tryKey(key,extra={}){
+   const e={key,target:{matches:()=>false},preventDefault(){},...extra}
+   $("modal").onkeydown(e);window.onkeydown(e)
+  }
+  press("?")
+ `)
+ assert.ok(run('$("modal").open&&!$("how").hidden&&$("manage").hidden'))
+ assert.equal(run('$("practiceAmount").textContent'),'拼 3 颗')
+ run('tryKey("n");tryKey("n",{repeat:true});tryKey("d",{ctrlKey:true})')
+ assert.ok(run('$("practiceCount").textContent==="已拼 0 / 9 颗"&&$("practiceAmount").textContent==="拼 4 颗"'))
+ run('tryKey("N",{shiftKey:true})')
+ assert.equal(run('$("practiceAmount").textContent'),'拼 3 颗')
+ run('$("practiceNext").click();tryKey("d");tryKey("d",{repeat:true})')
+ assert.ok(run('$("practiceCount").textContent==="已拼 4 / 9 颗"&&$("practiceAmount").textContent==="拼 2 颗"'))
+ run('tryKey("n",{shiftKey:true});$("practicePlace").click()')
+ assert.ok(run('$("practiceNext").disabled&&$("practiceAmount").textContent==="拼 3 颗"'))
+ run('tryKey("d");tryKey("d");tryKey("n")')
+ assert.ok(run('$("practicePlace").disabled&&$("practiceCount").textContent==="已拼 9 / 9 颗"'))
+ run('$("practiceReset").click();tryKey("d");$("close").click();press("？")')
+ assert.ok(run('$("practiceCount").textContent==="已拼 0 / 9 颗"&&exerciseState()===before'))
+ run('$("modal").close();dialog(false);tryKey("d");$("modal").close()')
+ assert.ok(run('$("practiceCount").textContent==="已拼 0 / 9 颗"&&exerciseState()===before'))
+})
 
 test('focus mode keeps the save action and preview, and Escape returns to the workbench',()=>{
  const run=guidedStudio(2)
