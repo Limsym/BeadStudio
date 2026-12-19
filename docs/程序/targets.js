@@ -77,7 +77,9 @@ function restoreSequence(state){
 // A merged save can have new beads inside a previously valid suggestion.
 // Keep any unfinished pieces together and leave offscreen ones for N.
 function resumeCoveredTarget(state){
- if(!guide||state.tool!==tool||!Number.isInteger(state.sel)||!nums[st][state.sel]||
+ // A hidden route can continue in the same colour. If the merge used
+ // it up, wait for the user to show hints before starting another one.
+ if(!guide&&sel!==state.sel||state.tool!==tool||!Number.isInteger(state.sel)||!nums[st][state.sel]||
     state.focus&&state.outside)return
  const old=validTarget(state.focus||state.outside,true,state.sel)
  if(!old)return
@@ -105,11 +107,11 @@ function matchesTarget(ids){
 // A guided undo restores the previous frame and any deliberate skips. Never
 // move a camera the user has since panned, or interfere with a free stroke.
 function strokeTarget(ids,anchor){
- if(guide&&anchor!=null&&matchesTarget(ids))return currentStop()
+ if(anchor!=null&&matchesTarget(ids))return currentStop()
 }
 function currentStop(){return {focus,split:splitFrame,route:savedRoute()}}
 function restoreStrokeTarget(target){
- if(!target||!guide||!validTarget(target.focus)||visiblePart(target.focus)!==target.focus)return false
+ if(!target||!validTarget(target.focus)||visiblePart(target.focus)!==target.focus)return false
  clearTarget()
  focus=target.focus
  restoreSequence(target)
@@ -174,12 +176,12 @@ function regionCount(area){
 
 // Measure edge to edge, so the row directly below a long run is one cell
 // away even if its centre is far away. Break ties along the row, then down.
-function nearestRun(runs,from){
- const left=from?from[0]%w:cx-.5,right=from?from[1]%w:left
- const row=from?Math.floor(from[0]/w):cy-.5
+function nearestRun(runs,from,width=w){
+ const left=from?from[0]%width:cx-.5,right=from?from[1]%width:left
+ const row=from?Math.floor(from[0]/width):cy-.5
  let best=null,distance=Infinity,bias=Infinity,offset=Infinity
  for(const run of runs){
-  const [i,j]=run,x=i%w,end=j%w,dy=Math.floor(i/w)-row
+  const [i,j]=run,x=i%width,end=j%width,dy=Math.floor(i/width)-row
   const dx=Math.max(0,x-right,left-end),dist=dx*dx+dy*dy
   const order=dy===0?0:dy>0?1:2
   const shift=Math.abs(x+end-left-right)
@@ -250,7 +252,7 @@ function nearbyRun(anchor,unfinished){
 }
 function suggestTarget(anchor,unfinished){
  clearTarget()
- if(!guide||!counts[st][sel])return
+ if(!counts[st][sel])return
  focus=nearbyRun(anchor,unfinished)
  if(!focus){
   const from=anchor==null?null:[anchor,anchor]
@@ -260,7 +262,9 @@ function suggestTarget(anchor,unfinished){
 function afterStroke(ids,anchor,before){
  endPreview()
  skippedStops.length=0
- if(!guide||tool!==0&&tool!==2){clearTarget();return}
+ // A hand-placed bead still advances the route when its frame is
+ // hidden. Showing the guide again should pick up at the same bead.
+ if(tool!==0&&tool!==2){clearTarget();return}
  if(focus&&anchor!=null&&before===sel&&counts[st][sel]){
   const [i,j]=focus
   const inside=matchesTarget(ids)
@@ -440,14 +444,19 @@ function previousSpot(){
  tour=outsideTarget=splitFrame=null
  if(sameViewport(stop)){
   cx=stop.cx;cy=stop.cy;anchored=stop.anchored;focus=target;hover=-1
- }else showTarget(target,true)
+ }else{
+  // A rapid N then Shift+N can arrive before the zoomed view has
+  // reached the board edge. Test visibility against the clamped camera.
+  positionBoard()
+  showTarget(target,true)
+ }
  restoreSequence(stop)
  if(tour&&target!==stop.focus)tour.seen.fill(0,stop.focus[0],stop.focus[1]+1)
  boardNote('已返回 · '+(Math.floor(focus[0]/w)+1)+' 行 '+(focus[0]%w+1)+' 列')
  ui();rememberView()
 }
 $('outside').onclick=()=>{
- if(op||!spotlight||mode!==3)return
+ if(op||!showingMatches())return
  const target=closestTarget()
  if(!target)return
  showTarget(target)

@@ -148,7 +148,7 @@ function restoreWorkspace(state){
  guide=state.guide!==false
  solo=state.solo===true
  if(tool>2||!counts[st][sel])return
- spotlight=state.spotlight===true&&guide&&tool===0&&sel===state.sel
+ spotlight=state.spotlight===true&&tool===0&&sel===state.sel
  focus=validTarget(state.focus)
  if(!focus)outsideTarget=validTarget(state.outside)
  if(!focus&&!outsideTarget){resumeCoveredTarget(state);return}

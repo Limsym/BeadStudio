@@ -16,13 +16,17 @@ const scripts=['board','targets','view','surface','paint','inspection','controls
 function studio(index=1,offline=false){
  const noop=()=>{}
  const nodes=new Map(),storage=new Map(),events={},navigator={}
+ function listen(name,fn){
+  const before=events[name]
+  events[name]=before?e=>{before(e);fn(e)}:fn
+ }
  function element(){
   const pixels=(w,h)=>({data:new Uint8ClampedArray(4*w*h)})
   const context={fillRect:noop,strokeRect:noop,clearRect:noop,setTransform:noop,drawImage:noop,fillText:noop,
    save:noop,restore:noop,beginPath:noop,closePath:noop,rect:noop,roundRect:noop,arc:noop,clip:noop,moveTo:noop,lineTo:noop,stroke:noop,setLineDash:noop,
-   translate:noop,scale:noop,fill:noop,
+   translate:noop,scale:noop,fill:noop,createLinearGradient:()=>({addColorStop:noop}),
    createImageData:pixels,getImageData:(x,y,w,h)=>pixels(w,h),putImageData:noop}
-  return {children:[],dataset:{},style:{setProperty:noop},classList:{toggle:noop,add:noop},addEventListener:noop,setPointerCapture:noop,
+  return {children:[],lastChild:{},dataset:{},style:{setProperty:noop},classList:{toggle:noop,add:noop},addEventListener:noop,setPointerCapture:noop,
    append(...nodes){this.children.push(...nodes);this.lastChild=nodes.at(-1);this.firstChild=this.children[0]},
    replaceChildren(...nodes){this.children=[];this.append(...nodes)},
    stepDown(){this.value=Math.max(1,+this.value-1)},stepUp(){this.value=Math.min(+this.max,+this.value+1)},
@@ -43,7 +47,7 @@ function studio(index=1,offline=false){
    }
    return nodes.get(id)
   }},
-  navigator,events,window:{navigator,addEventListener:(name,fn)=>events[name]=fn},
+  navigator,events,window:{navigator,addEventListener:listen},
   requestAnimationFrame:()=>1,cancelAnimationFrame:noop,setTimeout:()=>1,clearTimeout:noop,
   localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)}
  })
@@ -51,6 +55,7 @@ function studio(index=1,offline=false){
  run(scripts)
  run(`
   ready=true;book={format,active:'',works:{}}
+  const updateWorkbench=ui
   ui=()=>{}
   bead=()=>document.createElement('canvas')
   selectWork({...art,defaultSize:index})
@@ -877,6 +882,37 @@ test('the chart distinguishes placed, selected, other and lower beads, then pick
  assert.ok(run('mode===3&&sel===d[other]&&focus[0]===other&&board===JSON.stringify(camera())&&pack()===before'))
  run('bulk(false);switchTo(2);paint();sampleColor(other)')
  assert.ok(run('mode===2&&$("notify").textContent.includes("已完成")'))
+})
+
+test('the blueprint, detail window and touch picker use the same round progress marks in both styles',()=>{
+ const run=studio()
+ run(`
+  stage(5);paint()
+  const eye=51*w+31,centre=P[d[eye]][0],g=$('closeup').getContext('2d')
+  const arcs=[],labels=[],images=[]
+  g.arc=(x,y,r)=>arcs.push([x,y,r])
+  g.fillText=(v,x,y)=>labels.push([v,x,y])
+  g.drawImage=(...args)=>images.push(args)
+  function inspectChart(){
+   hover=eye;arcs.length=labels.length=images.length=0
+   drawCloseup()
+   const codes=labels.filter(([v,x,y])=>v===centre&&x===110&&Math.abs(y-110)<3).length
+   const rounds=arcs.length
+   arcs.length=0;op={picking:true};drawSampler(g,eye);op=null
+   return [codes,rounds,arcs.length,images.length].join()
+  }
+  const unstarted=inspectChart()
+  m[eye]=1;recalc()
+ `)
+ assert.equal(run('unstarted'),'1,0,0,0')
+ for(const pixel of [false,true]){
+  run('styleChange('+pixel+')')
+  assert.equal(run('inspectChart()'),'1,1,1,0')
+  assert.ok(run('tileAt(eye,false)===tile.checked+d[eye]&&filled[st]===1'))
+ }
+ run('m.set(d.map(v=>+(v!==255)));recalc()')
+ assert.equal(run('inspectChart()'),'1,0,0,0')
+ assert.ok(run('tileAt(eye,false)===tile.chart+d[eye]&&filled[st]===steps[st]'))
 })
 
 test('a held chart preview works independently of the last tool and keeps pan, pinch and tap separate',()=>{
@@ -1762,6 +1798,126 @@ test('the guide practices N, D and Shift+N on three isolated rows, even during a
  assert.ok(run('$("practiceCount").textContent==="已拼 0 / 9 颗"&&exerciseState()===before'))
 })
 
+function colorPracticeStudio(){
+ const run=guidedStudio(2)
+ run(`
+  press('q');press('d');paint();press('n');updateLesson();paint()
+  const workState=()=>JSON.stringify([snapshot(),marks,historyBack,forward,skippedStops,sel,tool,focus,tour?.next,camera()])
+  const originalWork=workState()
+  document.querySelector=()=>$('modal').open?$('modal'):null
+  const modal=$('modal'),fish=$('fishBoard'),find=$('fishFind'),take=$('fishPick'),place=$('fishPlace')
+  const lesson=()=>$('fishCount').textContent
+  const hint=()=>$('fishHint').textContent
+  const attr=(node,key)=>node[key]
+  for(const node of [fish,find,place,$('tryRows'),$('tryColors')])node.setAttribute=(k,v)=>node[k]=String(v)
+  fish.width=768;fish.height=408
+  fish.getBoundingClientRect=()=>({width:256,height:136})
+  const beadPoint=(i,extra={})=>({...pointer(7,20+i%10*24,20+Math.floor(i/10)*24),...extra})
+  function tap(i,extra){
+   const e=beadPoint(i,extra)
+   fish.onpointerdown(e);fish.onpointerup(e)
+  }
+  function tryKey(key,extra={}){
+   const e={key,target:{matches:()=>false},preventDefault(){},...extra}
+   modal.onkeydown(e);window.onkeydown(e)
+  }
+  press('?');$('tryColors').click()
+ `)
+ return run
+}
+
+test('I, Q and D teach picking and finding without placing or skipping on the real board',()=>{
+ const run=colorPracticeStudio()
+ assert.ok(run('$("practiceRows").hidden&&!$("practiceColors").hidden&&find.disabled&&place.disabled'))
+ run("tryKey('d');tryKey('q');tryKey('i',{isComposing:true});tryKey('i',{metaKey:true});tryKey('i',{ctrlKey:true})")
+ assert.ok(run('find.disabled&&lesson()==="已补 0 / 4 颗"'))
+ run("tryKey('I');tryKey('Q');tryKey('d',{repeat:true})")
+ assert.ok(run('lesson()==="C6 余 2 颗 · 已补 0 / 4 颗"&&attr(find,"aria-pressed")==="true"'))
+ // The two C6 gaps are equidistant from the initial pointer. Like the
+ // workshop, the exercise prefers the row below and keeps N reversible.
+ assert.match(run('attr(place,"aria-label")'),/第 4 行 6 列的 C6/)
+ run("tryKey('N',{shiftKey:true});tryKey('n');tryKey('n',{repeat:true})")
+ assert.match(run('attr(place,"aria-label")'),/第 2 行 4 列的 C6/)
+ run("tryKey('N',{shiftKey:true})")
+ assert.match(run('attr(place,"aria-label")'),/第 4 行 6 列的 C6/)
+ assert.equal(run('lesson()'),'C6 余 2 颗 · 已补 0 / 4 颗')
+ run("tryKey('d');tryKey('q');tryKey('q',{repeat:true})")
+ assert.ok(run('lesson().includes("C6 余 1")&&attr(find,"aria-pressed")==="false"'))
+ run("tryKey('q');place.click()")
+ assert.ok(run('hint().includes("已换到 E4")&&lesson().includes("E4 余 2")'))
+ run("tryKey('d');tryKey('d');tryKey('d');tryKey('n');tryKey('i')")
+ assert.ok(run('lesson()==="已补 4 / 4 颗"&&find.disabled&&place.disabled&&take.disabled&&workState()===originalWork'))
+ run('$("close").click();press("?")')
+ assert.ok(run('!$("practiceRows").hidden&&$("practiceColors").hidden&&workState()===originalWork'))
+ run('$("tryColors").click()')
+ assert.ok(run('lesson()==="已补 0 / 4 颗"&&!take.disabled&&find.disabled'))
+})
+
+test('both exercises retain their own progress while switching, and reset separately',()=>{
+ const run=colorPracticeStudio()
+ run(`
+  tap(22,{button:2,pointerType:'mouse'})
+ `)
+ assert.ok(run('find.disabled&&hint().includes("E1 已拼齐")'))
+ run(`
+  tap(28,{button:2,pointerType:'mouse'});find.click();tap(13)
+ `)
+ assert.ok(run('lesson()==="E4 余 2 颗 · 已补 0 / 4 颗"'))
+ run(`
+  tap(28);$('tryRows').click();tryKey('i');tryKey('q');tryKey('n');tryKey('d');$('tryColors').click()
+ `)
+ assert.ok(run('lesson()==="E4 余 1 颗 · 已补 1 / 4 颗"&&attr(find,"aria-pressed")==="true"'))
+ assert.equal(run('$("practiceCount").textContent'),'已拼 4 / 9 颗')
+ run('$("practiceReset").click();$("tryRows").click()')
+ assert.ok(run('lesson()==="已补 0 / 4 颗"&&$("practiceCount").textContent==="已拼 4 / 9 颗"'))
+ run('$("practiceReset").click();$("tryColors").click();take.click();find.click();place.click()')
+ assert.ok(run('lesson().includes("C6 余 1")&&$("practiceCount").textContent==="已拼 0 / 9 颗"&&workState()===originalWork'))
+})
+
+test('a touch can hold and slide to pick, or cancel before committing the sample',()=>{
+ const run=colorPracticeStudio()
+ run(`
+  const delays=new Map()
+  let seq=0
+  setTimeout=(fn,ms)=>{delays.set(++seq,{fn,ms});return seq}
+  clearTimeout=k=>delays.delete(k)
+  function hold(i){
+   fish.onpointerdown(beadPoint(i));const timer=delays.get(seq)
+   if(timer.ms!==400)throw Error('hold delay')
+   timer.fn()
+  }
+  hold(24);fish.onpointermove(beadPoint(28));fish.onpointerup(beadPoint(28))
+ `)
+ assert.ok(run('!delays.size&&lesson()==="E4 余 2 颗 · 已补 0 / 4 颗"'))
+ run(`
+  hold(13);fish.onpointerup(beadPoint(13,{offsetX:-1}))
+  fish.onpointerdown(beadPoint(28));fish.onpointermove(beadPoint(28,{offsetY:62}));fish.onpointerup(beadPoint(28))
+  hold(13);fish.onpointercancel({pointerId:7});fish.onpointerup(beadPoint(13))
+  hold(13);fish.onlostpointercapture({pointerId:7});fish.onpointerup(beadPoint(13))
+  fish.onpointerdown(beadPoint(28));events.blur();fish.onpointerup(beadPoint(28))
+  hold(13);events.blur();fish.onpointerup(beadPoint(13))
+  fish.onpointerdown(beadPoint(13));fish.onpointerdown(beadPoint(28,{pointerId:8}));fish.onpointerup(beadPoint(13))
+  fish.onpointerdown(beadPoint(13));const lateHold=delays.get(seq);$('tryRows').click();lateHold.fn();$('tryColors').click()
+ `)
+ assert.ok(run('!delays.size&&lesson()==="E4 余 2 颗 · 已补 0 / 4 颗"&&workState()===originalWork'))
+ assert.match(run('hint()'),/已取消取色/)
+ run('tap(44);hold(44);fish.onpointerup(beadPoint(44))')
+ assert.ok(run('lesson()==="E4 余 1 颗 · 已补 1 / 4 颗"&&workState()===originalWork'))
+})
+
+test('arrow keys and Enter act only on the focused fish and never the artwork',()=>{
+ const run=colorPracticeStudio()
+ run(`
+  const move=(key,extra)=>tryKey(key,{target:fish,...extra})
+  tryKey('ArrowRight');tryKey('Enter');move('ArrowUp');move('ArrowLeft');move('i');move('Enter',{repeat:true})
+ `)
+ assert.ok(run('lesson().includes("C6 余 2")&&attr(fish,"aria-label").includes("2 行 4 列，C6杏黄待拼")'))
+ run("move('Enter');move('Enter');move('ArrowUp');move('ArrowUp');move('i')")
+ assert.ok(run('lesson().includes("C6 余 1")&&hint().includes("空格")'))
+ run("move('ArrowRight');move('i');move('q')")
+ assert.ok(run('lesson().includes("E4 余 2")&&workState()===originalWork'))
+})
+
 test('focus mode keeps the save action and preview, and Escape returns to the workbench',()=>{
  const run=guidedStudio(2)
  run(`
@@ -1860,6 +2016,25 @@ test('N right after zoom skips only the part of a long row that fits the new vie
  }
  assert.deepEqual(paths[0],paths[1])
  assert.equal(Math.floor(JSON.parse(paths[0][0])[0][0]/128),120)
+})
+
+test('a quick Shift+N at the edge returns to the same row and camera as a painted jump',()=>{
+ const stops=[]
+ for(const wait of [false,true]){
+  const run=guidedStudio(0)
+  run(`
+   pixel=true;ui=()=>{updateLesson();draw()}
+   $('work').getBoundingClientRect=()=>({width:340,height:273})
+   selectLayer(3);bounds();sampleColor(56*w+61);paint()
+   const original=focus.join()
+   locateZoom=5;press("n")
+  `)
+  if(wait)run('paint()')
+  run('press("n",{shiftKey:true});paint()')
+  assert.ok(run('focus.join()===original&&z===5&&!filled.some(Boolean)&&!skippedStops.length'))
+  stops.push(run('JSON.stringify([focus,camera(),tour.next])'))
+ }
+ assert.equal(stops[0],stops[1])
 })
 
 test('finishing C6 row 22 in either direction follows the N preview, including after undo and redo',()=>{
@@ -2397,6 +2572,71 @@ test('on a narrower device, the N tooltip and preview name the same part of a sa
  assert.ok(run('start.title.startsWith("第 28 行，第 "+(part[0]%w+1)+" 列 ")'))
  run('locate();updateLesson()')
  assert.ok(run('focus.join()===part.join()&&saved.placed===pack()&&z===4'))
+})
+
+test('G temporarily hides search and its markers, preserving the selected row, skips and zoom',()=>{
+ const run=guidedStudio()
+ run(`
+  ui=updateWorkbench;pixel=true
+  let overlays=0
+  drawMatches=()=>{overlays++}
+  press('q');press('n');paint()
+  const before=JSON.stringify([pack(),sel,camera(),focus,tour.next,skippedStops])
+  const lights=overlays
+  press('g');paint();press('d');$('place').click()
+ `)
+ assert.ok(run('lights>0&&overlays===lights&&!showingMatches()&&!paintedTarget'))
+ assert.ok(run('$("place").hidden&&$("previousSpot").hidden&&$("spot").textContent==="找本色"&&!$("lesson").textContent.includes("黄框")'))
+ run('press("g");press("d");paint()')
+ assert.ok(run('overlays===lights+1&&showingMatches()&&$("spot").textContent==="退出查找"'))
+ assert.ok(run('JSON.stringify([pack(),sel,camera(),focus,tour.next,skippedStops])===before'))
+ run('press("g");paint();press("q");paint()')
+ assert.ok(run('showingMatches()&&!$("previousSpot").hidden&&JSON.stringify([pack(),sel,camera(),focus,tour.next,skippedStops])===before'))
+ run('press("q");press("g");press("g");paint()')
+ assert.ok(run('guide&&!spotlight&&$("place").title.includes("绿框")'))
+})
+
+test('a hidden stroke on an eyelash resumes at the next bead after showing hints, undo or a reload',()=>{
+ for(const path of ['direct','undo','redo','reload','find']){
+  const run=guidedStudio()
+  run(`
+   ui=updateWorkbench;pixel=true;selectLayer(5)
+   const first=51*w+29
+   sampleColor(first+2);paint()
+   const mouse=i=>({...pointer(4,L+(i%w+.5)*scale,T+(Math.floor(i/w)+.5)*scale),pointerType:'mouse'})
+   beginStroke(mouse(first));moveStroke(mouse(first+2));endStroke(mouse(first+2));paint()
+   press('q');press('g');paint()
+   beginStroke(mouse(first+3));endStroke(mouse(first+3));paint()
+  `)
+  assert.ok(run('!guide&&!showingMatches()&&!paintedTarget&&filled[5]===4&&workspace().spotlight'),path)
+  if(path==='undo'||path==='redo')run('press("z",{ctrlKey:true});paint()')
+  if(path==='redo')run('press("y",{ctrlKey:true});paint()')
+  if(path==='reload')run('load(1,JSON.parse(JSON.stringify(snapshot())));paint()')
+  assert.ok(run('!guide&&!showingMatches()&&!paintedTarget'),path)
+  run(path==='find'?'press("q");paint()':'press("g");paint()')
+  const n=path==='undo'?3:4
+  assert.ok(run('showingMatches()&&paintedTarget===focus&&focus[0]===first+'+n+'&&focus[1]===first+5&&filled[5]==='+n),path)
+  assert.equal(run('$("place").textContent'),'拼 '+(6-n)+' 颗')
+  run('press("d");paint()')
+  assert.ok(run('filled[5]===6&&m.slice(first,first+6).every(Boolean)'),path)
+ }
+})
+
+test('hiding before a filling stroke resumes at the same unfilled patch as the visible guide',()=>{
+ const shots=[]
+ for(const hidden of [true,false]){
+  const run=guidedStudio()
+  run(`
+   ui=updateWorkbench;pixel=true;press('f');paint()
+   const ip=focus[0],p={...pointer(3,L+(ip%w+.5)*scale,T+(Math.floor(ip/w)+.5)*scale),pointerType:'mouse'}
+  `)
+  if(hidden)run('press("g");paint()')
+  run('beginStroke(p);endStroke(p);paint()')
+  if(hidden)run('press("g");paint()')
+  assert.ok(run('guide&&tool===2&&filled[1]>0&&focus&&paintedTarget===focus'))
+  shots.push(run('JSON.stringify([pack(),sel,focus,tour.next,activeRegion()?.ids.length])'))
+ }
+ assert.equal(shots[0],shots[1])
 })
 
 test('N and the spotlight keep earlier skips when refitting an offscreen row, with both ends reachable',()=>{
@@ -3075,6 +3315,22 @@ test('merging a completed suggestion follows its preview and honours earlier N s
  assert.ok(run('focus[0]===9&&!m[9]&&filled[st]===6'))
 })
 
+test('a merge can repair a hidden search without revealing it before G',()=>{
+ const run=pattern(['........','.#......','.####...','........','........','........','......#.','........'])
+ run(`
+  sampleColor(9);locate();updateLesson();paint()
+  const expected=tour.next.join()
+  $('spot').click();$('hide').click()
+  const saved=snapshot(),mine=decode(pack()),other=mine.slice()
+  mine[0]=1;other.fill(1,17,21)
+  const both=combineProgress({...saved,placed:encode(mine)},{...saved,placed:encode(other)})
+  load(0,both);updateLesson();paint()
+ `)
+ assert.ok(run('!guide&&!showingMatches()&&!paintedTarget&&filled[1]===5'))
+ run('$("hide").click();updateLesson();paint()')
+ assert.ok(run('showingMatches()&&focus.join()===expected&&tour.wrap&&tour.next.join()==="9,9"&&pack()===both.placed'))
+})
+
 test('finishing the first skip on another device does not bring later skips forward',()=>{
  const run=pattern(['.###....','.#......','.####...','........','........','........','......#.','........'])
  run(`
@@ -3140,6 +3396,8 @@ test('a merge can finish a colour or layer, but never turns on a hidden guide',(
   restore(false)
  `)
  assert.ok(run('!focus&&!outsideTarget&&!guide&&filled[1]===2'))
+ run('$("hide").click();updateLesson();paint()')
+ assert.ok(run('guide&&sel===1&&!!validTarget(focus)&&filled[1]===2'))
  run('restore(true)')
  assert.ok(run('sel===1&&!!focus&&!!validTarget(focus)&&filled[1]===2'))
  run('theirs.fill(1,1);restore(true)')

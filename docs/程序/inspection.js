@@ -102,9 +102,13 @@ function drawSampler(g,i){
  // other colours dimmed by the single-colour guide on the main board.
  for(let v=-2;v<=2;v++)for(let u=-2;u<=2;u++){
   const col=i%w+u,row=Math.floor(i/w)+v
-  const a=col<0||col>=w||row<0||row>=h?255:d[row*w+col]
-  g.fillStyle=a===255?'#e5eae5':css[a]
-  g.fillRect(mid+u*step,mid+v*step,step-1,step-1)
+  const k=row*w+col,a=col<0||col>=w||row<0||row>=h?255:d[k]
+  if(mode===2&&a!==255&&chartChecked(k)){
+   paintTile(g,tile.checked+a,mid+u*step,mid+v*step,step-1,false)
+  }else{
+   g.fillStyle=a===255?'#e5eae5':css[a]
+   g.fillRect(mid+u*step,mid+v*step,step-1,step-1)
+  }
  }
  g.strokeStyle='white';g.lineWidth=4;g.strokeRect(mid-1,mid-1,step+1,step+1)
  g.strokeStyle='#123f42';g.lineWidth=2;g.strokeRect(mid-1,mid-1,step+1,step+1)
@@ -417,6 +421,16 @@ function closeupHint(center,target){
  if(touch&&scale<10)return '轻点放大'
  return tool===1?'拖动自动跟色':'拖动连拼'
 }
+function pointerBrackets(g,x,y,r){
+ g.beginPath()
+ for(const dx of [-1,1])for(const dy of [-1,1]){
+  g.moveTo(x+dx*r*8/17,y+dy*r)
+  g.lineTo(x+dx*r,y+dy*r)
+  g.lineTo(x+dx*r,y+dy*r*8/17)
+ }
+ g.strokeStyle='white';g.lineWidth=r*7/17;g.stroke()
+ g.strokeStyle='#163143';g.lineWidth=r*3.5/17;g.stroke()
+}
 function drawCloseup(preview){
  const center=detailIndex(preview),column=center%w,row=Math.floor(center/w)
  const g=$('closeup').getContext('2d'),size=44
@@ -434,6 +448,11 @@ function drawCloseup(preview){
     else{g.globalAlpha=.32;g.drawImage(beads[lower],u,v,size,size)}
     g.globalAlpha=1
    }
+  }else if(mode===2){
+   // The detail window is still a chart. A completed cell keeps its
+   // colour code and round marker even when the artwork uses pixels.
+   g.font='bold '+(P[c][0].length>2?19:23)+'px Consolas,monospace'
+   paintTile(g,tileAt(i,false),u,v,size,true)
   }else if(m[i]){
    g.drawImage(beads[c],u,v,size,size)
   }else{
@@ -456,16 +475,7 @@ function drawCloseup(preview){
  }
  // Brackets show the actual pointer, even when the previous bead is still
  // under the mouse and the recommended run has moved to another row.
- if(hover>=0&&!preview){
-  g.beginPath()
-  for(const dx of [-1,1])for(const dy of [-1,1]){
-   g.moveTo(110+dx*8,110+dy*17)
-   g.lineTo(110+dx*17,110+dy*17)
-   g.lineTo(110+dx*17,110+dy*8)
-  }
-  g.strokeStyle='white';g.lineWidth=7;g.stroke()
-  g.strokeStyle='#163143';g.lineWidth=3.5;g.stroke()
- }
+ if(hover>=0&&!preview)pointerBrackets(g,110,110,17)
  const c=d[center],empty=c===255,placed=m[center]
  const span=(hover<0||preview)&&target&&target[0]!==target[1]
  const columns=span?(target[0]%w+1)+'–'+(target[1]%w+1):column+1

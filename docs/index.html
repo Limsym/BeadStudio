@@ -2,8 +2,8 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cg fill='none' stroke-width='6' stroke='%232b7878'%3E%3Ccircle cx='10' cy='10' r='6'/%3E%3Ccircle cx='30' cy='10' r='6' stroke='%23f3ac6d'/%3E%3Ccircle cx='10' cy='30' r='6' stroke='%236ec2b4'/%3E%3Ccircle cx='30' cy='30' r='6'/%3E%3C/g%3E%3C/svg%3E">
 <link rel="stylesheet" href="程序/studio.css?v=11">
 <link rel="stylesheet" href="程序/focus.css?v=9">
-<link rel="stylesheet" href="程序/guide.css?v=9">
-<link rel="stylesheet" href="程序/updates.css?v=3">
+<link rel="stylesheet" href="程序/guide.css?v=10">
+<link rel="stylesheet" href="程序/updates.css?v=4">
 <body><header><div class="brand"><svg width="38" height="38" viewBox="0 0 40 40"><g fill="none" stroke-width="5.8"><circle cx="10" cy="11" r="6" stroke="#2b7878"/><circle cx="29" cy="10" r="6" stroke="#f3ac6d"/><circle cx="10" cy="30" r="6" stroke="#6ec2b4"/><circle cx="29" cy="29" r="6" stroke="#235660"/></g></svg><div><strong>拼豆工坊</strong><small id="currentWork">离线作品库</small></div></div>
 <div class="actions">
  <button id="library">作品库</button>
@@ -67,7 +67,29 @@
  </div>
  <div id="releaseList" tabindex="0" role="region" aria-label="更新内容">
   <!-- Keep the newest release first. Use YYYYMMDDNN and mark short-form items with data-brief.
-       data-brief="keep" lets an important tip survive a missed release. -->
+       data-brief="keep" lets an important tip survive a missed release.
+       Use the same data-topic on tips that teach the same operation. -->
+  <article data-release="2026122007">
+   <time datetime="2026-12-20">2026 年 12 月 20 日 · 第 7 次</time>
+   <h3>新功能</h3>
+   <ul>
+    <li data-brief="keep" data-topic="pick" class="featurePick">
+     <svg viewBox="0 0 40 40" aria-hidden="true">
+      <path d="M6 20q9-13 21 0Q15 33 6 20Zm21 0 7-6v12Z"/>
+      <circle cx="13" cy="19" r="1.9" fill="currentColor"/><circle cx="20" cy="20" r="3.1" fill="#ed9641"/>
+     </svg>
+     <b>用小鱼练习取色和查漏</b>
+     <p>指向格子按 <kbd>I</kbd>，或右键、长按取色。按 <kbd>Q</kbd> 找同色缺口，按 <kbd>D</kbd> 补黄框。打开「新手指南」选「取色查漏」就能练习，不会改动作品。</p>
+     <button type="button" id="tryFish" aria-haspopup="dialog" aria-controls="modal">试试取色查漏 <span aria-hidden="true">→</span></button>
+    </li>
+   </ul>
+   <h3>Bug 修复</h3>
+   <ul>
+    <li data-brief><b>显示提示后接着查漏</b><p>按 <kbd>G</kbd> 隐藏提示，看看已拼的画面。再按一次，黄框和查漏高亮都会回来。中途手拼了几颗，推荐框也会跟着走。</p></li>
+    <li>蓝图的细节窗和长按取色窗也用圆格标记已拼、方格标记待拼。切到方块像素，细节窗里的色号仍然可见。</li>
+    <li>修复按 <kbd>N</kbd> 放大定位到图纸边缘，马上按 <kbd>Shift</kbd> + <kbd>N</kbd> 返回时，画面偶尔偏一行的问题。</li>
+   </ul>
+  </article>
   <article data-release="2026122006">
    <time datetime="2026-12-20">2026 年 12 月 20 日 · 第 6 次</time>
    <h3>Bug 修复</h3>
@@ -144,7 +166,7 @@
      <p>单色模式下，按 <kbd>D</kbd> 或点颗数按钮，拼完框内这一段。按 <kbd>N</kbd> 跳过，按 <kbd>Shift</kbd> + <kbd>N</kbd> 原路返回，已拼的豆子都保留。</p>
      <button type="button" id="tryPractice" aria-haspopup="dialog" aria-controls="modal">试拼三段 <span aria-hidden="true">→</span></button>
     </li>
-    <li data-brief="keep" class="featurePick">
+    <li data-brief="keep" data-topic="pick" class="featurePick">
      <svg viewBox="0 0 40 40" aria-hidden="true">
       <path d="M7 14V7h7m12 0h7v7M7 26v7h7m12 0h7v-7"/>
       <circle cx="20" cy="20" r="9" fill="#efa451"/><circle cx="20" cy="20" r="3.4" fill="#9d5123"/>
@@ -300,15 +322,34 @@
 </dialog>
 <dialog id="modal" aria-labelledby="caption"><div class="line"><h2 id="caption"></h2><button id="close" aria-label="关闭">✕</button></div>
 <div id="how">
- <p class="firstStep">点「开始拼」，沿绿框拖动。先用下面两个按钮试试换段，练习不会改动作品。</p>
- <div id="practice" role="group" aria-label="单色练习">
-  <div class="line"><b>试拼三段</b><span id="practiceCount"></span><button id="practiceReset">重来</button></div>
-  <canvas id="practiceBoard" width="472" height="220" role="img" aria-label="单色练习图"></canvas>
-  <div class="practiceKeys">
-   <button id="practiceNext" aria-keyshortcuts="N">下一处 <kbd>N</kbd></button>
-   <button id="practicePlace" class="primary" aria-keyshortcuts="D"><span id="practiceAmount"></span> <kbd>D</kbd></button>
+ <p class="firstStep">点「开始拼」，沿绿框拖动。这里的练习不会改动作品。</p>
+ <div id="practice" role="group" aria-label="拼豆练习">
+  <div class="line">
+   <div class="practiceModes" role="group" aria-label="选择练习">
+    <button id="tryRows" aria-pressed="true" aria-controls="practiceRows">试拼三段</button>
+    <button id="tryColors" aria-pressed="false" aria-controls="practiceColors">取色查漏</button>
+   </div>
+   <button id="practiceReset">重来</button>
   </div>
-  <div id="practiceHint" role="status" aria-atomic="true"></div>
+  <div id="practiceRows" class="practicePanel">
+   <div id="practiceCount" class="practiceCount"></div>
+   <canvas id="practiceBoard" width="472" height="220" role="img" aria-label="单色练习图"></canvas>
+   <div class="practiceKeys">
+    <button id="practiceNext" aria-keyshortcuts="N">下一处 <kbd>N</kbd></button>
+    <button id="practicePlace" class="primary" aria-keyshortcuts="D"><span id="practiceAmount"></span> <kbd>D</kbd></button>
+   </div>
+   <div id="practiceHint" class="practiceHint" role="status" aria-atomic="true"></div>
+  </div>
+  <div id="practiceColors" class="practicePanel" hidden>
+   <div id="fishCount" class="practiceCount"></div>
+   <canvas id="fishBoard" width="768" height="408" role="img" tabindex="0" aria-label="小鱼取色练习" aria-describedby="fishHint" aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown I Enter N Shift+N"></canvas>
+   <div class="practiceKeys">
+    <button id="fishPick" aria-keyshortcuts="I">取色 <kbd>I</kbd></button>
+    <button id="fishFind" aria-keyshortcuts="Q" aria-pressed="false">找本色 <kbd>Q</kbd></button>
+    <button id="fishPlace" class="primary" aria-keyshortcuts="D">拼 1 颗 <kbd>D</kbd></button>
+   </div>
+   <div id="fishHint" class="practiceHint" role="status" aria-atomic="true"></div>
+  </div>
  </div>
  <details>
   <summary>绿框接下来会去哪儿？</summary>
@@ -342,7 +383,8 @@
   <summary>作品、图层与回看</summary>
   <p>从「作品库」换作品，或用图片生成单层拼图。「原画」用来对照，「成品」展示完整示范，「蓝图」标出本层颜色。</p>
   <p>选择图层时只显示到这一层。点「只看本层」可隐藏其他层。擦掉上层会露出下层。同一格在不同层各计一颗。拼豆和方块像素共用进度。</p>
-  <p>点「隐藏提示」查看已拼内容。拼完一层可点「回看这一步」，按 <kbd>N</kbd> 接着拼下一层。</p>
+  <p>按 <kbd>G</kbd> 或点「隐藏提示」查看已拼内容。再按一次，绿框或查漏时的黄框就会回来。隐藏时手拼了几颗，推荐框会从刚才那一笔接着走。</p>
+  <p>拼完一层可点「回看这一步」，按 <kbd>N</kbd> 接着拼下一层。</p>
   <p>点总进度旁的「回看作品」，拖动滑杆或按左右方向键逐层查看。按住画面看上一步，松开返回。导出当前画面 PNG 只包含拼到这一步的内容。</p>
  </details>
  <details>
@@ -442,20 +484,20 @@
  <p id="pictureStatus" role="status"></p>
  <div class="line"><button id="cancelPic" type="button">返回作品库</button><button class="primary" id="createArt" disabled>保存并开始</button></div>
 </form></dialog>
-<script src="程序/board.js?v=12"></script>
-<script src="程序/targets.js?v=12"></script>
-<script src="程序/view.js?v=11"></script>
-<script src="程序/surface.js?v=9"></script>
-<script src="程序/paint.js?v=10"></script>
-<script src="程序/inspection.js?v=11"></script>
-<script src="程序/controls.js?v=11"></script>
+<script src="程序/board.js?v=13"></script>
+<script src="程序/targets.js?v=13"></script>
+<script src="程序/view.js?v=12"></script>
+<script src="程序/surface.js?v=10"></script>
+<script src="程序/paint.js?v=11"></script>
+<script src="程序/inspection.js?v=12"></script>
+<script src="程序/controls.js?v=12"></script>
 <script src="程序/keyboard.js?v=9"></script>
-<script src="程序/guide.js?v=9"></script>
+<script src="程序/guide.js?v=10"></script>
 <script src="程序/output.js?v=9"></script>
 <script src="程序/library.js?v=9"></script>
 <script src="程序/picture.js?v=9"></script>
 <script src="程序/web.js?v=9"></script>
 <script src="程序/backups.js?v=10"></script>
 <script src="程序/session.js?v=9"></script>
-<script src="程序/updates.js?v=5"></script>
+<script src="程序/updates.js?v=6"></script>
 </body></html>

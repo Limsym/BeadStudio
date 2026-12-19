@@ -11,18 +11,22 @@
  padding:2px 4px;min-width:20px;font:600 12px/1.1 Consolas,monospace;text-align:center;border-radius:5px
 }
 #practice{padding:10px 14px 12px;border:1px solid #d5e5dd;background:#f1f7f3;border-radius:14px;margin-bottom:10px}
-#practice .line{gap:10px;justify-content:flex-start}
-#practice .line b{font-size:14px}
-#practiceCount{font-size:12px;color:#466663}
-#practiceReset{margin-left:auto;padding:6px 10px;color:var(--green);font-size:12px}
+#practice .line{gap:6px}
+.practiceModes{display:flex;gap:2px;padding:3px;background:#dfede6;border-radius:11px}
+.practiceModes button,#practiceReset{padding:6px 10px;color:var(--green);font-weight:600}
+.practiceModes button[aria-pressed=true]{background:var(--paper);color:#174542;box-shadow:0 1px 4px #134c3b20}
+.practiceCount{font-size:12px;color:#466663;text-align:center;margin:6px 0 1px}
 #practiceBoard{display:block;width:min(100%,232px);height:auto;margin:0 auto 12px}
-.practiceKeys{display:flex;gap:8px}
-.practiceKeys button{flex:1;padding:9px 5px;font-size:13px;font-weight:600}
-#practiceNext{background:var(--paper);border-color:#b9d5cb;color:var(--green)}
-#practiceNext:hover:enabled{background:#e3f1e9}
-#practicePlace kbd{background:transparent;color:white;border-color:#ffffff75}
-#practicePlace:focus-visible{outline-color:white}
-#practiceHint{margin-top:9px;font-size:12px;text-align:center;color:#385955;line-height:1.6}
+#fishBoard{display:block;width:min(100%,300px);height:auto;margin:0 auto 9px;touch-action:none;cursor:crosshair;user-select:none;-webkit-touch-callout:none}
+#fishBoard:focus-visible{outline:2px solid var(--green);outline-offset:1px;border-radius:6px}
+.practiceKeys{display:flex;gap:7px}
+.practiceKeys button{flex:1;padding:9px 4px;font-size:13px;font-weight:600}
+.practiceKeys button:not(.primary){background:var(--paper);border-color:#b9d5cb;color:var(--green)}
+.practiceKeys button:not(.primary):hover:enabled{background:#e3f1e9}
+#fishFind[aria-pressed=true]{background:#fff0c1;border-color:#dbac45;color:#714a09}
+#practice .primary kbd{background:transparent;color:white;border-color:#ffffff75}
+#practice .primary:focus-visible{outline-color:white}
+.practiceHint{margin-top:9px;font-size:12px;text-align:center;color:#385955;line-height:1.6}
 #how details{border-bottom:1px solid var(--edge)}
 #how details:last-child{border-bottom:0}
 #how summary{cursor:pointer;font-size:14px;font-weight:600;line-height:1.6;padding:12px 2px}
@@ -35,12 +39,31 @@
  #how{padding-inline:14px}
  #modal:has(#how:not([hidden]))>.line{padding:8px 10px 8px 15px}
  #practice{padding-inline:10px}
- #practiceHint{min-height:3.2em}
+ .practiceHint{min-height:3.2em}
  .shortcuts{font-size:12px}
 }
+@media(max-width:359px){
+ .practiceKeys{gap:4px}
+ .practiceKeys button{font-size:12px;padding-inline:2px}
+ .practiceModes button,#practiceReset{padding-inline:6px}
+}
+@media(max-width:309px){
+ #practiceColors kbd{display:none}
+}
 @media(max-height:510px) and (min-width:470px){
- #practice{display:grid;grid-template-columns:minmax(0,1fr) 126px;gap:3px 16px}
- #practice .line,#practiceHint{grid-column:1/-1;margin:0}
- #practiceBoard{margin:0;align-self:center}
- .practiceKeys{flex-direction:column;gap:5px}
+ .practicePanel{display:grid;grid-template-columns:minmax(0,1fr) 118px;gap:3px 14px;align-items:center}
+ .practiceCount,.practiceHint{grid-column:1/-1;margin:0}
+ #practiceBoard,#fishBoard{margin:0 auto}
+ .practiceKeys{flex-direction:column;gap:4px}
+ .practiceKeys button{padding-block:6px}
+}
+@media(max-height:430px) and (min-width:470px){
+ #modal:has(#how:not([hidden]))>.line{padding-block:3px}
+ #how{padding-inline:14px}
+ #how .firstStep{font-size:12px;line-height:1.4;margin:3px 0}
+ #practice{position:relative;padding:6px 10px;margin-bottom:6px}
+ .practiceModes button,#practiceReset,.practiceKeys button{padding-block:5px}
+ .practiceCount{position:absolute;right:72px;top:15px}
+ #fishBoard{max-width:clamp(210px,72dvh,270px)}
+ .practiceHint{min-height:1.6em}
 }

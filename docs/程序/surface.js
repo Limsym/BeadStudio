@@ -1,11 +1,12 @@
 // The artwork format reserves at most 128 colours. Use the upper bits for
 // appearance, so a paint pass can compare the composite, not just this layer.
 const tile={placed:0,lower:128,hint:256,muted:384,chart:512,checked:640,ghost:768,paper:896}
+function chartChecked(i){return m[i]&&filled[st]<steps[st]}
 function tileAt(i,guiding){
  if(mode===1)return tile.placed+finalGrid[i]
  const c=d[i]
  if(mode===2){
-  if(c!==255)return (m[i]&&filled[st]<steps[st]?tile.checked:tile.chart)+c
+  if(c!==255)return (chartChecked(i)?tile.checked:tile.chart)+c
   return solo?tile.paper:tile.ghost+topAt(i,st-1,false)
  }
  if(m[i])return tile.placed+c
