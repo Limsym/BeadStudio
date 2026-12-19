@@ -13,9 +13,9 @@ const scripts=['board','targets','view','surface','paint','inspection','controls
 
 // Exercise the site's classic scripts with a minimal DOM. Rendering and layout
 // are covered separately by the manual browser checks in the README.
-function studio(index=1){
+function studio(index=1,offline=false){
  const noop=()=>{}
- const nodes=new Map(),storage=new Map()
+ const nodes=new Map(),storage=new Map(),events={},navigator={}
  function element(){
   const pixels=(w,h)=>({data:new Uint8ClampedArray(4*w*h)})
   const context={fillRect:noop,strokeRect:noop,clearRect:noop,setTransform:noop,drawImage:noop,fillText:noop,
@@ -31,7 +31,7 @@ function studio(index=1){
    getContext:()=>context}
  }
  const context=vm.createContext({
-  art:{...structuredClone(art),reference:'data:image/png;base64,AA=='},index,atob,btoa,Image:class {},Option:class {},devicePixelRatio:1,location:{protocol:'https:'},
+  art:{...structuredClone(art),reference:'data:image/png;base64,AA=='},index,atob,btoa,Image:class {},Option:class {},devicePixelRatio:1,location:{protocol:offline?'file:':'https:'},
   document:{body:element(),addEventListener:noop,createElement:element,getElementById(id){
    if(!nodes.has(id)){
     const node=element()
@@ -42,7 +42,8 @@ function studio(index=1){
    }
    return nodes.get(id)
   }},
-  window:{addEventListener:noop},requestAnimationFrame:()=>1,cancelAnimationFrame:noop,setTimeout:()=>1,clearTimeout:noop,
+  navigator,events,window:{navigator,addEventListener:(name,fn)=>events[name]=fn},
+  requestAnimationFrame:()=>1,cancelAnimationFrame:noop,setTimeout:()=>1,clearTimeout:noop,
   localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)}
  })
  const run=code=>vm.runInContext(code,context)
@@ -1009,8 +1010,99 @@ test('one queued write commits the most recent strokes under a shared lock',()=>
   bulk(false);bulk(false)
  `)
  assert.ok(run('webDirty&&webWriting&&queue.length===1&&lastWebText===null'))
+ assert.ok(run('$("disk").dataset.state==="busy"&&$("disk").textContent.includes("正在保存")'))
+ assert.ok(run('const event={preventDefault(){this.blocked=true}};events.beforeunload(event);event.blocked'))
  run('queue.shift()()')
  assert.ok(run('!webWriting&&!webDirty&&decodeBook(lastWebText).works[workID].boards[key].placed===pack()'))
+ assert.ok(run('$("disk").dataset.state==="ok"&&$("disk").textContent.includes("已存浏览器")'))
+ assert.ok(run('event.blocked=false;events.beforeunload(event);!event.blocked'))
+})
+
+test('a rejected lock cannot replace a conflict warning or hide the recovery action',async()=>{
+ const run=studio()
+ run(`
+  let reject
+  navigator.locks={request:()=>new Promise((_,fail)=>{reject=fail})}
+  const waiting=saveWeb(true)
+  const remote=decodeBook(encodeBook()),bits=decode(pack())
+  bits[0]=1
+  remote.works[workID].boards[key].placed=encode(bits)
+  localStorage.setItem(webKey,JSON.stringify(remote))
+  events.storage({key:webKey})
+ `)
+ await run('reject(Error("cancelled"));waiting')
+ assert.ok(run('webBlocked&&webDirty&&!webWriting&&!$("refreshBook").hidden&&$("retryWrite").hidden'))
+ assert.ok(run('$("saveWarning").textContent.startsWith(changedElsewhere)&&localStorage.getItem(webKey)===JSON.stringify(remote)'))
+})
+
+test('failure to start a web lock is recoverable with the same marks',async()=>{
+ const run=studio()
+ run('loading=false;navigator.locks={request(){throw Error("not available")}};bulk(false)')
+ assert.ok(run('webDirty&&!webWriting&&!$("retryWrite").hidden&&$("disk").dataset.state==="bad"'))
+ await run('delete navigator.locks;$("retryWrite").onclick()')
+ assert.ok(run('!webDirty&&$("disk").dataset.state==="ok"&&decodeBook(lastWebText).works[workID].boards[key].placed===pack()'))
+})
+
+function fileStudio(){
+ const run=studio(0,true)
+ run(`
+  let diskProgress=lastText=encodeBook(),attempts=0,writes=0,aborts=0,permission="granted"
+  let fail=false,interrupt=false,queued
+  rootDir={requestPermission:async()=>permission}
+  navigator.locks={request(_,fn){attempts++;return queued=Promise.resolve().then(fn)}}
+  handle={
+   getFile:async()=>({size:diskProgress.length,text:async()=>diskProgress}),
+   async createWritable({mode}){
+    if(mode!=="exclusive")throw Error()
+    if(interrupt==="open")diskProgress+=" "
+    let text
+    return {
+     async write(data){if(fail)throw Error("test failure");text=data;if(interrupt==="write")diskProgress+=" "},
+     async close(){writes++;diskProgress=text;if(interrupt==="verify")diskProgress+=" "},
+     async abort(){aborts++}
+    }
+   }
+  }
+  loading=false
+ `)
+ return run
+}
+
+test('offline writes retain queued changes on failure, with a backup and retry in focus mode',async()=>{
+ const run=fileStudio()
+ run('setMode(3);setExpanded(true);fail=true;bulk(false);bulk(false)')
+ assert.ok(run('busy&&$("disk").dataset.state==="busy"&&pending===encodeBook()'))
+ await run('queued.catch(()=>{})')
+ assert.ok(run('aborts===1&&!busy&&pending&&diskProgress===lastText&&!$("retryWrite").hidden'))
+ assert.ok(run('$("disk").click();$("modal").open&&!$("manage").hidden&&!$("saveWarning").hidden'))
+ await run('fail=false;$("retryWrite").onclick()')
+ assert.ok(run('!busy&&!pending&&!fileBlocked&&writes===1&&diskProgress===encodeBook()&&$("disk").dataset.state==="ok"'))
+})
+
+test('an external file change pauses writes through more strokes, undo and denied permission',async()=>{
+ const run=fileStudio()
+ run('interrupt="open";bulk(false)')
+ await run('queued.catch(()=>{})')
+ assert.ok(run('fileBlocked&&pending&&writes===0&&aborts===1&&attempts===1'))
+ run('interrupt=false;const other=diskProgress;bulk(false);rewind(historyBack,forward)')
+ assert.ok(run('attempts===1&&pending===encodeBook()&&diskProgress===other'))
+ await run('permission="denied";$("retryWrite").onclick()')
+ assert.ok(run('fileBlocked&&attempts===1&&$("saveWarning").textContent.includes(fileChanged)'))
+ await run('permission="granted";pending=lastText;$("retryWrite").onclick()')
+ assert.ok(run('attempts===2&&fileBlocked&&pending&&diskProgress===other&&writes===0'))
+ await run('diskProgress=lastText;save();$("retryWrite").onclick()')
+ assert.ok(run('!fileBlocked&&!pending&&writes===1&&diskProgress===encodeBook()'))
+})
+
+test('offline writes recheck the file after staging and again after replacement',async()=>{
+ for(const phase of ['write','verify']){
+  const run=fileStudio()
+  run('interrupt="'+phase+'";bulk(false)')
+  await run('queued.catch(()=>{})')
+  assert.ok(run('fileBlocked&&pending&&$("disk").dataset.state==="bad"'))
+  if(phase==='write')assert.ok(run('aborts===1&&writes===0&&diskProgress===lastText+" "'))
+  else assert.ok(run('writes===1&&lastError===verificationFailed&&diskProgress===pending+" "'))
+ }
 })
 
 test('a portable backup round trip restores only the chosen sizes and can be reverted',()=>{

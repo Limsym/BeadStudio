@@ -92,6 +92,7 @@ section{flex:1;min-width:0}
 #percent,#total{white-space:nowrap}
 #left .summary small{font-size:11px}
 #review{font-size:12px;color:var(--green);font-weight:bold;padding:3px 6px;background:var(--soft)}
+#saveState{color:#235c56;background:#edf5f1;border-radius:8px;padding:10px}
 #saveWarning{background:#fff0e8;color:#933b2a;border-radius:8px;padding:10px}
 #viewer{
  width:min(760px,96vw);max-width:none;max-height:96dvh;
@@ -238,7 +239,7 @@ label.importLine:hover{background:var(--soft)}
  .importLine{font-size:12px;padding-inline:2px}
  .fileGrid{gap:6px}
 }
-#disk{border:1px solid #e4ceb1;background:#fff3e1;color:#875220;font-weight:600}#disk[data-state=ok],.accent{color:#116a65;background:#e1f5ec;border-color:#bedacf}#disk[data-state=bad],#message{color:#a03a29;background:#fff0e8}#linker{width:396px;padding:27px}#linker .tag{color:var(--green);font-size:12px;letter-spacing:1px;font-weight:bold}#linker .folder{padding:12px;background:#f3f5f0;border-radius:10px;line-height:2.2;margin-bottom:18px}#linker .folder div{padding-inline:8px;border-radius:6px}.accent{font-weight:bold}#linker .fine{color:#647774;font-size:12px;margin:14px 0 0}#message:empty{display:none}#message{padding:8px}#choose,#back{width:100%;margin-top:6px;background:#f2f6f2}
+#disk{border:1px solid #e4ceb1;background:#fff3e1;color:#875220;font-weight:600}#disk[data-state=ok],.accent{color:#116a65;background:#e1f5ec;border-color:#bedacf}#disk[data-state=bad],#message{color:#a03a29;background:#fff0e8}#linker{width:396px;padding:27px}#linker .tag{color:var(--green);font-size:12px;letter-spacing:1px;font-weight:bold}#linker .folder{padding:12px;background:#f3f5f0;border-radius:10px;line-height:2.2;margin-bottom:18px}#linker .folder div{padding-inline:8px;border-radius:6px}.accent{font-weight:bold}#linker .fine{color:#647774;font-size:12px;margin:14px 0 0}#message:empty{display:none}#message{padding:8px}#choose{width:100%;margin-top:6px;background:#f2f6f2}
 
 body:not(.connected) main,body:not(.connected) header{visibility:hidden}body:not(.connected){background:radial-gradient(#cadbd5 1px,transparent 1px) 0 0/16px 16px,#e9f1eb}
 #linker::backdrop{background:#224c4608}#linker{width:min(434px,93vw);box-shadow:0 20px 80px #203b3930;padding:25px 30px}#landscape{width:calc(100% + 60px);display:block;margin:-25px -30px 21px}

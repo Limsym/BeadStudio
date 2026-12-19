@@ -1,8 +1,21 @@
 const format='bead-library-1',rw={mode:'readwrite'},linker=$('linker'),where=location.pathname
 let handle=null,previous=null,lastText='',pending='',busy=false,loading=true,ready=false,initing=false
+function saveIndicator(state,label,detail){
+ const disk=$('disk')
+ disk.dataset.state=state;disk.textContent=label;disk.title=detail
+ disk.setAttribute('aria-busy',state==='busy')
+ $('saveState').textContent=detail
+ $('saveState').hidden=state==='bad'
+}
 function statusFile(state,title){
- $('disk').dataset.state=state;$('disk').textContent=title
+ const detail=state==='ok'?'已写入工坊文件夹的「进度.json」，可以复制整个文件夹。':
+  state==='bad'?lastError:'正在写入「进度.json」，请稍等再关闭网页或复制文件夹。'
+ saveIndicator(state,title,detail)
  $('saved').textContent=state==='ok'?'文件已保存':state==='bad'?'未写入':'保存中…'
+ $('saveWarning').hidden=state!=='bad'
+ $('saveWarning').textContent=state==='bad'?lastError:''
+ $('retryWrite').hidden=state!=='bad'
+ $('retryWrite').textContent=fileBlocked?'重新检查文件':'重试保存'
 }
 
 function encodeBook(){return JSON.stringify(book)}
@@ -38,50 +51,69 @@ function save(viewOnly=false){
  }
  if(!handle)return
  pending=encodeBook()
- statusFile('busy','正在写入…')
- flush()
+ // Keep collecting the latest local work after a conflict, without asking
+ // for the same failed write on every stroke. A retry checks the file again.
+ if(!fileBlocked)flush()
 }
 async function readFile(f){
  let a=await f.getFile()
  if(a.size>64000000||a.size<32)throw Error('文件大小异常，未修改。请重新选择工坊文件夹。')
  return await a.text()
 }
-let lastError=''
+let lastError='',fileBlocked=false
+const fileChanged='磁盘进度已被别处修改。为避免覆盖，已暂停写入。请先下载本页的完整备份，再重新打开工坊。'
+const verificationFailed='写入后文件内容不一致，已暂停写入。请先下载本页的完整备份，再检查磁盘文件。'
+function fileFailed(error){
+ lastError=error?.message&&/[\u4e00-\u9fff]/.test(error.message)?error.message:'写入未完成。请检查文件位置和写入权限，可重试保存或先下载备份。'
+ if(lastError===fileChanged||lastError===verificationFailed)fileBlocked=true
+ else if(fileBlocked)lastError+=' '+fileChanged
+ statusFile('bad',fileBlocked?'有冲突 · 备份':'未保存 · 重试')
+ note(fileBlocked?'磁盘进度有变化，请先备份':'未写入文件，点保存状态重试')
+}
 async function flush(){
- if(busy||!handle)return
+ if(busy||!handle||!pending)return
  busy=true
+ statusFile('busy','正在写入文件')
  try{
   while(pending){
    let data=pending
-   if(data!==lastText){
+   if(data!==lastText||fileBlocked){
     await navigator.locks.request('bead-book-write',async()=>{
       let now=await readFile(handle)
-      if(now!==lastText&&now!==data)throw Error('磁盘进度已被别处修改。已停止写入，以免覆盖。请先用「存档与导出」备份当前尺寸，再重新打开网页。')
+      if(now!==lastText&&now!==data)throw Error(fileChanged)
       if(now!==data){
        let stream=await handle.createWritable({mode:'exclusive'})
        try{
-        if(await readFile(handle)!==now)throw Error('文件已更新，请先备份当前尺寸，再重新打开网页。')
-        await stream.write(data);await stream.close()
+        await stream.write(data)
+        // The stream stages changes until close(). Check the original
+        // after staging, including edits made during a long write.
+        if(await readFile(handle)!==now)throw Error(fileChanged)
+        await stream.close()
        }catch(e){try{await stream.abort()}catch{}throw e}
-       if(await readFile(handle)!==data)throw Error('写入后校验未通过，暂时不要复制文件夹。')
+       if(await readFile(handle)!==data)throw Error(verificationFailed)
       }
     })
     lastText=data
    }
    if(data===pending)pending=''
   }
-  lastError='';statusFile('ok','✓ 已写入文件')
- }catch(e){
-  lastError=e.message&&/[\u4e00-\u9fff]/.test(e.message)?e.message:'写入未完成，请检查文件是否被移动、锁定或失去权限。点上方按钮重试，或先导出单尺寸备份。'
-  statusFile('bad','未保存 · 重试');note('未写入文件，请点顶部重试')
- }finally{busy=false}
+  lastError='';fileBlocked=false;statusFile('ok','✓ 已写入文件')
+ }catch(e){fileFailed(e)}finally{busy=false}
+}
+async function retryFile(){
+ if(!pending||!rootDir||busy||initing)return
+ initing=true;$('retryWrite').disabled=true
+ try{
+  if(await rootDir.requestPermission(rw)!=='granted')throw Error('未取得写入权限，请先下载备份。')
+  await flush()
+ }catch(e){fileFailed(e)}
+ finally{initing=false;$('retryWrite').disabled=false}
 }
 function showLink(){
  if(!linker.open)linker.showModal()
- $('back').hidden=!ready
- $('choose').hidden=!previous||ready
+ $('choose').hidden=!previous
  $('attach').hidden=false
- $('attach').textContent=ready?'重试写入':previous?'继续上次的工坊':'选择工坊文件夹'
+ $('attach').textContent=previous?'继续上次的工坊':'选择工坊文件夹'
 }
 async function connect(f,auto=false){
  let permission=await f.queryPermission(rw)
@@ -116,14 +148,9 @@ async function connect(f,auto=false){
  $('layers').children[st-1].scrollIntoView({block:'nearest',inline:'nearest'})
 }
 async function openFile(other=false){
- if(initing)return
+ if(initing||ready)return
  initing=true;tell('')
  try{
-  if(ready){
-   if(await rootDir.requestPermission(rw)==='granted'){await flush();if(!pending)linker.close();else tell(lastError)}
-   else tell('未取得保存权限，请先备份当前尺寸。')
-   return
-  }
   let f=other?null:previous
   if(!f){
    f=await window.showDirectoryPicker({id:'bead-studio',mode:'readwrite'})
@@ -134,12 +161,9 @@ async function openFile(other=false){
 }
 $('attach').onclick=()=>openFile()
 $('choose').onclick=()=>openFile(true)
-$('back').onclick=()=>linker.close()
 linker.oncancel=e=>{if(!ready)e.preventDefault()}
-$('disk').onclick=()=>{
- if(pending&&!busy){showLink();tell(lastError);return}
- note(busy?'请等写入完成再复制':'已保存到 '+handle.name+'，可以复制整个文件夹')
-}
+$('disk').onclick=()=>{if(ready&&ART)dialog(false)}
+$('retryWrite').onclick=()=>online?saveWeb():retryFile()
 window.addEventListener('beforeunload',e=>{if(pending||busy||webDirty){e.preventDefault();e.returnValue=true}})
 async function acceptDrop(e){
  e.preventDefault()

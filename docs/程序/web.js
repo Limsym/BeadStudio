@@ -34,10 +34,11 @@ const changedElsewhere='另一标签页已更新当前画板。为防止覆盖�
 const storageUnavailable='浏览器未能保存进度。请先导出进度 JSON，再检查站点存储权限和剩余空间。'
 function webStatus(reason=''){
  const conflict=reason===changedElsewhere
- $('disk').dataset.state=reason?'bad':'ok'
- $('disk').textContent=conflict&&!webDirty?'有新进度':reason?'未保存 · 备份':'✓ 已存浏览器'
- $('disk').title=reason||'进度保存在当前浏览器。点此备份或导出。'
- $('saved').textContent=reason?'已暂停':'自动保存'
+ const state=reason?'bad':webWriting?'busy':'ok'
+ const label=conflict&&!webDirty?'有新进度':reason?'未保存 · 备份':webWriting?'正在保存进度':'✓ 已存浏览器'
+ const detail=reason||(webWriting?'正在保存到当前浏览器，请稍等再关闭网页。':'进度保存在当前浏览器。换设备前请下载完整备份。')
+ saveIndicator(state,label,detail)
+ $('saved').textContent=reason?'已暂停':webWriting?'保存中…':'自动保存'
  $('saveWarning').textContent=reason+(conflict?(webDirty?' 请先导出本页进度，再载入最新记录。':' 载入最新记录后可继续拼制。'):'')
  $('saveWarning').hidden=!reason
  $('refreshBook').hidden=!conflict
@@ -97,7 +98,7 @@ function commitWeb(){
   webStatus()
  }catch{webStatus(storageUnavailable)}
 }
-function saveWeb(changed=false){
+async function saveWeb(changed=false){
  webDirty||=changed
  if(webBlocked){
   if(changed&&!$('refreshBook').hidden)webStatus(changedElsewhere)
@@ -105,16 +106,22 @@ function saveWeb(changed=false){
  }
  // Serialize the read/compare/write sequence across browser tabs. A queued
  // write uses the latest in-memory book, even after another quick stroke.
- const locks=window.navigator?.locks
- if(!locks){commitWeb();return}
  if(webWriting)return
- webWriting=true
- locks.request('BeadStudio:online:write',()=>{
+ try{
+  const locks=window.navigator?.locks
+  if(!locks){commitWeb();return}
+  webWriting=true
+  webStatus()
+  await locks.request('BeadStudio:online:write',()=>{
+   webWriting=false
+   commitWeb()
+  })
+ }catch{
   webWriting=false
-  commitWeb()
- }).catch(()=>{webWriting=false;webStatus(storageUnavailable)})
+  // A storage event may already have reported a conflict while we waited.
+  if(!webBlocked)webStatus(storageUnavailable)
+ }
 }
-$('retryWrite').onclick=()=>saveWeb()
 $('refreshBook').onclick=()=>{
  if(webDirty&&!confirm('载入将放弃本页未保存的修改。请先导出进度 JSON。确定已备份并载入最新记录吗？'))return
  webDirty=false
@@ -147,7 +154,6 @@ async function webStart(){
  linker.querySelector('.fine').textContent='图片制版和进度保存在当前浏览器。'
  $('attach').hidden=true;linker.showModal()
  $('linker').oncancel=e=>e.preventDefault()
- $('disk').onclick=()=>dialog(false)
  $('galleryHint').textContent='作品和进度保存在当前浏览器，只在本机处理。可导入作品包或完整备份。'
  $('reload').textContent='导入作品包'
  $('reload').onclick=()=>$('packFile').click()

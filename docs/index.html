@@ -174,11 +174,12 @@
 <p>切到「填充」，移到待拼格或用手指按住，先看轮廓和颗数。松开可填满上下左右相连的同色空格。「含画外」表示会填到当前视野外。移出轮廓再松开，或按 Esc 取消。按 N 按块定位，每块只停一次。</p>「填满本色」补齐本层所选颜色，「填满本层」补齐整层。每次填充可一步撤销。
 <h3>04　看全图，找细节</h3>点「视野」选择定位倍率。鼠标在全图下也能直接拼。桌面左下角的 5 × 5 细节窗用深色四角标出鼠标位置，绿框标出推荐段。右键点格子取色，右键拖动或按住空格拖动平移。用滚轮或双指缩放，放大后也可拖动缩略图。点「全图」查看构图，再点「返回细节」接着拼。<p>点「找本色」，亮框标出本层待拼的同色格，黄框标出推荐段。目标在画面外时，点方向提示可按原倍率移过去。</p>
 <p>想让画面大一点，点缩放键旁的展开按钮或按 X 进入专注拼制。色卡、定位、撤销和保存状态仍然可用。点收起按钮或按 Esc 返回。</p>
-<h3>05　检查自己的作品</h3>「拼豆」与「方块像素」共用同一份进度。点「隐藏提示」可单独看进度。「成品」展示完整示范。点总进度旁的「回看作品」，可逐层查看自己已拼的部分并导出当前画面。
+<h3>05　检查自己的作品</h3>「拼豆」与「方块像素」共用同一份进度。点「隐藏提示」可单独看进度。「成品」展示完整示范。点总进度旁的「回看作品」，可导出当前画面。拼过两层后，拖动滑杆或按左右方向键逐层查看，自动跳过空层。
 <h3>常用快捷键</h3>按 B 单色、A 跟色、F 填充、E 擦除、V 移动。按 D 拼当前段、N 定位下一处。按 I 取色、Q 找本色、[ 和 ] 切换待拼色。按 G 开关提示、0 在全图和细节之间切换。按 Ctrl+Z 撤销，Ctrl+Y 重做。
-<h3>06　下次接着拼</h3><span id="whereSaved">进度按作品和尺寸分别记录在「进度.json」。等到顶部显示「已写入文件」就可以复制整个文件夹。在另一台设备上打开网页后，选择复制过去的工坊文件夹。请只在一处编辑，避免两个副本进度不同。也能导入旧版 JSON，已完成层会自动补全。</span>色号为作品专用，未匹配实体拼豆品牌。
+<h3>06　下次接着拼</h3>点保存状态可查看进度存在哪里，或下载备份。<span id="whereSaved">进度按作品和尺寸分别记录在「进度.json」。等到顶部显示「已写入文件」就可以复制整个文件夹。在另一台设备上打开网页后，选择复制过去的工坊文件夹。请只在一处编辑，避免两个副本进度不同。也能导入旧版 JSON，已完成层会自动补全。</span>色号为作品专用，未匹配实体拼豆品牌。
 </div>
 <div id="manage">
+ <p id="saveState" role="status" hidden></p>
  <p id="saveWarning" role="alert" hidden></p>
  <button id="retryWrite" hidden>重试保存</button>
  <button id="refreshBook" hidden>载入最新进度</button>
@@ -217,7 +218,7 @@
 <dialog id="linker" aria-labelledby="linktitle"><canvas id="landscape" width="768" height="210"></canvas>
 <div class="tag">拼豆工坊　 /　 离线作品库</div><h2 id="linktitle">打开你的工坊</h2>
 <p id="linkdesc">把包含此网页的 <b>拼豆工坊</b> 文件夹拖到这里，或点下方按钮选择。授权后可以读取作品、添加图纸和自动保存进度。</p>
-<p id="message" role="status"></p><button id="attach" class="primary">选择工坊文件夹</button><button id="choose" hidden>选择另一个工坊</button><button id="back" hidden>返回拼板</button>
+<p id="message" role="status"></p><button id="attach" class="primary">选择工坊文件夹</button><button id="choose" hidden>选择另一个工坊</button>
 <p class="fine">换设备时请复制整个工坊文件夹。所有数据留在本机。</p></dialog>
 <dialog id="shelf"><div class="line"><h2>我的作品库</h2><button id="dismiss">关闭　✕</button></div>
 <p id="galleryHint">每幅作品单独保存。把 .bead.json 放入「作品」文件夹后，点「刷新」即可添加。</p>
@@ -240,8 +241,8 @@
 <script src="程序/output.js?v=9"></script>
 <script src="程序/library.js?v=6"></script>
 <script src="程序/picture.js?v=6"></script>
-<script src="程序/web.js?v=6"></script>
+<script src="程序/web.js?v=9"></script>
 <script src="程序/backups.js?v=6"></script>
-<script src="程序/session.js?v=5"></script>
+<script src="程序/session.js?v=9"></script>
 <script src="程序/updates.js?v=1"></script>
 </body></html>
