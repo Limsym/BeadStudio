@@ -71,8 +71,9 @@ function articleTree(start){
    const parentElement={previousElementSibling:{textContent}}
    for(const [,attrs,body] of rows.matchAll(/<li data-brief([^>]*)>([\s\S]*?)<\/li>/g)){
     const keep=attrs.startsWith('="keep"')
-    items.push({keep,dataset:{brief:keep?'keep':''},parentElement,closest:()=>article,
-     cloneNode:()=>({body,practice:body.includes('id="tryPractice"')?{}:null})})
+    const topic=attrs.match(/data-topic="([^"]+)"/)?.[1]
+    items.push({keep,dataset:{brief:keep?'keep':'',topic},parentElement,closest:()=>article,
+     cloneNode:()=>({body,practice:body.includes('id="tryPractice"')?{}:null,fish:body.includes('id="tryFish"')?{}:null})})
    }
   }
   return article
@@ -94,15 +95,16 @@ function launch({release=current,local=storage(),session=storage(),ready=true,ha
    classList:{add:c=>classes.add(c),remove:c=>classes.delete(c),
     toggle:(c,on)=>on?classes.add(c):classes.delete(c),contains:c=>classes.has(c)}}
  }
- const list=nodes.releaseList,original=nodes.tryPractice
+ const list=nodes.releaseList,original=nodes.tryPractice,fish=nodes.tryFish
  list.children=articles
  list.querySelector=()=>articles[0]||{dataset:{release},querySelectorAll:()=>[]}
  list.querySelectorAll=selector=>selector==='article+article li[data-brief="keep"]'?
   articles.slice(1).flatMap(a=>a.items.filter(i=>i.keep)):[]
  list.replaceChildren=(...children)=>{
   list.children=children
-  nodes.tryPractice=children[0].dataset?original:
-   children[0].children.flatMap(c=>c.children||[]).find(i=>i.practice)?.practice
+  const copy=children[0].dataset?null:children[0].children.flatMap(c=>c.children||[])
+  nodes.tryPractice=copy?copy.find(i=>i.practice)?.practice:original
+  nodes.tryFish=copy?copy.find(i=>i.fish)?.fish:fish
  }
  nodes.disk.dataset.state=bad?'bad':'ok'
  const popup=nodes.updates,location={hash,pathname:'/BeadStudio/',search:'?keep=1'}
@@ -321,6 +323,37 @@ test('the zoom fix follows missed controls and is the sole notice for an up-to-d
   n.allUpdates.onclick()
   assert.deepEqual(n.releaseList.children,articles)
   p.popup.close()
+  assert.equal(launch({articles,local}).opens(),0)
+ }
+})
+
+test('the fish lesson replaces the missed pick tip, keeping both practice links working after expansion',()=>{
+ const articles=articleTree('2026122007')
+ for(const since of ['2026121903','2026122001','2026122006']){
+  const local=storage()
+  local.setItem(key,since)
+  const page=launch({articles,local}),n=page.nodes
+  const items=n.releaseList.children[0].children.filter(c=>c.tag==='ul').flatMap(c=>c.children.map(i=>i.body))
+  assert.equal(items.length,since==='2026121903'?4:since==='2026122001'?3:2)
+  assert.match(items[0],/小鱼练习取色和查漏[\s\S]*<kbd>I<.*长按.*<kbd>Q<.*<kbd>D<.*不会改动作品/)
+  assert.match(items.at(-1),/图纸边缘.*Shift.*偏一行/)
+  assert.equal(items.filter(s=>s.includes('<kbd>I</kbd>')).length,1)
+  assert.equal(!!n.tryPractice,since==='2026121903')
+  if(n.tryPractice)assert.match(items[1],/一键拼好绿框/)
+  if(since<'2026122003')assert.match(items.at(-2),/看懂下一处/)
+  const steps=[]
+  n.help.click=()=>{assert.ok(!page.popup.open);steps.push('help')}
+  n.tryColors.click=()=>steps.push('colors')
+  const link=n.tryFish
+  link.onclick()
+  assert.deepEqual(steps,['help','colors'])
+  assert.deepEqual(n.releaseList.children,articles)
+  n.openUpdates.onclick()
+  assert.notEqual(n.tryFish,link)
+  n.tryPractice.onclick()
+  n.openUpdates.onclick()
+  n.tryFish.onclick()
+  assert.deepEqual(steps,['help','colors','help','help','colors'])
   assert.equal(launch({articles,local}).opens(),0)
  }
 })

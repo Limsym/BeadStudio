@@ -417,6 +417,16 @@ function closeupHint(center,target){
  if(touch&&scale<10)return '轻点放大'
  return tool===1?'拖动自动跟色':'拖动连拼'
 }
+function pointerBrackets(g,x,y,r){
+ g.beginPath()
+ for(const dx of [-1,1])for(const dy of [-1,1]){
+  g.moveTo(x+dx*r*8/17,y+dy*r)
+  g.lineTo(x+dx*r,y+dy*r)
+  g.lineTo(x+dx*r,y+dy*r*8/17)
+ }
+ g.strokeStyle='white';g.lineWidth=r*7/17;g.stroke()
+ g.strokeStyle='#163143';g.lineWidth=r*3.5/17;g.stroke()
+}
 function drawCloseup(preview){
  const center=detailIndex(preview),column=center%w,row=Math.floor(center/w)
  const g=$('closeup').getContext('2d'),size=44
@@ -456,16 +466,7 @@ function drawCloseup(preview){
  }
  // Brackets show the actual pointer, even when the previous bead is still
  // under the mouse and the recommended run has moved to another row.
- if(hover>=0&&!preview){
-  g.beginPath()
-  for(const dx of [-1,1])for(const dy of [-1,1]){
-   g.moveTo(110+dx*8,110+dy*17)
-   g.lineTo(110+dx*17,110+dy*17)
-   g.lineTo(110+dx*17,110+dy*8)
-  }
-  g.strokeStyle='white';g.lineWidth=7;g.stroke()
-  g.strokeStyle='#163143';g.lineWidth=3.5;g.stroke()
- }
+ if(hover>=0&&!preview)pointerBrackets(g,110,110,17)
  const c=d[center],empty=c===255,placed=m[center]
  const span=(hover<0||preview)&&target&&target[0]!==target[1]
  const columns=span?(target[0]%w+1)+'–'+(target[1]%w+1):column+1

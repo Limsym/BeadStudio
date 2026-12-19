@@ -75,7 +75,7 @@ function selectWork(a){
  load(index<0?a.defaultSize:index);bounds()
 }
 const shadowRGB=[31,26,35]
-function drawBead(g,c,x,y,size){
+function drawBead(g,c,x,y,size,colors=css,tones=paletteRGB){
  // Draw once at the target sprite size so small beads keep a readable rim.
  g.save()
  g.translate(x+size/2,y+size/2);g.scale(size/72,size/72)
@@ -86,10 +86,10 @@ function drawBead(g,c,x,y,size){
   return gradient
  }
  function tone(amount){
-  return 'rgb('+paletteRGB[c].map((v,i)=>Math.round(v*amount+shadowRGB[i]*(1-amount))).join(',')+')'
+  return 'rgb('+tones[c].map((v,i)=>Math.round(v*amount+shadowRGB[i]*(1-amount))).join(',')+')'
  }
  disk(35.3,tone(.49))
- disk(34,css[c])
+ disk(34,colors[c])
  disk(34,shade(-18,-29,18,30,[[0,'#ffffff8f'],[.2,'#ffffff19'],[.53,'#ffffff00'],[.78,'#2d101710'],[1,'#230e237f']]))
  g.beginPath();g.arc(0,0,30,3.6,4.7)
  g.lineCap='round';g.lineWidth=2;g.strokeStyle='#ffffff42';g.stroke()

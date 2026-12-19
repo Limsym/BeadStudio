@@ -174,12 +174,12 @@ function regionCount(area){
 
 // Measure edge to edge, so the row directly below a long run is one cell
 // away even if its centre is far away. Break ties along the row, then down.
-function nearestRun(runs,from){
- const left=from?from[0]%w:cx-.5,right=from?from[1]%w:left
- const row=from?Math.floor(from[0]/w):cy-.5
+function nearestRun(runs,from,width=w){
+ const left=from?from[0]%width:cx-.5,right=from?from[1]%width:left
+ const row=from?Math.floor(from[0]/width):cy-.5
  let best=null,distance=Infinity,bias=Infinity,offset=Infinity
  for(const run of runs){
-  const [i,j]=run,x=i%w,end=j%w,dy=Math.floor(i/w)-row
+  const [i,j]=run,x=i%width,end=j%width,dy=Math.floor(i/width)-row
   const dx=Math.max(0,x-right,left-end),dist=dx*dx+dy*dy
   const order=dy===0?0:dy>0?1:2
   const shift=Math.abs(x+end-left-right)
@@ -440,7 +440,12 @@ function previousSpot(){
  tour=outsideTarget=splitFrame=null
  if(sameViewport(stop)){
   cx=stop.cx;cy=stop.cy;anchored=stop.anchored;focus=target;hover=-1
- }else showTarget(target,true)
+ }else{
+  // A rapid N then Shift+N can arrive before the zoomed view has
+  // reached the board edge. Test visibility against the clamped camera.
+  positionBoard()
+  showTarget(target,true)
+ }
  restoreSequence(stop)
  if(tour&&target!==stop.focus)tour.seen.fill(0,stop.focus[0],stop.focus[1]+1)
  boardNote('已返回 · '+(Math.floor(focus[0]/w)+1)+' 行 '+(focus[0]%w+1)+' 列')

@@ -33,10 +33,18 @@
   if(!items.length)return false
   const categories=['新功能','体验改进','Bug 修复']
   const category=item=>item.parentElement.previousElementSibling.textContent.trim()
+  const topics=new Set(items.map(item=>item.dataset.topic))
   // Choose the most useful missed controls before capping the digest.
-  // Stable sort keeps publication order within a category.
+  // The newest example replaces an older explanation of the same shortcut.
   const extra=[...list.querySelectorAll('article+article li[data-brief="keep"]')]
    .filter(item=>item.closest('article').dataset.release>since)
+   .filter(item=>{
+    const topic=item.dataset.topic
+    if(!topic)return true
+    if(topics.has(topic))return false
+    topics.add(topic)
+    return true
+   })
    .sort((a,b)=>categories.indexOf(category(a))-categories.indexOf(category(b)))
    .slice(0,Math.max(0,4-items.length))
   items.push(...extra)
@@ -73,6 +81,8 @@
   $('allUpdates').hidden=!brief
   const practice=$('tryPractice')
   if(practice)practice.onclick=()=>{dialog.close();$('help').click()}
+  const fish=$('tryFish')
+  if(fish)fish.onclick=()=>{dialog.close();$('help').click();$('tryColors').click()}
   if(!dialog.open)dialog.showModal()
   list.scrollTop=0
   $('updatesTitle').focus({preventScroll:true})
