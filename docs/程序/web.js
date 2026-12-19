@@ -175,10 +175,6 @@ async function personalArt(){
  return result
 }
 let webRemainder=null
-async function addWebArt(a){
- await storeArtwork(a)
- selectWork(a);$('shelf').close()
-}
 async function webStart(){
  $('linktitle').textContent='正在打开拼豆工坊'
  $('linkdesc').textContent='正在读取图纸和本机进度…'
@@ -191,13 +187,16 @@ async function webStart(){
  $('reload').onclick=()=>$('packFile').click()
  $('packFile').onchange=async e=>{
   let file=e.target.files[0];e.target.value='';if(!file)return
+  const current=shelfTask()
   try{
    const value=await readBackupFile(file)
-   if(!$('shelf').open)return
+   if(!current())return
    if(value.format===backupFormat){previewRestore(value);return}
-   await addWebArt(value);note('已加入本机作品库')
+   await storeArtwork(value)
+   if(!current()){if($('shelf').open)tiles();return}
+   selectWork(value);$('shelf').close();note('已加入本机作品库')
   }
-  catch(err){msg('未添加作品，请检查文件格式、重复编号或浏览器存储权限。')}
+  catch(err){if(current())msg('未添加作品，请检查文件格式、重复编号或浏览器存储权限。')}
  }
  $('whereSaved').textContent='网页版按作品和尺寸自动保存在当前浏览器。清除站点数据或换设备前，在「存档与导出」下载完整备份。新设备点「导入备份」并勾选要恢复的尺寸。也可导入原来的单尺寸 JSON。'
  try{

@@ -127,6 +127,82 @@ test('preview settings do not encode a JPEG until a valid picture is saved',asyn
  assert.ok(run('ART===savedArt&&ART.title==="试拼"&&encodes===1&&w===192&&h===128&&!photo&&!draft'))
 })
 
+function pictureMaker(){
+ const run=studio()
+ run(`
+  crypto={randomUUID:()=>'test-1'}
+  let reads={},closed=0
+  createImageBitmap=f=>new Promise((resolve,reject)=>reads[f.name]={
+   ok:(width=300,height=200)=>resolve({width,height,close:()=>closed++}),fail:reject
+  })
+  function pictureInput(name){
+   const input={files:[{name,type:'image/png',size:1200}]}
+   const pending=$('picture').onchange({target:input})
+   if(input.value!=='')throw Error('cannot reselect the same file')
+   return pending
+  }
+  $('library').click();$('length').value=64;$('limit').value=16
+ `)
+ return run
+}
+
+test('only the latest photo can display a preview, including after closing and reopening the shelf',async()=>{
+ const run=pictureMaker()
+ await run(`
+  const a=pictureInput('first'),b=pictureInput('second'),c=pictureInput('last')
+  reads.last.ok(192,96);reads.first.ok(96,192);reads.second.fail()
+  Promise.all([a,b,c])
+ `)
+ assert.ok(run('closed===2&&draft.boards[0].w===64&&draft.boards[0].h===32&&$("name").value==="last"'))
+ assert.ok(run('$("pictureColors").children.reduce((n,item)=>n+item.style.flexGrow,0)===2048&&!$("pictureStatus").textContent'))
+ await run(`
+  const lateRead=pictureInput('late')
+  $('dismiss').click();$('library').click();reads.late.ok();lateRead
+ `)
+ assert.ok(run('closed===3&&!draft&&!photo&&$("maker").hidden&&!$("gallery").hidden&&$("shelf").open'))
+ await run(`
+  const more=pictureInput('pending')
+  let blocked=false
+  $('shelf').oncancel({preventDefault(){blocked=true}})
+  reads.pending.ok();more
+ `)
+ assert.ok(run('blocked&&closed===4&&!draft&&!photo&&$("maker").hidden&&$("shelf").open'))
+})
+
+test('a small or unreadable replacement clears the old draft and can be corrected in place',async()=>{
+ const run=pictureMaker()
+ await run('const a=pictureInput("panorama");reads.panorama.ok(1000,80);a')
+ assert.ok(run('!draft&&photo&&$("createArt").disabled&&$("pictureStatus").textContent.includes("8 格")'))
+ run('$("length").value=144;$("length").onchange()')
+ assert.ok(run('draft.boards[0].h===12&&!$("createArt").disabled&&!$("pictureStatus").textContent'))
+ run('const b=pictureInput("second")')
+ assert.ok(run('!draft&&!photo&&$("createArt").disabled&&!$("pictureColors").children.length'))
+ await run('reads.second.fail();b')
+ assert.ok(run('!draft&&!photo&&!$("details").textContent&&$("pictureStatus").textContent.includes("32 MB")'))
+})
+
+test('a pending picture save is single-shot and never switches artwork over a later edit',async()=>{
+ const run=pictureMaker()
+ await run('const a=pictureInput("one");reads.one.ok();a')
+ run(`
+  const first=ART
+  let writes=0,finish
+  photo.toDataURL=()=>'data:image/jpeg;base64,AA=='
+  storeArtwork=async art=>{writes++;await new Promise(ok=>finish=ok);catalog.set(identity(art),art)}
+  const submit=()=>$('maker').onsubmit({preventDefault(){}})
+  const writing=submit();submit()
+ `)
+ assert.ok(run('writes===1&&$("createArt").disabled&&$("length").disabled&&$("cancelPic").disabled'))
+ run('$("dismiss").click();locate();paint();placeTarget();const before=pack();$("library").click()')
+ await run('const nextPhoto=pictureInput("two");reads.two.ok(128,96);nextPhoto')
+ await run('finish();writing')
+ assert.ok(run('filled[st]>0&&pack()===before&&ART===first&&catalog.size===2&&$("shelf").open'))
+ assert.ok(run('$("name").value==="two"&&draft.boards[0].h===48&&!$("createArt").disabled'))
+ run('photo.toDataURL=()=>"data:image/jpeg;base64,AA==";storeArtwork=async()=>{throw Error("quota")}')
+ await run('submit()')
+ assert.ok(run('ART===first&&draft&&photo&&!$("createArt").disabled&&!$("length").disabled&&$("pictureStatus").textContent'))
+})
+
 test('decode preserves all byte values across chunks, and thumbnails composite only nonblank cells',()=>{
  const run=studio()
  run(`

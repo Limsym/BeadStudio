@@ -1,5 +1,16 @@
 let shelfDir,rootDir,catalog=new Map(),book
 const msg=t=>$('warning').textContent=t
+// A late decode, import or save can finish after closing and reopening the
+// shelf. Only the latest action on this visit may switch the active board.
+let shelfRevision=0
+function shelfTask(){
+ const revision=++shelfRevision
+ return ()=>$('shelf').open&&shelfRevision===revision
+}
+function resetShelf(){
+ shelfRevision++
+ clearPicture()
+}
 // Both the optional folder shortcut and personal artwork live in IndexedDB.
 // A blocked upgrade must not hold the start screen open. Ignore late success
 // after a rejection, especially for a write the user was told had failed.
@@ -51,7 +62,7 @@ function verifyEntry(art,entry){
  if(!entry)return
  if(!entry.boards||!entry.boards[entry.current]||!Object.entries(entry.boards).every(([k,v])=>valid(v,art)&&k===v.size))throw Error('进度与图纸版本不符')
 }
-async function scan(dir,store){
+async function scan(dir,store,current=()=>true){
  const cards=new Map(),warnings=[]
  for await(let [name,f] of dir.entries()){
  if(f.kind!=='file'||!name.toLowerCase().endsWith('.bead.json'))continue
@@ -63,7 +74,7 @@ async function scan(dir,store){
  verifyEntry(a,store.works[id]);cards.set(id,a)
  }catch(e){warnings.push(name+'　'+e.message.slice(0,80))}
  }
- msg(warnings.join('\n'))
+ if(current())msg(warnings.join('\n'))
 
  return cards
 }
@@ -104,15 +115,21 @@ function tiles(){
  card.append(cover,by,title,info);card.onclick=()=>{if(id!==workID)selectWork(a);$('shelf').close()};list.append(card)
  }
 }
-$('library').onclick=()=>{if(!ready||op)return;tiles();$('maker').hidden=true;$('shelf').showModal()}
-$('shelf').oncancel=e=>{if(!ART)e.preventDefault()}
+$('library').onclick=()=>{if(!ready||op||touches.size)return;resetShelf();tiles();$('shelf').showModal()}
+$('shelf').onclose=()=>{if(!$('shelf').open)resetShelf()}
+$('shelf').oncancel=e=>{
+ if(!$('maker').hidden&&!$('cancelPic').disabled){e.preventDefault();$('cancelPic').click()}
+ else if(!ART)e.preventDefault()
+}
 $('dismiss').onclick=()=>$('shelf').close()
 $('reload').onclick=async()=>{
+ const current=shelfTask()
  try{
- let fresh=await scan(shelfDir,book)
+ let fresh=await scan(shelfDir,book,current)
+ if(!current())return
  if(ART&&!fresh.has(workID))throw Error('当前作品已移走，请保留原作品后再刷新。')
  catalog=fresh;tiles()
- }catch(e){msg(e.message)}
+ }catch(e){if(current())msg(e.message)}
 }
 function scenery(){
  let g=$('landscape').getContext('2d')

@@ -49,49 +49,107 @@ function reduceColors(rgba,limit){
  for(let i=0;i<pixels.length;i++)indices[i]=pixels[i].index
  return {colors:unique,indices}
 }
+function pictureBusy(saving){
+ for(const id of ['name','length','limit','cancelPic','replacePic'])$(id).disabled=saving
+ $('createArt').disabled=saving||!draft
+ $('createArt').textContent=saving?'正在保存…':'保存并开始'
+}
+function clearSample(){
+ draft=null
+ $('sample').getContext('2d').clearRect(0,0,240,240)
+ $('pictureColors').replaceChildren()
+ $('details').textContent=$('pictureStatus').textContent=''
+ $('createArt').disabled=true
+}
+function clearPicture(){
+ photo=null;clearSample();pictureBusy(false)
+ $('name').value=''
+ $('maker').hidden=true
+ $('gallery').hidden=false
+ $('shelfTitle').textContent='我的作品库'
+}
 function makePicture(){
- if(!photo)return
- let edge=+$('length').value,f=edge/Math.max(photo.width,photo.height)
- let w=Math.round(photo.width*f),h=Math.round(photo.height*f)
- if(Math.min(w,h)<8){draft=null;$('createArt').disabled=true;msg('图片过长，请增大网格或换一张图片。');return}
- let a=make(w,h),g=a.getContext('2d')
+ if(!photo||$('length').disabled)return
+ clearSample()
+ const edge=+$('length').value,f=edge/Math.max(photo.width,photo.height)
+ const w=Math.round(photo.width*f),h=Math.round(photo.height*f)
+ if(Math.min(w,h)<8){
+  $('pictureStatus').textContent='短边至少需要 8 格。请增加长边格数，或换一张图片。'
+  return
+ }
+ const a=make(w,h),g=a.getContext('2d')
  g.imageSmoothingQuality='high';g.drawImage(photo,0,0,w,h)
  const rgba=g.getImageData(0,0,w,h).data
  const {colors,indices}=reduceColors(rgba,+$('limit').value)
- let palette=colors.map((color,i)=>[String.fromCharCode(65+Math.floor(i/9))+(i%9+1),'#'+color.toUpperCase(),color])
+ const palette=colors.map((color,i)=>[String.fromCharCode(65+Math.floor(i/9))+(i%9+1),'#'+color.toUpperCase(),color])
  paintGrid(a,[indices],colorBytes(palette))
- let c=$('sample'),sc=c.getContext('2d')
- sc.clearRect(0,0,240,240);sc.imageSmoothingEnabled=false;let z=240/edge;sc.drawImage(a,(240-w*z)/2,(240-h*z)/2,w*z,h*z)
- $('details').textContent=w+' × '+h+'　·　'+palette.length+' 色　·　单层拼图，透明区域以白色填充。'
- $('createArt').disabled=false;msg('')
+ const sc=$('sample').getContext('2d'),z=240/edge
+ sc.imageSmoothingEnabled=false
+ sc.drawImage(a,(240-w*z)/2,(240-h*z)/2,w*z,h*z)
+ const amounts=palette.map(()=>0)
+ for(const c of indices)amounts[c]++
+ $('pictureColors').replaceChildren(...palette.map(([code,rgb],i)=>{
+  const sample=document.createElement('span')
+  sample.style.background=rgb
+  sample.style.flexGrow=amounts[i]
+  sample.title=code+' · '+rgb+' · '+fmt(amounts[i])+' 颗'
+  return sample
+ }))
+ $('details').textContent=w+' × '+h+' · '+fmt(w*h)+' 颗 · '+palette.length+' 色'
  draft={format:'bead-art-1',id:'pic-'+crypto.randomUUID(),revision:1,title:'',series:'图片制版',defaultSize:0,
- palette,lessons:[['整幅铺色','先从用量最大的颜色开始，放大检查细节。用「填充」铺好相连的色块，点色卡在原地换色。']],
- boards:[{w,h,name:'原比例',layers:[encode(indices)]}]}
+  palette,lessons:[['整幅铺色','先从用量最大的颜色开始，放大检查细节。用「填充」铺好相连的色块，点色卡在原地换色。']],
+  boards:[{w,h,name:'原比例',layers:[encode(indices)]}]}
+ $('createArt').disabled=false
 }
-$('fromPicture').onclick=()=>$('picture').click()
+$('fromPicture').onclick=$('replacePic').onclick=()=>$('picture').click()
 $('picture').onchange=async e=>{
- let file=e.target.files[0];e.target.value='';if(!file)return
- try{
- if(!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>32000000)throw Error()
- const img=await createImageBitmap(file)
- let f=Math.min(1,1440/Math.max(img.width,img.height))
- photo=make(Math.max(1,Math.round(img.width*f)),Math.max(1,Math.round(img.height*f)))
- let g=photo.getContext('2d');g.fillStyle='white';g.fillRect(0,0,photo.width,photo.height);g.drawImage(img,0,0,photo.width,photo.height);img.close()
+ const file=e.target.files[0]
+ e.target.value=''
+ if(!file||!$('shelf').open)return
+ const current=shelfTask()
+ photo=null;clearSample()
+ $('gallery').hidden=true
+ $('maker').hidden=false
+ $('shelfTitle').textContent='用图片制作'
  $('name').value=file.name.replace(/\.[^.]+$/,'').slice(0,28)
- $('maker').hidden=false;makePicture();$('shelf').scrollTop=$('shelf').scrollHeight
- }catch{msg('请选择可读取的 PNG、JPEG 或 WebP 图片，文件不超过 32 MB。')}
+ $('details').textContent='正在读取图片…'
+ $('shelf').scrollTop=0
+ $('replacePic').focus?.({preventScroll:true})
+ let img
+ try{
+  if(!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>32000000)throw Error()
+  img=await createImageBitmap(file)
+  if(!current())return
+  const f=Math.min(1,1440/Math.max(img.width,img.height))
+  photo=make(Math.max(1,Math.round(img.width*f)),Math.max(1,Math.round(img.height*f)))
+  const g=photo.getContext('2d')
+  g.fillStyle='white';g.fillRect(0,0,photo.width,photo.height)
+  g.drawImage(img,0,0,photo.width,photo.height)
+  makePicture()
+ }catch{
+  if(!current())return
+  photo=null;clearSample()
+  $('pictureStatus').textContent='请选择可读取的 PNG、JPEG 或 WebP 图片，文件不超过 32 MB。'
+ }finally{img?.close()}
 }
 $('length').onchange=$('limit').onchange=makePicture
-$('cancelPic').onclick=()=>{$('maker').hidden=true;draft=photo=null;msg('')}
+$('cancelPic').onclick=()=>{resetShelf();$('fromPicture').focus?.()}
 $('maker').onsubmit=async e=>{
- e.preventDefault();if(!draft||!$('name').value.trim())return
- let a=draft;a.title=$('name').value.trim()
- $('createArt').disabled=true
+ e.preventDefault()
+ if(!draft||$('createArt').disabled||!$('shelf').open)return
+ const a=draft
+ a.title=$('name').value.trim()
+ if(!a.title){$('pictureStatus').textContent='请填写作品名。';$('name').focus?.();return}
+ const current=shelfTask()
+ pictureBusy(true)
+ $('pictureStatus').textContent=''
  try{
- a.reference||=photo.toDataURL('image/jpeg',.94)
- await storeArtwork(a)
- selectWork(a);$('shelf').close();draft=photo=null
- note(online?'作品已加入本机作品库':'作品已加入本地作品库')
- }catch{msg(online?'未能保存，请检查浏览器存储权限和剩余空间。':'未能保存，请检查作品文件夹的写入权限。')}
- finally{$('createArt').disabled=false}
+  a.reference||=photo.toDataURL('image/jpeg',.94)
+  await storeArtwork(a)
+  if(!current()){if($('shelf').open)tiles();return}
+  selectWork(a);$('shelf').close()
+  note(online?'作品已加入本机作品库':'作品已加入本地作品库')
+ }catch{
+  if(current())$('pictureStatus').textContent=online?'未能保存，请检查浏览器存储权限和剩余空间。':'未能保存，请检查作品文件夹的写入权限。'
+ }finally{if(current())pictureBusy(false)}
 }

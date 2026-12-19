@@ -289,17 +289,32 @@
 <p id="linkdesc">把包含此网页的 <b>拼豆工坊</b> 文件夹拖到这里，或点下方按钮选择。授权后可以读取作品、添加图纸和自动保存进度。</p>
 <p id="message" role="status"></p><button id="attach" class="primary">选择工坊文件夹</button><button id="choose" hidden>选择另一个工坊</button>
 <p class="fine">换设备时请复制整个工坊文件夹。所有数据留在本机。</p></dialog>
-<dialog id="shelf"><div class="line"><h2>我的作品库</h2><button id="dismiss">关闭　✕</button></div>
+<dialog id="shelf" aria-labelledby="shelfTitle"><div class="line"><h2 id="shelfTitle">我的作品库</h2><button id="dismiss">关闭　✕</button></div>
+<div id="gallery">
 <p id="galleryHint">每幅作品单独保存。把 .bead.json 放入「作品」文件夹后，点「刷新」即可添加。</p>
 <div id="catalog"></div>
 <div class="line shelfFoot"><button id="reload">刷新作品库</button><input id="packFile" type="file" accept=".json" hidden><button id="fromPicture" class="outline">＋　用图片制作</button></div>
 <p id="warning" role="status"></p>
+</div>
 <input type="file" id="picture" accept="image/png,image/jpeg,image/webp" hidden>
-<form hidden id="maker"><div class="makerRow"><canvas width="240" height="240" id="sample"></canvas><div>
-<label>作品名<input id="name" maxlength="28" required></label>
-<label>长边格数<select id="length"><option>64</option><option selected>96</option><option>144</option><option>192</option></select></label>
-<label>最多颜色<select id="limit"><option>16</option><option selected>32</option><option>48</option></select></label></div></div>
-<p id="details"></p><div class="line"><button id="cancelPic" type="button">取消</button><button class="outline" id="createArt">保存到作品库并开始</button></div></form></dialog>
+<form hidden id="maker">
+ <div class="makerRow">
+  <figure>
+   <canvas width="240" height="240" id="sample" role="img" aria-label="单层图纸预览" aria-describedby="details"></canvas>
+   <div id="pictureColors" aria-hidden="true"></div>
+   <figcaption id="details" aria-live="polite"></figcaption>
+  </figure>
+  <div class="pictureSettings">
+   <label>作品名<input id="name" maxlength="28" required autocomplete="off"></label>
+   <label>长边格数<select id="length"><option>64</option><option selected>96</option><option>144</option><option>192</option></select></label>
+   <label>最多颜色<select id="limit"><option>16</option><option selected>32</option><option>48</option></select></label>
+   <small>图片只在本机处理。单层图纸按原比例生成，透明处铺成白色。</small>
+   <button id="replacePic" type="button">换一张图片</button>
+  </div>
+ </div>
+ <p id="pictureStatus" role="status"></p>
+ <div class="line"><button id="cancelPic" type="button">返回作品库</button><button class="primary" id="createArt" disabled>保存并开始</button></div>
+</form></dialog>
 <script src="程序/board.js?v=9"></script>
 <script src="程序/targets.js?v=9"></script>
 <script src="程序/view.js?v=9"></script>
