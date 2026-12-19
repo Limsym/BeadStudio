@@ -1,8 +1,8 @@
 // A target is an inclusive horizontal interval of bead indices. The temporary
 // tour belongs to the current suggestion, never to the saved drawing.
-let tour=null,outsideAnchor=null
+let tour=null,outsideTarget=null
 function clearTarget(){
- focus=tour=outsideAnchor=null
+ focus=tour=outsideTarget=null
 }
 function runsIn(left,top,right,bottom,skip){
  const runs=[]
@@ -49,17 +49,29 @@ function nearestRun(runs,from){
  }
  return best
 }
-function nearbyRun(anchor,unfinished){
- if(!scale||!counts[st][sel])return null
- // Use the same cell centres as the focus outline and the off-screen arrow.
+// A bead is reachable when its centre is inside the canvas, clear of rulers.
+function visibleGrid(){
  const inset=scale>=16?30:0
  const left=Math.max(0,Math.ceil((inset-L)/scale-.5)),top=Math.max(0,Math.ceil((inset-T)/scale-.5))
  const right=Math.min(w,Math.ceil((X-L)/scale-.5)),bottom=Math.min(h,Math.ceil((Y-T)/scale-.5))
- const visible=runsIn(left,top,right,bottom),from=anchor==null?null:[anchor,anchor]
+ return [left,top,right,bottom]
+}
+function visiblePart(run){
+ if(!scale)return null
+ const [left,top,right,bottom]=visibleGrid(),y=Math.floor(run[0]/w)
+ if(y<top||y>=bottom)return null
+ const a=Math.max(run[0],y*w+left),b=Math.min(run[1],y*w+right-1)
+ if(a>b)return null
+ return a===run[0]&&b===run[1]?run:[a,b]
+}
+function nearbyRun(anchor,unfinished){
+ if(!scale||!counts[st][sel])return null
+ const visible=runsIn(...visibleGrid()),from=anchor==null?null:[anchor,anchor]
  // If a stroke started in the middle of the frame, finish its other end
  // before moving to the row above or below it.
  if(unfinished){
   const rest=visible.filter(([i,j])=>i<=unfinished[1]&&j>=unfinished[0])
+   .map(([i,j])=>[Math.max(i,unfinished[0]),Math.min(j,unfinished[1])])
   if(rest.length)return fitTarget(nearestRun(rest,from),targetWidth(scale),from)
  }
  return fitTarget(nearestRun(visible,from),targetWidth(scale),from)
@@ -68,7 +80,42 @@ function suggestTarget(anchor,unfinished){
  clearTarget()
  if(!guide||!counts[st][sel])return
  focus=nearbyRun(anchor,unfinished)
- if(!focus&&anchor!=null)outsideAnchor=[anchor,anchor]
+ if(!focus){
+  const from=anchor==null?null:[anchor,anchor]
+  outsideTarget=fitTarget(nearestRun(runsIn(0,0,w,h),from),targetWidth(fit*locateScale()),from)
+ }
+}
+function afterStroke(ids,anchor,before){
+ if(!guide||tool!==0&&tool!==2){clearTarget();return}
+ if(focus&&anchor!=null&&before===sel&&counts[st][sel]){
+  const [i,j]=focus
+  const inside=tool===0&&ids.every(k=>k>=i&&k<=j)
+  if(inside&&ids.length<j-i+1){
+   const previous=tour?.current===focus?tour:null
+   suggestTarget(anchor,focus)
+   // A run can take several strokes. Keep deliberate N skips, but release
+   // the unfinished pieces of the old frame so they remain reachable.
+   if(focus&&previous&&previous.first!==previous.current){
+    previous.seen.fill(0,i,j+1)
+    tour={first:previous.first,current:focus,tool,seen:previous.seen}
+   }
+   return
+  }
+  // Completing the suggested run in either direction should give the same
+  // result as N. Freehand strokes still start a fresh search at the pointer.
+  if(inside||tool===2&&ids.includes(i)){
+   const plan=nextTarget()
+   if(!plan.only){
+    // Never pull the camera away from the pointer. Keep an offscreen stop
+    // for the next N instead of silently substituting a different row.
+    focus=visiblePart(plan.next)
+    if(!focus)outsideTarget=plan.next
+    advanceTour(plan,true)
+    return
+   }
+  }
+ }
+ suggestTarget(anchor)
 }
 function targetWidth(sc){
  if(tool===2)return 1
@@ -83,11 +130,14 @@ function fitTarget(run,limit,from){
  return [a,a+limit-1]
 }
 function closestTarget(sc=scale){
- const run=nearestRun(runsIn(0,0,w,h),outsideAnchor)
- return fitTarget(run,targetWidth(sc),outsideAnchor)
+ const run=outsideTarget||nearestRun(runsIn(0,0,w,h))
+ return fitTarget(run,targetWidth(sc),outsideTarget)
 }
 function arrowFor(dx,dy){
  return ['→','↘','↓','↙','←','↖','↑','↗'][(8+Math.round(Math.atan2(dy,dx)*4/Math.PI))%8]
+}
+function directionTo([i,j]){
+ return arrowFor((i%w+j%w+1)/2-cx,Math.floor(i/w)+.5-cy)
 }
 function nextTarget(){
  const limit=targetWidth(fit*locateScale())
@@ -118,6 +168,12 @@ function nextTarget(){
  }
  return tour
 }
+function advanceTour(plan,placed){
+ // A completed first stop cannot be the next wrap destination. If the user
+ // skipped earlier stops, keep them skipped until this pass is finished.
+ if(plan.wrap||placed&&plan.first===plan.current)tour=null
+ else{plan.current=focus||outsideTarget;plan.next=null}
+}
 function updateStart(remaining,done,color){
  const button=$('start')
  if(!remaining){
@@ -129,15 +185,16 @@ function updateStart(remaining,done,color){
  }else{
   const plan=guide&&focus&&tool<=2?nextTarget():null
   const label=plan?.only?'定位此处':plan?.wrap?'回到首处':tool===2?'定位下一块':'定位下一处'
-  button.textContent=label+' '+P[sel][0]+'　'+(plan?.arrow||'◎')
-  const target=plan?'第 '+(Math.floor(plan.next[0]/w)+1)+' 行，第 '+(plan.next[0]%w+1)+' 列':
-   focus?'回到当前提示':outsideAnchor?'从刚拼的位置继续找':'从视野中心就近找'
+  const stop=plan?.next||outsideTarget
+  button.textContent=label+' '+P[sel][0]+'　'+(plan?.arrow||(outsideTarget?directionTo(outsideTarget):'◎'))
+  const target=stop?'第 '+(Math.floor(stop[0]/w)+1)+' 行，第 '+(stop[0]%w+1)+' 列':
+   focus?'回到当前提示':'从视野中心就近找'
   button.title=target+' (N) · '+(tool===2?'每块只停一次':'先接同一行，再找相邻行，接不上就找最近的同色格')
  }
 }
 function showTarget(target,keepView=false){
  focus=target
- outsideAnchor=null
+ outsideTarget=null
  hover=-1
  const [i,j]=target,y=Math.floor(i/w)
  // Keep the picture still when the whole next frame already fits comfortably.
@@ -174,9 +231,8 @@ function locate(){
  if(advance){
   const plan=nextTarget()
   showTarget(plan.next,Math.abs(sc-z*fit)<1e-6)
-  note(plan.reason+' · 第 '+(Math.floor(focus[0]/w)+1)+' 行')
-  if(plan.wrap)tour=null
-  else{plan.current=focus;plan.next=null}
+  note(plan.reason+' · '+(Math.floor(focus[0]/w)+1)+' 行 '+(focus[0]%w+1)+' 列')
+  advanceTour(plan,false)
  }else if(start){
   // A brand-new lesson still begins with its original first stroke.
   const [i,j]=runsIn(0,0,w,h)[0]

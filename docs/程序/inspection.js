@@ -17,6 +17,7 @@ function paintInspection(){
  if(mode<2)return
  status(true)
  if(showDetail&&$('detail').clientWidth)drawCloseup()
+ if(showDetail&&focus&&tool<=2&&scale<8&&!op&&!space)drawTargetTicks(g)
  if(hover<0||op?.pan||space)return
  const s=scale,x=L+hover%w*s,y=T+Math.floor(hover/w)*s
  g.save()
@@ -38,9 +39,32 @@ function paintInspection(){
  g.restore()
 }
 
+// Point to a small stop from both sides. Keep the drawing itself untouched
+// and clear the marks as the pointer approaches the target row.
+function drawTargetTicks(g){
+ const [i,j]=focus,s=scale,row=Math.floor(i/w)
+ if((j-i+1)*s>44)return
+ if(hover>=0){
+  const x=hover%w,dx=Math.max(0,i%w-x,x-j%w),dy=Math.floor(hover/w)-row
+  if(Math.hypot(dx,dy)*s<=18)return
+ }
+ const left=L+i%w*s-5,right=L+(j%w+1)*s+5,y=T+(row+.5)*s
+ g.save();g.beginPath()
+ for(const [x,direction] of [[left,-1],[right,1]]){
+  g.moveTo(x+direction*4,y-4)
+  g.lineTo(x,y)
+  g.lineTo(x+direction*4,y+4)
+ }
+ g.lineJoin=g.lineCap='round'
+ g.strokeStyle=spotlight?'#402906':'white';g.lineWidth=4;g.stroke()
+ g.strokeStyle=spotlight?'#ffcf43':'#05665a';g.lineWidth=2;g.stroke()
+ g.restore()
+}
+
 function detailIndex(){
  if(hover>=0)return hover
- if(focus&&tool<=2)return focus[0]
+ // Show the whole short run, or the first five beads of a longer one.
+ if(focus&&tool<=2)return focus[0]+Math.min(2,Math.floor((focus[1]-focus[0])/2))
  return Math.min(w-1,Math.max(0,Math.floor(cx)))+Math.min(h-1,Math.max(0,Math.floor(cy)))*w
 }
 function drawCloseup(){
@@ -69,15 +93,37 @@ function drawCloseup(){
    g.fillText(P[c][0],u+22,v+23,39)
   }
  }
- for(const stroke of [9,5]){
-  g.lineWidth=stroke;g.strokeStyle=stroke===9?'#fff':'#006a5c'
-  g.strokeRect(87,87,46,46)
+ const target=tool<=2&&focus
+ if(target){
+  const [i,j]=target,x=(i%w-column+2)*size,y=(Math.floor(i/w)-row+2)*size
+  if(y>=0&&y<220&&x<220&&x+(j-i+1)*size>0){
+   outlineTarget(g,x+1,y+1,(j-i+1)*size-2,size-2,5)
+  }
+ }
+ // Brackets show the actual pointer, even when the previous bead is still
+ // under the mouse and the recommended run has moved to another row.
+ if(hover>=0){
+  g.beginPath()
+  for(const dx of [-1,1])for(const dy of [-1,1]){
+   g.moveTo(110+dx*8,110+dy*17)
+   g.lineTo(110+dx*17,110+dy*17)
+   g.lineTo(110+dx*17,110+dy*8)
+  }
+  g.strokeStyle='white';g.lineWidth=7;g.stroke()
+  g.strokeStyle='#163143';g.lineWidth=3.5;g.stroke()
  }
  const c=d[center],empty=c===255,placed=m[center]
- $('where').textContent=(row+1)+' 行 · '+(column+1)+' 列'
+ const span=hover<0&&target&&target[0]!==target[1]
+ const columns=span?(target[0]%w+1)+'–'+(target[1]%w+1):column+1
+ $('where').textContent=(row+1)+' 行 · '+columns+' 列'
  $('cellCode').textContent=empty?'':P[c][0]
  $('cellCode').style.cssText=empty?'':'background:'+css[c]+';color:'+ink[c]
  $('cellName').textContent=empty?'本层空格':P[c][1]
- $('cellState').textContent=empty?'无需拼豆':placed?'已拼':tool===0&&c!==sel?'其他颜色':'待拼'
+ $('cellState').textContent=empty?'无需拼豆':placed?'已拼':tool===0&&c!==sel?'其他颜色':span?'待拼 '+(target[1]-target[0]+1)+' 颗':'待拼'
  $('pickHint').textContent=hover<0?'移入查看细节':empty?'':counts[st][c]?'右键取色':'本色已完成'
+ if(hover>=0&&placed&&target&&c===sel&&!op){
+  const [i,j]=target,goal=Math.floor(i/w)
+  const dx=Math.max(0,i%w-column)-Math.max(0,column-j%w)
+  $('pickHint').textContent=(spotlight?'黄框 ':'绿框 ')+arrowFor(dx,goal-row)+' '+(goal+1)+' 行'
+ }
 }

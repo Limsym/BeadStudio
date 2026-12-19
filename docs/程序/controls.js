@@ -14,19 +14,17 @@ function countChanges(ids){
 }
 function completeStroke(ids,action,anchor=tool===2?ids[0]:ids.at(-1)){
  const before=sel
- historyBack.push({ids,st,before})
+ historyBack.push({ids,st,before,anchor,tool})
  if(historyBack.length>300)historyBack.shift()
  forward=[]
  countChanges(ids)
  const complete=steps[st]===filled[st]
  if(!counts[st][sel])pick()
- const inFrame=tool===0&&before===sel&&focus&&anchor!=null&&anchor>=focus[0]&&anchor<=focus[1]
- if(tool===0||tool===2)suggestTarget(anchor,inFrame?focus:null)
- else clearTarget()
+ afterStroke(ids,anchor,before)
  let text=action+' '+fmt(ids.length)+' 颗'
  if(complete)text='本层完成 · '+text
  else if(before!==sel&&(tool===0||tool===2))text+=' · 已换到 '+P[sel][0]
- else if((tool===0||tool===2)&&z>1&&!focus&&guide)text+=' · 点定位继续'
+ else if(outsideTarget)text+=' · 画外 '+directionTo(outsideTarget)+' 按 N'
  note(text)
  save();ui()
 }
@@ -52,7 +50,8 @@ function rewind(src,dest){
  countChanges(entry.ids)
  sel=entry.before
  if(!counts[st][sel])pick()
- if(tool===0||tool===2)suggestTarget(entry.ids[0])
+ if(src===forward&&!changedLayer&&tool===entry.tool)afterStroke(entry.ids,entry.anchor,entry.before)
+ else if(tool===0||tool===2)suggestTarget(entry.ids[0])
  else clearTarget()
  save();ui()
  if(changedLayer)revealInList($('layers'),$('layers').children[st-1])
@@ -223,9 +222,9 @@ $('spot').onclick=()=>{
  if(op||mode!==3||filled[st]===steps[st])return
  spotlight=!spotlight
  guide=true;tool=0
- if(!focus&&!outsideAnchor)suggestTarget()
+ if(!focus&&!outsideTarget)suggestTarget()
  clearNote();ui();rememberView()
- if(spotlight&&!focus)note(P[sel][0]+' 在画面外，点「定位下一处」')
+ if(spotlight&&!focus)note('下一处在画面外，点「定位下一处」')
 }
 function cycleColor(delta){
  const colors=order().filter(c=>counts[st][c])
