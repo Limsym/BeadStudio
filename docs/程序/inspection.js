@@ -23,7 +23,9 @@ function paintInspection(){
  const preview=previewStop()
  $('detail').classList.toggle('preview',!!preview)
  if(showDetail&&$('detail').clientWidth)drawCloseup(preview)
- if(showDetail&&focus&&tool<=2&&scale<8&&!op&&!space)drawTargetTicks(g)
+ if(showDetail&&focus&&tool<=2&&scale<8&&!op&&!space&&!pinch){
+  drawTargetTicks(g,preview||(tour?.current===focus?tour.next:null))
+ }
  if(preview){
   const inset=scale>=16?30:0
   g.save();g.beginPath();g.rect(inset,inset,X-inset,Y-inset);g.clip()
@@ -222,21 +224,37 @@ function drawRegion(g,area){
  g.restore()
 }
 
-// Point to a small stop from both sides. Keep the drawing itself untouched
-// and clear the marks as the pointer approaches the target row.
-function drawTargetTicks(g){
+// Keep the next stop readable as well as the current one. Each chevron
+// extends 4px from its tip with a further 2px white outline.
+function drawTargetTicks(g,next){
  const [i,j]=focus,s=scale,row=Math.floor(i/w)
  if((j-i+1)*s>44)return
  if(hover>=0){
   const x=hover%w,dx=Math.max(0,i%w-x,x-j%w),dy=Math.floor(hover/w)-row
   if(Math.hypot(dx,dy)*s<=18)return
  }
- const left=L+i%w*s-5,right=L+(j%w+1)*s+5,y=T+(row+.5)*s
+ const left=L+i%w*s,right=L+(j%w+1)*s,y=T+(row+.5)*s
+ let gap=Math.max(5,s+2.5),vertical=false
+ if(next){
+  const [a,b]=next,dy=Math.abs(Math.floor(a/w)-row)*s
+  const distance=Math.max(a%w-j%w-1,i%w-b%w-1)*s
+  const overhang=Math.max(i%w-a%w,b%w-j%w)*s
+  if(dy<6+s/2&&distance<gap+6&&overhang>gap-2){
+   // Widen the pair slightly. For a longer neighbouring run, point from
+   // above and below instead of pulling both arrows far from the frame.
+   vertical=overhang>10
+   gap=vertical?Math.max(5,dy+2.5):overhang+2.5
+  }
+ }
  g.save();g.beginPath()
- for(const [x,direction] of [[left,-1],[right,1]]){
-  g.moveTo(x+direction*4,y-4)
-  g.lineTo(x,y)
-  g.lineTo(x+direction*4,y+4)
+ for(const sign of [-1,1]){
+  if(vertical){
+   const x=(left+right)/2,v=y+sign*(s/2+gap)
+   g.moveTo(x-4,v+sign*4);g.lineTo(x,v);g.lineTo(x+4,v+sign*4)
+  }else{
+   const x=(sign===1?right:left)+sign*gap
+   g.moveTo(x+sign*4,y-4);g.lineTo(x,y);g.lineTo(x+sign*4,y+4)
+  }
  }
  g.lineJoin=g.lineCap='round'
  g.strokeStyle=spotlight?'#402906':'white';g.lineWidth=4;g.stroke()

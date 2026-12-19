@@ -999,6 +999,30 @@ test('tiny target markers clear near the pointer, during a stroke, with guides o
  assert.equal(run('ticks.at(-1)'),'#ffcf43')
 })
 
+test('small target chevrons avoid the planned or previewed row including their white outline',()=>{
+ const run=studio()
+ run(`
+  setMode(3);L=T=0;hover=-1
+  const lines=[],markers={
+   beginPath(){lines.length=0},save(){},restore(){},stroke(){},
+   moveTo(x,y){lines.push([[x,y]])},lineTo(x,y){lines.at(-1).push([x,y])}
+  }
+  function clearOf(x,y,length){
+   const stop=[w*y+x,w*y+x+length-1]
+   drawTargetTicks(markers,stop)
+   return lines.length===2&&lines.every(line=>{
+    const xs=line.map(p=>p[0]),ys=line.map(p=>p[1])
+    return Math.max(...xs)+2<=scale*x||Math.min(...xs)-2>=scale*(x+length)||
+      Math.max(...ys)+2<=scale*y||Math.min(...ys)-2>=scale*(y+1)
+   })
+  }
+ `)
+ for(const s of [1,2.25,3.2,4,5.5,7.99]){
+  run('scale='+s+';focus=[48*w+43,48*w+43]')
+  assert.ok(run('clearOf(45,48,1)&&clearOf(40,48,2)&&clearOf(40,49,5)&&clearOf(32,47,24)'))
+ }
+})
+
 test('sample locally, finish a partial frame and continue down without moving the camera',()=>{
  const run=pattern(['........','..#####.','..#####.','........','........','...##...','........','........'])
  run('const view=JSON.stringify(camera());sampleColor(13)')
