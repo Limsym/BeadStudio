@@ -267,6 +267,34 @@ test('the restore update keeps the drawing shortcuts first and distinguishes a f
  assert.match(fixes,/默认勾选空白尺寸.*不自动勾选/)
 })
 
+test('two current notes leave room for both missed drawing controls ahead of a newer improvement',()=>{
+ const articles=articleTree('2026122005')
+ for(const since of ['2026121903','2026122001','2026122002','2026122003','2026122004']){
+  const local=storage()
+  local.setItem(key,since)
+  const p=launch({articles,local}),n=p.nodes
+  const summary=n.releaseList.children[0].children
+  const groups=summary.filter(v=>v.tag==='h3').map(v=>v.textContent)
+  const tips=summary.filter(v=>v.tag==='ul').flatMap(v=>v.children.map(li=>li.body))
+  assert.equal(tips.length,since==='2026121903'?4:since<'2026122003'?3:2)
+  assert.equal(!!n.tryPractice,since==='2026121903')
+  if(since==='2026121903'){
+   assert.deepEqual(groups,['新功能','体验改进','Bug 修复'])
+   assert.match(tips[0],/一键拼好绿框/)
+   assert.match(tips[1],/蓝图取色.*查漏/)
+  }else{
+   assert.deepEqual(groups,['体验改进','Bug 修复'])
+   if(since<'2026122003')assert.match(tips[0],/接下一行.*最近同色/)
+  }
+  assert.match(tips.at(-2),/全图.*漏豆.*蓝线.*<kbd>Q<\/kbd>/)
+  assert.match(tips.at(-1),/导入备份.*合并进度.*画外.*<kbd>N<\/kbd>/)
+  n.allUpdates.onclick()
+  assert.deepEqual(n.releaseList.children,articles)
+  p.popup.close()
+  assert.equal(launch({articles,local}).opens(),0)
+ }
+})
+
 test('summary expands in place, can be dismissed or reopened, and scroll resets',()=>{
  const {popup,nodes,opens}=launch()
  nodes.releaseList.scrollTop=80

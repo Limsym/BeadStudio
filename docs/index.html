@@ -68,6 +68,18 @@
  <div id="releaseList" tabindex="0" role="region" aria-label="更新内容">
   <!-- Keep the newest release first. Use YYYYMMDDNN and mark short-form items with data-brief.
        data-brief="keep" lets an important tip survive a missed release. -->
+  <article data-release="2026122005">
+   <time datetime="2026-12-20">2026 年 12 月 20 日 · 第 5 次</time>
+   <h3>体验改进</h3>
+   <ul>
+    <li data-brief><b>全图下看清绿框旁的漏豆</b><p>单色模式下，箭头会尽量让开附近的同色格。鼠标移到「下一处」，或在触屏上按住它，看蓝线预告。按 <kbd>Q</kbd> 可突出本色余豆。</p></li>
+   </ul>
+   <h3>Bug 修复</h3>
+   <ul>
+    <li data-brief><b>合并后绿框不再消失</b><p>两台设备各拼了一部分？到「存档与导出」导入备份，勾选尺寸，点「合并进度」。原框有缺口时先接着补，整段已拼好就从附近继续。下一段在画外时按 <kbd>N</kbd> 前往。</p></li>
+    <li>另一台设备补上本轮跳过的第一段后，其他跳过的位置仍会留到最后。合并时被分开的填充区域，也能按块继续拼。</li>
+   </ul>
+  </article>
   <article data-release="2026122004">
    <time datetime="2026-12-20">2026 年 12 月 20 日 · 第 4 次</time>
    <h3>新功能</h3>
@@ -422,11 +434,11 @@
  <div class="line"><button id="cancelPic" type="button">返回作品库</button><button class="primary" id="createArt" disabled>保存并开始</button></div>
 </form></dialog>
 <script src="程序/board.js?v=11"></script>
-<script src="程序/targets.js?v=10"></script>
-<script src="程序/view.js?v=9"></script>
+<script src="程序/targets.js?v=11"></script>
+<script src="程序/view.js?v=10"></script>
 <script src="程序/surface.js?v=9"></script>
-<script src="程序/paint.js?v=9"></script>
-<script src="程序/inspection.js?v=10"></script>
+<script src="程序/paint.js?v=10"></script>
+<script src="程序/inspection.js?v=11"></script>
 <script src="程序/controls.js?v=10"></script>
 <script src="程序/keyboard.js?v=9"></script>
 <script src="程序/guide.js?v=9"></script>
@@ -436,5 +448,5 @@
 <script src="程序/web.js?v=9"></script>
 <script src="程序/backups.js?v=10"></script>
 <script src="程序/session.js?v=9"></script>
-<script src="程序/updates.js?v=4"></script>
+<script src="程序/updates.js?v=5"></script>
 </body></html>
