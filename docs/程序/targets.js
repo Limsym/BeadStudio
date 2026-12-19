@@ -238,6 +238,7 @@ function afterStroke(ids,anchor,before){
 }
 function targetWidth(sc){
  if(tool===2)return 1
+ if(sc===fit)return w
  return w*sc+(sc>=16?60:0)<=X?w:Math.max(1,Math.floor((X-76)/sc))
 }
 // Keep the portion nearest the hand visible. Unseen ends of a long row stay

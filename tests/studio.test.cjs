@@ -1024,6 +1024,20 @@ function keyboardStudio(){
  return run
 }
 
+test('a canvas resize invalidates both placement shortcuts until the next paint',()=>{
+ for(const key of ['d','Enter']){
+  const run=keyboardStudio()
+  run(`
+   const length=focus[1]-focus[0]+1
+   $('work').getBoundingClientRect=()=>({width:X+2,height:Y+1})
+   bounds();keyHit('${key}')
+  `)
+  assert.ok(run('!filled[st]&&!historyBack.length&&!shownAim&&!paintedTarget'))
+  run(`paint();keyHit('${key}')`)
+  assert.equal(run('filled[st]'),key==='d'?run('length'):1)
+ }
+})
+
 test('Tab reaches the green frame, arrows move one cell, and Enter acts only on a painted cursor',()=>{
  const run=keyboardStudio()
  assert.ok(run('live==="polite"&&aiming()&&hover===initial&&shownAim.i===initial&&$("info").textContent.includes("回车拼一颗")'))
@@ -1227,6 +1241,23 @@ function pattern(rows){
  `)
  return run
 }
+
+test('full view keeps the top and left of a small chart clear of the coordinate rulers',()=>{
+ const run=pattern(Array(20).fill('#'.repeat(20)))
+ for(const size of [16,17,21,24,32]){
+  run(`
+   $('work').getBoundingClientRect=()=>({width:20*${size}+42,height:20*${size}+36})
+   bounds();home();positionBoard();startTarget(true);updateLesson();paint()
+  `)
+  assert.ok(run('z===1&&L>=30&&T>=30&&visibleGrid().join()==="0,0,20,20"'))
+  assert.ok(run('cell(L+scale/2,T+scale/2)===0&&focus.join()==="0,19"'))
+  assert.ok(run('cell(L+19.5*scale,T+19.5*scale)===399'))
+ }
+ run('placeTarget();paint()')
+ assert.ok(run('filled[st]===20&&focus.join()==="20,39"'))
+ run('setMode(1);positionBoard()')
+ assert.ok(run('L===21&&T===18&&cx===10&&cy===10'))
+})
 
 test('the preview, button and N follow the connected C6 rows instead of crossing the board',()=>{
  const run=studio()

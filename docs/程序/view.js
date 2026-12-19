@@ -170,6 +170,8 @@ function bounds(refresh=true){
  let r=$('work').getBoundingClientRect()
  X=r.width;Y=r.height
  let dpi=Math.min(2,devicePixelRatio||1)
+ // Assigning canvas dimensions clears the pixels immediately, before RAF.
+ paintedTarget=paintedRegion=shownAim=null
  for(const surface of [cvs,$('overlay')]){
   surface.width=Math.round(X*dpi);surface.height=Math.round(Y*dpi)
   surface.getContext('2d').setTransform(dpi,0,0,dpi,0,0)
@@ -189,7 +191,10 @@ function positionBoard(){
  scale=z*fit
  const inset=mode>=2&&scale>=16?30:0
  function limit(v,span,n){
-  if(z===1||!anchored&&span-2*inset>=n*scale)return n/2
+  // A fitted chart has 42 × 36 px to spare. Leave 30 px for each
+  // ruler and 3 px on both sides for a frame around an edge cell.
+  if(z===1)return inset?Math.min(n/2,(span/2-inset-3)/scale):n/2
+  if(!anchored&&span-2*inset>=n*scale)return n/2
   const half=Math.max(0,(span/2-inset-6)/scale)
   const low=anchored?Math.min(half,n/(2*z)):half
   return Math.max(low,Math.min(n-low,v))
