@@ -32,8 +32,8 @@ function savedRoute(){
  if(end)return {first:tour.first,start,bits:encode(bytes.subarray(start,end))}
 }
 function restoreRoute(route,current=focus||outsideTarget){
- const first=validTarget(route?.first)
- if(!current||!first||tool>2)return
+ const origin=validTarget(route?.first,true)
+ if(!current||!origin||tool>2)return
  const {start,bits}=route,limit=Math.ceil(d.length/8)
  if(!Number.isInteger(start)||start<0||start>=limit||typeof bits!=='string'||
     !bits.length||bits.length>4*Math.ceil((limit-start)/3))return
@@ -41,13 +41,33 @@ function restoreRoute(route,current=focus||outsideTarget){
  try{bytes=decode(bits)}catch{return}
  if(start+bytes.length>limit)return
  const seen=new Uint8Array(d.length)
+ let changed=false
  for(let k=0;k<bytes.length*8;k++)if(bytes[k>>3]&(1<<(k&7))){
   const i=start*8+k
   if(d[i]!==sel)return
-  if(!m[i])seen[i]=1
+  if(m[i])changed=true
+  seen[i]=1
  }
- for(let i=first[0];i<=first[1];i++)if(!seen[i])return
- tour={first,current,tool,seen}
+ for(let i=origin[0];i<=origin[1];i++)if(!seen[i])return
+ if(changed){
+  // The preview marks the current patch as seen. Trace its old shape
+  // before removing newly filled cells that may have split it in two.
+  if(tool===2&&seen[current[0]]){
+   const active=[]
+   fillRegion(current[0],new Uint8Array(d.length),active,seen.map(v=>!v))
+   for(const i of active)seen[i]=0
+  }
+  for(let i=0;i<seen.length;i++)if(m[i])seen[i]=0
+ }
+ let first=validTarget(origin)
+ // A merge may have finished the first skipped row. Keep other skipped
+ // rows for the end of this pass, returning nearest the original start.
+ if(!first){
+  const exclude=seen.map(v=>!v)
+  exclude.fill(1,current[0],current[1]+1)
+  first=fitTarget(nearestRun(runsIn(0,0,w,h,exclude),origin),targetWidth(fit*locateScale()),origin)
+ }
+ if(first)tour={first,current,tool,seen}
 }
 function restoreSequence(state){
  const frame=tool===0&&validTarget(state.split,true)
@@ -111,14 +131,14 @@ function runsIn(left,top,right,bottom,skip){
 
 // Flood filling and browsing in fill mode must agree on what one click covers.
 // Browsing writes to a scratch mask, while a real stroke writes to m.
-function fillRegion(i,mask,ids=[]){
+function fillRegion(i,mask,ids=[],blocked=m){
  const start=ids.length
  function add(j){mask[j]=1;ids.push(j)}
  add(i)
  for(let k=start;k<ids.length;k++){
   const v=ids[k]
   for(const j of [v-w,v+w,v%w?v-1:-1,v%w<w-1?v+1:-1]){
-   if(d[j]===d[i]&&!m[j]&&!mask[j])add(j)
+   if(d[j]===d[i]&&!blocked[j]&&!mask[j])add(j)
   }
  }
 }

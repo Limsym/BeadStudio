@@ -2943,6 +2943,42 @@ test('merging a completed suggestion follows its preview and honours earlier N s
  assert.ok(run('focus[0]===9&&!m[9]&&filled[st]===6'))
 })
 
+test('finishing the first skip on another device does not bring later skips forward',()=>{
+ const run=pattern(['.###....','.#......','.####...','........','........','........','......#.','........'])
+ run(`
+  sampleColor(1);locate();locate();updateLesson();paint()
+  const local=snapshot(),mine=decode(pack()),other=mine.slice()
+  mine[0]=1
+  function unite(){
+   load(0,combineProgress({...local,placed:encode(mine)},{...local,placed:encode(other)}))
+   updateLesson();paint()
+  }
+  other.fill(1,1,4);unite()
+ `)
+ assert.ok(run('focus.join()==="17,20"&&tour.next.join()==="54,54"&&tour.first.join()==="9,9"'))
+ run('other.fill(1,17,21);unite()')
+ assert.ok(run('focus.join()==="54,54"&&tour.wrap&&tour.next.join()==="9,9"'))
+ run('other[2]=other[3]=0;unite()')
+ assert.ok(run('focus.join()==="54,54"&&tour.wrap&&tour.next.join()==="2,3"'))
+ run('const saved=snapshot();load(0,saved);updateLesson();paint();locate()')
+ assert.ok(run('focus.join()==="2,3"&&!m[2]&&!m[3]&&filled[st]===6'))
+})
+
+test('a merge that splits the current fill patch keeps its remaining pieces on this pass',()=>{
+ const run=pattern(['.#......','........','.####...','........','........','........','......#.','........'])
+ run(`
+  sampleColor(1);chooseTool(2);locate();updateLesson();paint()
+  const local=snapshot(),mine=decode(pack()),other=mine.slice()
+  mine[0]=1;other[17]=other[19]=1
+  const joined=combineProgress({...local,placed:encode(mine)},{...local,placed:encode(other)})
+  load(0,joined);updateLesson();paint()
+ `)
+ assert.ok(run('local.workspace.focus.join()==="17,17"&&local.workspace.route.first[0]===1'))
+ assert.ok(run('focus?.join()==="18,18"&&tour.next.join()==="20,20"&&pack()===joined.placed'))
+ run('paintCells(18);updateLesson();paint()')
+ assert.ok(run('focus[0]===20&&tour.next[0]===54&&!m[1]&&filled[1]===4'))
+})
+
 test('a completed offscreen suggestion stays near its old row without pulling the camera',()=>{
  const run=pattern(Array(2).fill('........#.............#....#....').concat(Array(6).fill('.'.repeat(32))))
  run(`
