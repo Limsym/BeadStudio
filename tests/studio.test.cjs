@@ -1338,10 +1338,38 @@ test('a placed bead separates fill targets, and a single region is never skipped
  const run=pattern(['........','........','........','.#####..','........','........','........','........'])
  run('sampleColor(27);paintCells(27);sampleColor(25);chooseTool(2);updateLesson()')
  assert.ok(run('focus[0]===25&&nextTarget().next[0]===28&&filled[1]===1'))
- run('locate();paintCells(focus[0]);updateLesson()')
+ run('locate();const wrapped=nextTarget().next.join();paintCells(focus[0]);updateLesson()')
  assert.ok(run('m[27]&&m[28]&&m[29]&&!m[25]&&!m[26]&&nextTarget().only'))
  run('rewind(historyBack,forward);updateLesson()')
- assert.ok(run('!nextTarget().wrap&&filled[1]===1&&focus[0]===28'))
+ assert.ok(run('filled[1]===1&&focus[0]===28&&nextTarget().wrap&&nextTarget().next.join()===wrapped&&wrapped==="25,25"'))
+})
+
+test('undo and redo of a suggested fill retain skipped regions and the exact N preview',()=>{
+ const run=guidedStudio()
+ run(`
+  press('f');updateLesson();press('n');updateLesson();paint()
+  function route(){return JSON.stringify([focus,nextTarget().next,tour.arrow,tour.reason,sel,pack(),camera()])}
+  const pre=route(),i=focus[0],x=L+(i%w+.5)*scale,y=T+(Math.floor(i/w)+.5)*scale
+  beginStroke(pointer(1,x,y));endStroke(pointer(1,x,y));updateLesson();paint()
+  const post=route()
+ `)
+ assert.ok(run('filled[1]===11&&Math.floor(focus[0]/w)===38&&!skippedStops.length'))
+ run('press("z",{ctrlKey:true});updateLesson();paint()')
+ assert.ok(run('!filled[1]&&route()===pre'))
+ run('press("z",{ctrlKey:true,shiftKey:true});updateLesson();paint()')
+ assert.ok(run('filled[1]===11&&route()===post'))
+})
+
+test('a free fill follows the tap, even after hovering the opposite end of the same region',()=>{
+ const run=pattern(['........','#......#','........','########','........','........','....#...','........'])
+ run(`
+  sampleColor(52);chooseTool(2);updateLesson()
+  const cached=regionAt(24),p=pointer(1,L+6.5*scale,T+3.5*scale)
+  beginStroke(p);endStroke(p);updateLesson()
+ `)
+ assert.ok(run('cached.ids[0]===24&&historyBack[0].anchor===30&&filled[1]===8&&focus[0]===15'))
+ run('rewind(historyBack,forward);updateLesson()')
+ assert.ok(run('!filled[1]&&focus[0]===30'))
 })
 
 test('a stale tab cannot overwrite a newer saved book',()=>{

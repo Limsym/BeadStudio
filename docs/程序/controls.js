@@ -74,7 +74,9 @@ function rewind(src,dest){
  if(!counts[st][sel])pick()
  if(src===forward&&!changedLayer&&tool===entry.tool)afterStroke(entry.ids,entry.anchor,entry.before)
  else if(tool===0||tool===2){
-  if(changedLayer||tool!==entry.tool||!restoreStrokeTarget(entry.target))suggestTarget(entry.ids[0])
+  if(changedLayer||tool!==entry.tool||!restoreStrokeTarget(entry.target)){
+   suggestTarget(entry.tool===2&&entry.anchor!=null?entry.anchor:entry.ids[0])
+  }
  }else clearTarget()
  save();ui()
  if(changedLayer)revealInList($('layers'),$('layers').children[st-1])
@@ -260,7 +262,9 @@ function endStroke(e){
   clearTarget();viewChanged();return
  }
  if(a.ids.length){
-  completeStroke(a.ids,tool===3?'擦除':tool===2?'填入':'已拼')
+  // A component may be cached from an earlier hover far from the tap.
+  // Free fills should continue from the actual contact, not that cache seed.
+  completeStroke(a.ids,tool===3?'擦除':tool===2?'填入':'已拼',tool===2?a.i:a.ids.at(-1))
  }else if(a.i>=0&&o[a.i]!==st)note('这里没有本层的格子')
  else if(a.i>=0&&tool===0&&d[a.i]!==sel&&!m[a.i])note('这里需要 '+P[d[a.i]][0]+' · 可切换「跟色」')
 }

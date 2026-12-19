@@ -62,7 +62,7 @@ function matchesTarget(ids){
 // A guided undo restores the previous frame and any deliberate skips. Never
 // move a camera the user has since panned, or interfere with a free stroke.
 function strokeTarget(ids,anchor){
- if(tool===0&&guide&&anchor!=null&&matchesTarget(ids))return currentStop()
+ if(guide&&anchor!=null&&matchesTarget(ids))return currentStop()
 }
 function currentStop(){return {focus,split:splitFrame,route:savedRoute()}}
 function restoreStrokeTarget(target){
