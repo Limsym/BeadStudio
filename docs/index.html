@@ -3,7 +3,7 @@
 <link rel="stylesheet" href="程序/studio.css?v=9">
 <link rel="stylesheet" href="程序/focus.css?v=9">
 <link rel="stylesheet" href="程序/guide.css?v=9">
-<link rel="stylesheet" href="程序/updates.css?v=2">
+<link rel="stylesheet" href="程序/updates.css?v=3">
 <body><header><div class="brand"><svg width="38" height="38" viewBox="0 0 40 40"><g fill="none" stroke-width="5.8"><circle cx="10" cy="11" r="6" stroke="#2b7878"/><circle cx="29" cy="10" r="6" stroke="#f3ac6d"/><circle cx="10" cy="30" r="6" stroke="#6ec2b4"/><circle cx="29" cy="29" r="6" stroke="#235660"/></g></svg><div><strong>拼豆工坊</strong><small id="currentWork">离线作品库</small></div></div>
 <div class="actions">
  <button id="library">作品库</button>
@@ -66,12 +66,24 @@
   <button id="closeUpdates" aria-label="关闭更新日志">✕</button>
  </div>
  <div id="releaseList" tabindex="0" role="region" aria-label="更新内容">
-  <!-- Keep the newest release first. Use YYYYMMDDNN and mark short-form items with data-brief. -->
+  <!-- Keep the newest release first. Use YYYYMMDDNN and mark short-form items with data-brief.
+       data-brief="keep" lets an important tip survive a missed release. -->
+  <article data-release="2026122002">
+   <time datetime="2026-12-20">2026 年 12 月 20 日 · 第 2 次</time>
+   <h3>体验改进</h3>
+   <ul>
+    <li><b>一次看完错过的重点</b><p>隔了几个版本再打开，首次提醒会一并带上还没看过的重要操作。点「查看完整日志」按日期回看。</p></li>
+   </ul>
+   <h3>Bug 修复</h3>
+   <ul>
+    <li data-brief>指向本层空格时，底栏显示指针所在的行列和「本层空格」。移出图纸，再看绿框或黄框的位置和色号。</li>
+   </ul>
+  </article>
   <article data-release="2026122001">
    <time datetime="2026-12-20">2026 年 12 月 20 日</time>
    <h3>新功能</h3>
    <ul>
-    <li data-brief class="featureFind">
+    <li data-brief="keep" class="featureFind">
      <svg viewBox="0 0 40 40" aria-hidden="true">
       <path d="M5 9h30v13H5z"/>
       <circle cx="12" cy="15.5" r="3" fill="currentColor"/><circle cx="20" cy="15.5" r="3" fill="currentColor"/><circle cx="28" cy="15.5" r="3" fill="currentColor"/>
@@ -81,7 +93,7 @@
      <p>单色模式下，按 <kbd>D</kbd> 或点颗数按钮，拼完框内这一段。按 <kbd>N</kbd> 跳过，按 <kbd>Shift</kbd> + <kbd>N</kbd> 原路返回，已拼的豆子都保留。</p>
      <button type="button" id="tryPractice" aria-haspopup="dialog" aria-controls="modal">试拼三段 <span aria-hidden="true">→</span></button>
     </li>
-    <li data-brief class="featurePick">
+    <li data-brief="keep" class="featurePick">
      <svg viewBox="0 0 40 40" aria-hidden="true">
       <path d="M7 14V7h7m12 0h7v7M7 26v7h7m12 0h7v-7"/>
       <circle cx="20" cy="20" r="9" fill="#efa451"/><circle cx="20" cy="20" r="3.4" fill="#9d5123"/>
@@ -97,7 +109,7 @@
    </ul>
    <h3>体验改进</h3>
    <ul>
-    <li data-brief><b>全图下看清下一处</b><p>鼠标移到「下一处」，蓝线标出下一段。按 <kbd>N</kbd> 前往，按 <kbd>D</kbd> 仍拼当前框。触屏可按住预览，松开前往，滑出取消。</p></li>
+    <li data-brief="keep"><b>全图下看清下一处</b><p>鼠标移到「下一处」，蓝线标出下一段。按 <kbd>N</kbd> 前往，按 <kbd>D</kbd> 仍拼当前框。触屏可按住预览，松开前往，滑出取消。</p></li>
     <li><b>先接完手里的这一段</b><p>从绿框中间起笔，绿框会先接完两头再换行。上下都能接时优先往下，接不上再找最近的同色段。</p></li>
     <li><b>蓝图看进度</b><p>绿边标出本色还缺的格子。拼到一半时，已拼区域在全图淡显，放大后变成带色号的圆格。导出的色号图仍是完整图纸。</p></li>
     <li><b>原地换色</b><p>看过蓝图、成品或原画再点色卡，回到刚才的拼板视野。连续试色时围绕刚落豆或取色的位置找。点「仅待拼」隐藏已完成的颜色。</p></li>
@@ -374,7 +386,7 @@
  <p id="pictureStatus" role="status"></p>
  <div class="line"><button id="cancelPic" type="button">返回作品库</button><button class="primary" id="createArt" disabled>保存并开始</button></div>
 </form></dialog>
-<script src="程序/board.js?v=9"></script>
+<script src="程序/board.js?v=10"></script>
 <script src="程序/targets.js?v=9"></script>
 <script src="程序/view.js?v=9"></script>
 <script src="程序/surface.js?v=9"></script>
@@ -389,5 +401,5 @@
 <script src="程序/web.js?v=9"></script>
 <script src="程序/backups.js?v=9"></script>
 <script src="程序/session.js?v=9"></script>
-<script src="程序/updates.js?v=2"></script>
+<script src="程序/updates.js?v=3"></script>
 </body></html>
