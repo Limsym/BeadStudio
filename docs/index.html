@@ -3,7 +3,7 @@
 <link rel="stylesheet" href="程序/studio.css?v=9">
 <link rel="stylesheet" href="程序/focus.css?v=9">
 <link rel="stylesheet" href="程序/guide.css?v=9">
-<link rel="stylesheet" href="程序/updates.css?v=1">
+<link rel="stylesheet" href="程序/updates.css?v=2">
 <body><header><div class="brand"><svg width="38" height="38" viewBox="0 0 40 40"><g fill="none" stroke-width="5.8"><circle cx="10" cy="11" r="6" stroke="#2b7878"/><circle cx="29" cy="10" r="6" stroke="#f3ac6d"/><circle cx="10" cy="30" r="6" stroke="#6ec2b4"/><circle cx="29" cy="29" r="6" stroke="#235660"/></g></svg><div><strong>拼豆工坊</strong><small id="currentWork">离线作品库</small></div></div>
 <div class="actions">
  <button id="library">作品库</button>
@@ -66,6 +66,52 @@
  </div>
  <div id="releaseList" tabindex="0" role="region" aria-label="更新内容">
   <!-- Keep the newest release first. Use YYYYMMDDNN and mark short-form items with data-brief. -->
+  <article data-release="2026122001">
+   <time datetime="2026-12-20">2026 年 12 月 20 日</time>
+   <h3>新功能</h3>
+   <ul>
+    <li data-brief class="featureFind">
+     <svg viewBox="0 0 40 40" aria-hidden="true">
+      <path d="M5 9h30v13H5z"/>
+      <circle cx="12" cy="15.5" r="3" fill="currentColor"/><circle cx="20" cy="15.5" r="3" fill="currentColor"/><circle cx="28" cy="15.5" r="3" fill="currentColor"/>
+      <path d="M13 30h18m-4-4 4 4-4 4" style="color:#3156bb"/>
+     </svg>
+     <b>一键拼好绿框这一段</b>
+     <p>单色模式下，按 <kbd>D</kbd> 或点颗数按钮，拼完框内这一段。按 <kbd>N</kbd> 跳过，按 <kbd>Shift</kbd> + <kbd>N</kbd> 原路返回，已拼的豆子都保留。</p>
+     <button type="button" id="tryPractice" aria-haspopup="dialog" aria-controls="modal">试拼三段 <span aria-hidden="true">→</span></button>
+    </li>
+    <li data-brief class="featurePick">
+     <svg viewBox="0 0 40 40" aria-hidden="true">
+      <path d="M7 14V7h7m12 0h7v7M7 26v7h7m12 0h7v-7"/>
+      <circle cx="20" cy="20" r="9" fill="#efa451"/><circle cx="20" cy="20" r="3.4" fill="#9d5123"/>
+     </svg>
+     <b>长按取色，顺手查漏</b>
+     <p>在「单色」或「跟色」下长按，滑到想要的格子，松开取色。点「找本色」看还缺哪几颗。用鼠标时，指向格子按 <kbd>I</kbd> 取色、<kbd>Q</kbd> 查漏。</p>
+    </li>
+    <li><b>填充前先看范围</b><p>按 <kbd>F</kbd> 或点「填充」，移入或按住可看轮廓和总颗数。「含画外」表示还有格子在视野外。松开填入，移出轮廓再松开或按 <kbd>Esc</kbd> 取消。</p></li>
+    <li><b>沿直线拼或擦除</b><p>用鼠标或笔时，按住 <kbd>Shift</kbd> 起笔，先横拖锁定一行，先竖拖锁定一列。往回拖也不会串行。</p></li>
+    <li><b>专注拼制</b><p>按 <kbd>X</kbd> 或点缩放键旁的展开按钮，把更多空间留给画布。色卡、工具和保存状态都在手边，按 <kbd>Esc</kbd> 返回。</p></li>
+    <li><b>按住对比上一步</b><p>点「回看作品」，按住画面看上一步，松开回到当前层。滑杆会跳过空层，导出时只保存选中这一步的画面。</p></li>
+   </ul>
+   <h3>体验改进</h3>
+   <ul>
+    <li data-brief><b>全图下看清下一处</b><p>鼠标移到「下一处」，蓝线预告落点。点完稍停，就能再看下一处。绿框会先接完这一段的两头，再换行。</p></li>
+    <li><b>换色离手边更近</b><p>连续试色时，绿框会围绕刚落豆或取色的地方找。重选当前色也能保留路线。手机上点色卡旁的「仅待拼」可隐藏已完成的颜色。</p></li>
+    <li><b>小倍率也能分清相邻格</b><p>绿框和两侧箭头会给下一段留出位置。按 <kbd>Q</kbd> 查漏时，相邻空隙保持可见，零散的余色有圆圈提示。</p></li>
+    <li><b>重新打开，接着查漏</b><p>工坊会记住「找本色」、本轮跳过的位置和画外推荐。拼完一层，点「回看这一步」查看成果，按 <kbd>N</kbd> 接着拼下一层。</p></li>
+    <li><b>大图拼起来更快</b><p>大图打开、拖动落豆和导出时减少了重复绘制。想放大看某一颗，把指针或两指中点放在那一颗上再缩放。</p></li>
+    <li><b>制版时估算用量</b><p>点「作品库」里的「用图片制作」，调整格数和颜色，看预览下方的总颗数。色带越宽，这个颜色用得越多。</p></li>
+    <li><b>保存状态更清楚</b><p>点顶部保存状态查看详情。遇到进度冲突会暂停写入，先备份本页进度，再载入最新记录。</p></li>
+   </ul>
+   <h3>Bug 修复</h3>
+   <ul>
+    <li data-brief>快速拖动松手不再漏掉最后一格，拖出画布也不会误拼或擦掉画外的豆子。</li>
+    <li>修复填充后撤销、重做或切回单色时，绿框少框一段或跳过记录丢失的问题。</li>
+    <li>修复连续换图或退出作品库后，先前选的图片突然盖住新选择的问题。</li>
+    <li>修复回看预览生成失败时可能导出其他步骤的问题。设备无法生成大图时会尝试小图，格数不变。</li>
+    <li>修复查看原画和备份时重复下载原图的问题。原画与当前图纸不符时会暂停完整备份，仍可下载本尺寸进度。</li>
+   </ul>
+  </article>
   <article data-release="2026121903">
    <time datetime="2026-12-19">2026 年 12 月 19 日 · 第 3 次</time>
    <h3>体验改进</h3>
@@ -329,5 +375,5 @@
 <script src="程序/web.js?v=9"></script>
 <script src="程序/backups.js?v=9"></script>
 <script src="程序/session.js?v=9"></script>
-<script src="程序/updates.js?v=1"></script>
+<script src="程序/updates.js?v=2"></script>
 </body></html>

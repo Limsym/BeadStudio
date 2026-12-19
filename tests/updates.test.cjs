@@ -36,6 +36,20 @@ test('December release leads with pick and find, separates fixes and ranks zoom 
  assert.match(fixes,/标签页.*冲突/)
 })
 
+test('the guided release has a short actionable summary and keeps fixes separate',()=>{
+ const content=releases.find(([,id])=>id==='2026122001')[2]
+ const groups=[...content.matchAll(/<h3>([^<]+)<\/h3>\s*<ul>([\s\S]*?)<\/ul>/g)]
+ assert.deepEqual(groups.map(g=>g[1]),['新功能','体验改进','Bug 修复'])
+ const brief=groups.map(g=>[...g[2].matchAll(/<li data-brief[^>]*>([\s\S]*?)<\/li>/g)].map(m=>m[1]))
+ assert.deepEqual(brief.map(items=>items.length),[2,1,1])
+ const [place,pick]=brief[0]
+ assert.match(place,/<kbd>D<\/kbd>[\s\S]*<kbd>N<\/kbd>.*<kbd>Shift<\/kbd>/)
+ assert.match(place,/id="tryPractice"[^>]*aria-controls="modal">试拼三段/)
+ assert.match(pick,/长按.*[\s\S]*<kbd>I<\/kbd>.*<kbd>Q<\/kbd>/)
+ assert.match(brief[1][0],/下一处.*蓝线/)
+ assert.match(brief[2][0],/松手.*画外/)
+})
+
 function storage(){
  const data=new Map()
  return {data,getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v)}
@@ -159,6 +173,26 @@ test('storage restrictions fall back to the tab and never break manual access',(
  page.popup.close()
  page.nodes.openUpdates.onclick()
  assert.ok(page.popup.open)
+})
+
+test('trial opens the isolated guide after dismissing either summary or complete log',()=>{
+ for(const hash of ['','#updates']){
+  const local=storage(),p=launch({local,hash})
+  let trials=0
+  p.nodes.help.click=()=>{
+   assert.ok(!p.popup.open)
+   p.document.other=true
+   trials++
+  }
+  p.nodes.tryPractice.onclick()
+  assert.equal(trials,1)
+  assert.ok(!p.popup.open)
+  p.document.other=false;p.document.fire('close')
+  assert.equal(p.opens(),1)
+  assert.equal(launch({local}).opens(),0)
+  assert.equal(local.getItem(key),current)
+  assert.equal(p.location.hash,'')
+ }
 })
 
 test('a direct link opens the complete log and closes once, retaining the query string',()=>{
