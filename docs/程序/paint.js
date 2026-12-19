@@ -94,7 +94,9 @@ function drawPaper(g){
  g.fillStyle=mode===1?'#615256':'#fbfbf7'
  g.fillRect(L-2,T-2,w*scale+4,h*scale+4)
 }
+let paintedTarget=null
 function paint(){
+ paintedTarget=null
  raf=0;if(!w||!X)return
  cvs.style.cursor=canvasCursor()
  scale=z*fit;let S=scale,a=mode>=2&&S>=16?30:0
@@ -133,6 +135,7 @@ function paint(){
  }
  if(mode===3&&spotlight)drawMatches(g,x1,y1,x2,y2)
  if(mode===3&&guide&&focus&&tool<=2){
+  paintedTarget=focus
   const [i,j]=focus,u=L+i%w*S,v=T+Math.floor(i/w)*S
   const pad=S<8?2:1
   outlineTarget(g,u-pad,v-pad,(j-i+1)*S+2*pad,S+2*pad)

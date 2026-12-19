@@ -28,7 +28,11 @@
 <div id="work"><canvas id="canvas" aria-label="拼豆画板"></canvas><canvas id="overlay" aria-hidden="true"></canvas><button id="outside" hidden title="平移到提示位置，保持当前倍率"></button></div>
 <div id="base"><div class="readout"><span id="info"></span><span id="notify" role="status" aria-atomic="true"></span></div><div class="actions zoom"><button id="minus" aria-label="缩小">−</button><button id="fit" title="全图 / 返回细节 (0)">全图</button><button id="plus" aria-label="放大">＋</button></div></div></section>
 <aside id="right"><div class="guide"><canvas id="map" width="192" height="288" title="点按或拖动缩略图移动视野" hidden></canvas><div class="step"><div id="number"></div><h2 id="title"></h2></div><p id="lesson"></p>
-<div class="startRow"><button id="start" class="primary"></button><button id="zoomPref" aria-haspopup="dialog" title="设置开始拼和定位时的缩放倍率"></button></div>
+<div class="startRow">
+ <button id="start" class="primary" aria-keyshortcuts="N"></button>
+ <button id="place" class="primary" aria-keyshortcuts="D" hidden></button>
+ <button id="zoomPref" aria-haspopup="dialog" title="设置开始拼和定位时的缩放倍率"><span id="zoomPrefix">视野 </span><span id="zoomLevel">2×</span></button>
+</div>
 <div id="kit" hidden>
  <div class="tabs" id="brushes" role="group" aria-label="拼板工具">
   <button title="单色 (B) · 只拼所选颜色，Shift 拖动走直线">单色</button><button title="跟色 (A) · 自动匹配经过的格子，Shift 拖动走直线">跟色</button><button title="填充 (F) · 铺满相连的同色空格">填充</button><button title="擦除 (E) · 仅擦除本层，Shift 拖动走直线">擦除</button><button title="移动 (V) · 也可按住空格拖动">移动</button>
@@ -158,11 +162,11 @@
 <div id="how">
 <h3>01　先看构图</h3>从「作品库」切换作品，或用自己的图片生成单层拼图。先对照「原画」和「成品」，再点图层看蓝图。
 <h3>02　像 Photoshop 一样叠画</h3>分层作品可以从背景开始，一层一层增加前景。点左侧图层时只显示到这一层，点「只看本层」可单独查看。擦掉上层会露出下层。同一格可以在不同层重复使用，总进度累计各层的豆数。
-<h3>03　接着手边拼</h3>点「开始拼」，沿绿框拖动。点色卡原地换色，用「跟色」可跨色绘制。绿框会先提示这段没拼完的格子，接着找相邻行，断开后找最近的同色格。<p>看「定位下一处」的箭头，往左或往右拼完整段，绿框就沿预告方向继续。想跳过当前段，点按钮或按 N。下一处在画外时，按 N 再移过去。手动平移后，从新视野中心附近开始找。</p>
+<h3>03　接着手边拼</h3>点「开始拼」，沿绿框拖动。单色模式下，按 D 或点显示颗数的按钮，一次拼好框内这一段。想跳过，按 N 或点「下一处」。先拼完手边这段，再接相邻行，断开后找最近的同色格。<p>箭头预告下一处的方向。目标在画外时，按 N 再移过去。手动平移后，从新视野中心附近开始找。</p><p>点色卡原地换色，「跟色」能跨颜色拖动。用鼠标或笔时，按住 Shift 起笔，先横拖锁定一行，先竖拖锁定一列。单色、跟色和擦除都能用。</p>
 点「区域填充」再点一格，铺满上下左右相连的同色空格。此时按 N 每块只停一次。「填满本色」补齐本层所选颜色，「填满本层」补齐整层。每次填充可一步撤销。
 <h3>04　看全图，找细节</h3>点「视野」选择定位倍率。鼠标在全图下也能直接拼。桌面左下角的 5 × 5 细节窗用深色四角标出鼠标位置，绿框标出推荐段。右键点格子取色，右键拖动或按住空格拖动平移。用滚轮或双指缩放，放大后也可拖动缩略图。点「全图」查看构图，再点「返回细节」接着拼。<p>点「找本色」，亮框标出本层待拼的同色格，黄框标出推荐段。目标在画面外时，点方向提示可按原倍率移过去。</p>
 <h3>05　检查自己的作品</h3>「拼豆」与「方块像素」共用同一份进度。点「隐藏提示」可单独看进度。「成品」展示完整示范。点总进度旁的「回看作品」，可逐层查看自己已拼的部分并导出当前画面。
-<h3>常用快捷键</h3>按 B 单色、A 跟色、F 填充、E 擦除、V 移动。按 I 取色、Q 找本色、[ 和 ] 切换待拼色。按 N 定位下一处、G 开关提示、0 在全图和细节之间切换。按 Ctrl+Z 撤销，Ctrl+Y 重做。
+<h3>常用快捷键</h3>按 B 单色、A 跟色、F 填充、E 擦除、V 移动。按 D 拼当前段、N 定位下一处。按 I 取色、Q 找本色、[ 和 ] 切换待拼色。按 G 开关提示、0 在全图和细节之间切换。按 Ctrl+Z 撤销，Ctrl+Y 重做。
 <h3>06　下次接着拼</h3><span id="whereSaved">进度按作品和尺寸分别记录在「进度.json」。等到顶部显示「已写入文件」就可以复制整个文件夹。在另一台设备上打开网页后，选择复制过去的工坊文件夹。请只在一处编辑，避免两个副本进度不同。也能导入旧版 JSON，已完成层会自动补全。</span>色号为作品专用，未匹配实体拼豆品牌。
 </div>
 <div id="manage">
@@ -218,8 +222,8 @@
 <label>最多颜色<select id="limit"><option>16</option><option selected>32</option><option>48</option></select></label></div></div>
 <p id="details"></p><div class="line"><button id="cancelPic" type="button">取消</button><button class="outline" id="createArt">保存到作品库并开始</button></div></form></dialog>
 <script src="程序/board.js?v=9"></script>
-<script src="程序/targets.js?v=8"></script>
-<script src="程序/view.js?v=8"></script>
+<script src="程序/targets.js?v=9"></script>
+<script src="程序/view.js?v=9"></script>
 <script src="程序/surface.js?v=9"></script>
 <script src="程序/paint.js?v=9"></script>
 <script src="程序/inspection.js?v=9"></script>

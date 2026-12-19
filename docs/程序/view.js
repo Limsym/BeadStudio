@@ -8,9 +8,9 @@ try{
  if(raw==='0'||(+raw>=1&&+raw<=20))locateZoom=+raw
 }catch{}
 function zoomLabel(){
- const label=locateZoom?'视野 '+locateZoom+'×':'保持当前'
- $('zoomPref').textContent=label
- $('zoomPref').setAttribute('aria-label','定位视野 · '+label)
+ $('zoomPrefix').hidden=!locateZoom
+ $('zoomLevel').textContent=locateZoom?locateZoom+'×':'保持'
+ $('zoomPref').setAttribute('aria-label','定位视野 · '+(locateZoom?locateZoom+'×':'保持当前'))
 }
 function selectZoom(value){
  pendingZoom=value

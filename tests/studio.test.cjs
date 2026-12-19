@@ -22,7 +22,7 @@ function studio(index=1){
    save:noop,restore:noop,createImageData:pixels,getImageData:(x,y,w,h)=>pixels(w,h),putImageData:noop}
   return {children:[],dataset:{},style:{setProperty:noop},classList:{toggle:noop},addEventListener:noop,setPointerCapture:noop,
    append(...nodes){this.children.push(...nodes);this.lastChild=nodes.at(-1)},replaceChildren(){this.children=[]},
-   setAttribute:noop,removeAttribute:noop,
+   setAttribute:noop,removeAttribute:noop,click(){if(!this.disabled)this.onclick?.()},
    showModal(){this.open=true},close(){this.open=false;this.onclose?.()},
    getBoundingClientRect:()=>({width:375,height:340}),querySelector:element,
    getContext:()=>context}
@@ -377,6 +377,59 @@ test('the preview, button and N follow the connected C6 rows instead of crossing
  run('nextKey()')
  assert.equal(run('rowPart()'),'22,70,73')
  assert.ok(run('!filled[st]&&!historyBack.length&&!m.some(Boolean)'))
+})
+
+function guidedStudio(index=1){
+ const run=studio(index)
+ run(`
+  document.querySelector=()=>null
+  function press(key,extra={}){
+   window.onkeydown({key,code:'Key'+key.toUpperCase(),target:{matches:()=>false},preventDefault(){},...extra})
+  }
+  Object.assign(ctx,{beginPath(){},moveTo(){},lineTo(){},stroke(){},rect(){},fill(){}})
+  paintInspection=()=>{}
+  locateZoom=1;locate();updateLesson();paint()
+ `)
+ return run
+}
+
+test('D and the visible count button place exactly one displayed row and follow the N preview',()=>{
+ const run=guidedStudio()
+ assert.equal(run('$("place").textContent'),'拼 1 颗')
+ run('const second=nextTarget().next;press("d");press("d");updateLesson()')
+ assert.ok(run('filled[1]===1&&historyBack.length===1&&focus===second'))
+ assert.equal(run('$("place").textContent'),'拼 5 颗')
+ run('paint();press("d",{repeat:true});press("d",{isComposing:true});press("d",{ctrlKey:true})')
+ assert.equal(run('filled[1]'),1)
+ run('const third=nextTarget().next;$("place").onclick();updateLesson();paint()')
+ assert.ok(run('filled[1]===6&&historyBack.length===2&&focus===third'))
+ run('const next=nextTarget().next;press("n");updateLesson();paint()')
+ assert.ok(run('filled[1]===6&&focus===next'))
+ run('press("q");updateLesson();paint()')
+ assert.match(run('$("place").title'),/黄框/)
+ run('const count=focus[1]-focus[0]+1;press("d")')
+ assert.ok(run('filled[1]===6+count&&historyBack.length===3'))
+ run('rewind(historyBack,forward)')
+ assert.equal(run('filled[1]'),6)
+})
+
+test('D never places hidden, out-of-view, already changed or unconfirmed beads',()=>{
+ const run=guidedStudio(2)
+ run(`
+  const shown=focus
+  guide=false;press('d');guide=true
+  tool=2;press('d');tool=0
+  mode=2;press('d');mode=3
+  space=true;press('d');space=false
+  document.querySelector=()=>({});press('d');document.querySelector=()=>null
+  m[shown[0]]=1;press('d');m[shown[0]]=0
+  focus=null;outsideTarget=shown;press('d');updateLesson()
+ `)
+ assert.ok(run('!m.some(Boolean)&&!historyBack.length&&$("place").disabled'))
+ run('focus=shown;outsideTarget=null;L+=X;press("d")')
+ assert.ok(run('!m.some(Boolean)&&!historyBack.length'))
+ run('paint();press("d")')
+ assert.ok(run('historyBack.length===1&&filled[st]===shown[1]-shown[0]+1'))
 })
 
 test('finishing C6 row 22 in either direction follows the N preview, including after undo and redo',()=>{

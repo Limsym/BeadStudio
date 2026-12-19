@@ -28,6 +28,24 @@ function completeStroke(ids,action,anchor=tool===2?ids[0]:ids.at(-1)){
  note(text)
  save();ui()
 }
+// Only accept the actual visible run. A repeated key, a pending repaint or
+// an offscreen suggestion must never place the next run sight unseen.
+function placeTarget(){
+ if(!ready||mode!==3||tool!==0||!guide||op||space||touches.size||navigating!==null)return
+ if(!focus){
+  if(filled[st]!==steps[st])note('先按 N 定位，再按 D 拼这段')
+  return
+ }
+ if(focus!==paintedTarget||visiblePart(focus)!==focus)return
+ const [i,j]=focus,ids=[]
+ for(let k=i;k<=j;k++){
+  if(m[k]||d[k]!==sel)return
+  ids.push(k)
+ }
+ m.fill(1,i,j+1)
+ hover=-1
+ completeStroke(ids,'已拼')
+}
 function bulk(all){
  if(op)return
  let ids=[]
@@ -225,6 +243,7 @@ $('size').onchange=e=>{
  commitView();load(+e.target.value)
 }
 $('start').onclick=locate
+$('place').onclick=placeTarget
 $('prev').onclick=()=>stage(st-1)
 $('next').onclick=()=>stage(st+1)
 $('solo').onclick=()=>{if(mode<2)setMode(2);solo=!solo;ui();rememberView()}
@@ -271,7 +290,7 @@ $('fillColor').onclick=()=>bulk(false)
 $('bucket').onclick=()=>chooseTool(2)
 
 window.onkeydown=e=>{
- if(!ready||op||touches.size||document.querySelector('dialog[open]')||
+ if(!ready||op||touches.size||e.isComposing||document.querySelector('dialog[open]')||
     e.target.matches('select,input,textarea,[contenteditable]')||e.altKey)return
  const k=e.key.toLowerCase()
  if(e.ctrlKey||e.metaKey){
@@ -282,13 +301,17 @@ window.onkeydown=e=>{
   if(e.target.matches('button:focus-visible'))return
   space=true;e.preventDefault();draw();return
  }
- if(e.repeat)return
+ if(e.repeat){
+  if(e.target===$('place')&&k==='enter')e.preventDefault()
+  return
+ }
  const toolIndex=['b','a','f','e','v'].indexOf(k)
  if(toolIndex>=0)chooseTool(toolIndex)
  else if(k==='i'&&mode===3&&hover>=0)sampleColor(hover)
  else if(k==='q'&&mode===3)$('spot').click()
  else if((k==='['||k===']')&&mode===3)cycleColor(k==='['?-1:1)
  else if(k==='n')locate()
+ else if(k==='d'&&mode===3&&tool===0&&guide)placeTarget()
  else if(k==='g'&&mode===3)$('hide').click()
  else if(k==='0')toggleOverview()
  else if(k==='-'||k==='+'||k==='=')$(k==='-'?'minus':'plus').click()
