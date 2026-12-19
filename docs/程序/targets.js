@@ -89,7 +89,7 @@ function resumeCoveredTarget(state){
   const split=tool===0&&validTarget(state.split,true)
   if(tool===0)splitFrame=containsRun(split,old)?split:old
  }
- let run=remainingInFrame(old,tour?.seen)||nearestRun(runsIn(0,0,w,h,tour?.seen),old)
+ let run=remainingInFrame(old,tour?.seen)||afterFrame(old,tour?.seen)
  if(!run&&tour){run=tour.first;tour=null}
  if(!run)return
  positionBoard()
@@ -279,6 +279,9 @@ function afterStroke(ids,anchor,before){
     previous.seen.fill(0,i,j+1)
     tour={first:previous.first,current:focus,tool,seen:previous.seen}
    }
+   // Describe only the next visible piece. A dab in the middle can
+   // leave two ends, and D will fill just the one inside the new frame.
+   if(splitFrame)return (focus[0]>anchor?'向右':'向左')+'接 '+(focus[1]-focus[0]+1)+' 颗'
    return
   }
   // Completing the suggested run in either direction should give the same
@@ -291,7 +294,9 @@ function afterStroke(ids,anchor,before){
     focus=visiblePart(plan.next)
     if(!focus)outsideTarget=plan.next
     advanceTour(plan,true)
-    return
+    // The following preview will have a different direction. Report
+    // the step we just took, using the very same reason N previewed.
+    return plan.reason+' '+plan.arrow
    }
   }
  }
@@ -328,12 +333,22 @@ function runDirection([i,j],[a,b]){
  const mid=(i%w+j%w)/2
  const side=Math.max(0,a%w-mid)-Math.max(0,mid-b%w)
  const dx=!gap&&Math.abs(side)>=3?Math.sign(side)*Math.min(Math.abs(side),Math.abs(dy)):gap
- return {dx,dy,touching:Math.abs(gap)+Math.abs(dy)===1}
+ return {dx,dy,touching:Math.abs(gap)+Math.abs(dy)===1,distance:Math.hypot(gap,dy)}
 }
 function remainingInFrame(from,seen){
  if(tool!==0||!containsRun(splitFrame,from))return null
  const [a,b]=splitFrame,y=Math.floor(a/w)
  return nearestRun(runsIn(a%w,y,b%w+1,y+1,seen),from)
+}
+function afterFrame(from,seen){
+ const runs=runsIn(0,0,w,h,seen),near=nearestRun(runs,from)
+ if(!near||tool!==0||!containsRun(splitFrame,from))return near
+ // Finishing a row in several strokes should still lead to its original
+ // neighbour. Allow two extra cells, the radius of the 5 × 5 detail.
+ // On long rows stay by the hand instead of crossing the whole picture.
+ const original=nearestRun(runs,splitFrame)
+ if(original===near)return near
+ return runDirection(from,original).distance<=runDirection(from,near).distance+2?original:near
 }
 function nextTarget(){
  const limit=targetWidth(fit*locateScale())
@@ -349,7 +364,7 @@ function nextTarget(){
  // Starting in the middle can leave two or more pieces. Finish the frame
  // the user actually saw, without dragging in distant parts of a long row.
  const rest=remainingInFrame(focus,tour.seen)
- const next=rest||nearestRun(runsIn(0,0,w,h,tour.seen),focus)
+ const next=rest||afterFrame(focus,tour.seen)
  if(!next){
   tour.only=tour.first===focus
   tour.next=fitTarget(tour.first,limit,tour.first)
@@ -359,10 +374,13 @@ function nextTarget(){
  }else{
   tour.next=fitTarget(next,limit,focus)
   const {dx,dy,touching}=runDirection(focus,tour.next)
-  tour.arrow=arrowFor(dx,dy)
+  // The next row may touch the part already filled, a few columns
+  // away from this end. Its arrow must still point up or down.
+  const adjacent=touching||containsRun(splitFrame,focus)&&runDirection(splitFrame,tour.next).touching
+  tour.arrow=arrowFor(adjacent&&dy?Math.sign(dx):dx,dy)
   if(rest)tour.reason='接完这一段'
   else if(tool===2)tour.reason='最近一块'
-  else if(!touching)tour.reason='最近同色'
+  else if(!adjacent)tour.reason='最近同色'
   else tour.reason=!dy?'接着这一行':dy>0?'接下一行':'接上一行'
  }
  return tour

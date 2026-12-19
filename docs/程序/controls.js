@@ -27,12 +27,13 @@ function completeStroke(ids,action,anchor=tool===2?ids[0]:ids.at(-1)){
  countChanges(ids)
  const complete=steps[st]===filled[st]
  if(!counts[st][sel])pick()
- afterStroke(ids,anchor,before)
+ const step=afterStroke(ids,anchor,before)
  if(anchor!=null)rememberColorPoint(anchor)
  let text=action+' '+fmt(ids.length)+' 颗'
  if(complete)text='本层完成 · '+text
  else if(before!==sel&&(tool===0||tool===2))text+=' · 已换到 '+P[sel][0]
  else if(guide&&outsideTarget)text+=' · 画外 '+directionTo(outsideTarget)+' 按 N'
+ else if(guide&&step)text+=' · '+step
  boardNote(text)
  save();ui()
 }
@@ -445,6 +446,7 @@ window.onkeydown=e=>{
   if(follow&&hover<0&&focus&&canAim())inspectCell(focus[0],true)
  }
  else if(k==='d'&&mode===3&&tool===0&&guide)placeTarget()
+ else if(k==='c'&&mode===3&&!$('bringFrame').hidden)bringFrame()
  else if(k==='x'&&mode===3||k==='escape'&&expanded)toggleExpanded()
  else if(k==='g'&&mode===3)$('hide').click()
  else if(k==='0')toggleOverview()

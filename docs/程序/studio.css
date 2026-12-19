@@ -82,8 +82,25 @@ section{flex:1;min-width:0}
 #info{white-space:pre-line}
 #info.preview,#detail.preview #pickHint{color:#264caa;font-weight:bold}
 #info.inspecting+#notify,#notify:empty{display:none}
+#bringFrame{
+ flex:none;min-height:32px;max-width:100%;padding:2px 8px;
+ font-size:12px;line-height:1.2;font-weight:600;color:var(--green);background:var(--soft)
+}
+#bringFrame:hover{background:#d4eae0}
+#bringPosition{display:none}
 @container controls (max-width:620px){
  .readout:has(#notify:not(:empty):not(.past)) #info:not(.inspecting),#notify.past{display:none}
+}
+@container controls (max-width:570px){
+ /* Even after the zoom controls expand, a long preview needs two lines. */
+ #info.tracking~#bringFrame,#info.inspecting~#bringFrame,#notify:not(:empty):not(.past)~#bringFrame{display:none}
+ .readout:has(#bringFrame:not([hidden])) #info:not(.tracking,.inspecting){display:none}
+ #bringFrame{padding-inline:4px}
+ #bringPosition{display:block;font-weight:400;font-size:10px;white-space:nowrap}
+}
+@container controls (max-width:300px){
+ #previousSpot:not([hidden])~.readout #bringPosition{display:none}
+ #bringFrame{padding-inline:2px}
 }
 @container controls (min-width:621px){
  #notify:not(:empty){padding-left:16px;border-left:1px solid var(--edge)}

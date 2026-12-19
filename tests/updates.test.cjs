@@ -359,6 +359,27 @@ test('the fish lesson replaces the missed pick tip, keeping both practice links 
  }
 })
 
+test('after-stroke cues lead into the edge shortcut, without repeating an older route tip',()=>{
+ const articles=articleTree('2026122008')
+ for(const since of ['2026121903','2026122001','2026122006','2026122007']){
+  const local=storage()
+  local.setItem(key,since)
+  const page=launch({articles,local}),n=page.nodes
+  const items=n.releaseList.children[0].children.filter(c=>c.tag==='ul').flatMap(c=>c.children.map(i=>i.body))
+  assert.equal(items.length,since==='2026121903'?4:since==='2026122007'?2:3)
+  if(since<'2026122007')assert.match(items[0],/小鱼练习取色和查漏/)
+  if(since<'2026122001')assert.match(items[1],/一键拼好绿框/)
+  assert.match(items.at(-2),/向左接.*接下一行.*蓝线预告/)
+  assert.match(items.at(-1),/移回绿框.*移回黄框.*<kbd>C<.*倍率.*<kbd>D<.*<kbd>N</)
+  assert.ok(items.every(s=>!s.includes('看懂下一处怎么选')))
+  n.allUpdates.onclick()
+  assert.deepEqual(n.releaseList.children,articles)
+  assert.match(releases.find(([,id])=>id==='2026122008')[2],/体验改进[\s\S]*两格[\s\S]*高光.*PNG[\s\S]*Bug 修复[\s\S]*换色后/)
+  page.popup.close()
+  assert.equal(launch({articles,local}).opens(),0)
+ }
+})
+
 test('summary expands in place, can be dismissed or reopened, and scroll resets',()=>{
  const {popup,nodes,opens}=launch()
  nodes.releaseList.scrollTop=80
