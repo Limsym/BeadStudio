@@ -176,9 +176,7 @@ function load(index,custom){
  let bits=decode(a.placed)
  for(let s=1;s<=N;s++)marks[s].forEach((_,i)=>marks[s][i]=bits[i+((s-1)>>3)*w*h]>>((s-1)%8)&1)
  }
- $('map').style.height=Math.min(90,58*h/w)+'px'
- $('map').style.width=Math.min(58,90*w/h)+'px'
- $('map').height=Math.round(192*h/w)
+ sizeMap()
  bounds(false)
  $('colors').scrollTop=0
  selectLayer(a?a.stage:1);historyBack=[];forward=[];hover=-1;sel=-1;mode=marks.some(q=>q&&q.some(Boolean))||a?.workspace?.painting===true?3:1;tool=0;solo=false;guide=true

@@ -1,7 +1,17 @@
 function draw(){if(!raf)raf=requestAnimationFrame(paint)}
 // The navigator needs solid colour cells. Sampling bead holes from the large
 // export canvas at thumbnail scale creates dark stripes on the fine board.
-let mapGrid=null,mapImage=null
+let mapGrid=null,mapImage=null,mapRect
+function sizeMap(){
+ const mini=$('map'),s=Math.min(58/w,90/h),dpi=192/58
+ // A panoramic chart can be just two CSS pixels high. Keep the picture
+ // proportional and let the shaded margins act as a larger drag surface.
+ const width=Math.max(32,w*s),height=Math.max(32,h*s)
+ mini.style.width=width+'px';mini.style.height=height+'px'
+ mini.width=Math.round(width*dpi);mini.height=Math.round(height*dpi)
+ const u=Math.round(w*s*dpi),v=Math.round(h*s*dpi)
+ mapRect={left:Math.round((mini.width-u)/2),top:Math.round((mini.height-v)/2),width:u,height:v}
+}
 function drawMap(inset){
  const mini=$('map')
  mini.hidden=z<=1||mode<2
@@ -11,23 +21,31 @@ function drawMap(inset){
   mapImage=make(w,h)
   paintGrid(mapImage,[finalGrid])
  }
- const g=mini.getContext('2d'),sx=mini.width/w,sy=mini.height/h
+ const {left,top,width:mw,height:mh}=mapRect
+ const g=mini.getContext('2d'),sx=mw/w,sy=mh/h
+ g.save()
+ if(left||top){
+  g.fillStyle='#e4ede8';g.fillRect(0,0,mini.width,mini.height)
+  g.translate(left,top)
+ }
  g.imageSmoothingEnabled=false
- g.drawImage(mapImage,0,0,mini.width,mini.height)
+ g.drawImage(mapImage,0,0,mw,mh)
  const x=Math.max(0,(inset-L)/scale*sx),y=Math.max(0,(inset-T)/scale*sy)
- const width=Math.min(mini.width,(X-L)/scale*sx)-x,height=Math.min(mini.height,(Y-T)/scale*sy)-y
- g.beginPath();g.rect(0,0,mini.width,mini.height);g.rect(x,y,width,height)
+ const width=Math.min(mw,(X-L)/scale*sx)-x,height=Math.min(mh,(Y-T)/scale*sy)-y
+ g.beginPath();g.rect(0,0,mw,mh);g.rect(x,y,width,height)
  g.fillStyle='#0a202759';g.fill('evenodd')
  if(spotlight&&mode===3){
-  g.fillStyle='#0927329e';g.fillRect(0,0,mini.width,mini.height)
+  g.fillStyle='#0927329e';g.fillRect(0,0,mw,mh)
   g.fillStyle='#a0ffce'
   const pad=counts[st][sel]<=50?4:1
   for(const [i,j] of runsIn(0,0,w,h)){
    g.fillRect(i%w*sx-pad,Math.floor(i/w)*sy-pad,(j-i+1)*sx+2*pad,sy+2*pad)
   }
  }
- g.strokeStyle='#15383b';g.lineWidth=8;g.strokeRect(x,y,width,height)
- g.strokeStyle='white';g.lineWidth=4;g.strokeRect(x,y,width,height)
+ const dx=width===mw?Math.min(left,10):0,dy=height===mh?Math.min(top,10):0
+ g.beginPath();g.rect(x-dx,y-dy,width+2*dx,height+2*dy)
+ g.strokeStyle='#15383b';g.lineWidth=8;g.stroke()
+ g.strokeStyle='white';g.lineWidth=4;g.stroke()
  const dest=previewStop()
  if(dest&&!visiblePart(dest)){
   g.beginPath()
@@ -35,6 +53,7 @@ function drawMap(inset){
   g.strokeStyle='white';g.lineWidth=5;g.stroke()
   g.fillStyle=previewBlue;g.fill()
  }
+ g.restore()
 }
 // A ring helps locate a stray bead. Nearby gaps must stay dark so the
 // outline cannot make two small runs look like one solid patch.

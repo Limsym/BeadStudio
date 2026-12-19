@@ -1282,6 +1282,25 @@ test('navigator dragging is confined to its pointer and never changes a bead',()
  assert.ok(run('cx===w&&navigating===null&&!historyBack.length&&filled[st]===0'))
 })
 
+test('thin chart navigators have a draggable margin that stays on one axis across the picture',()=>{
+ for(const tall of [true,false]){
+  const run=pattern(Array(tall?192:8).fill('#'.repeat(tall?8:192)))
+  run(`
+   const mini=$('map'),tall=${tall},width=parseFloat(mini.style.width),height=parseFloat(mini.style.height)
+   mini.getBoundingClientRect=()=>({left:10,top:5,width,height})
+   X=310;Y=285;z=54/fit;cx=w/2;cy=h/2;positionBoard()
+   function at(x,y){return {pointerId:5,button:0,clientX:10+(tall?x:y)*width,clientY:5+(tall?y:x)*height}}
+   const minor=()=>tall?cx:cy,major=()=>tall?cy:cx
+   mini.onpointerdown(at(.02,.25))
+  `)
+  assert.ok(run('Math.min(width,height)===32&&minor()===4&&major()===48'))
+  run('for(const x of [.47,.52,.92]){mini.onpointermove(at(x,.75));positionBoard()}')
+  assert.ok(run('minor()===4&&major()===144&&!filled[st]&&!historyBack.length'))
+  run('mini.onpointerup(at(.92,.75));mini.onpointerdown(at(.52,.5))')
+  assert.ok(run('minor()>4&&major()===96'))
+ }
+})
+
 // Build a small two-colour board without bypassing load, count or tool logic.
 function pattern(rows){
  const run=studio()

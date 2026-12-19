@@ -362,20 +362,28 @@ function cycleColor(delta){
  const colors=order().filter(c=>counts[st][c])
  if(colors.length>1)chooseColor(colors[(colors.indexOf(sel)+delta+colors.length)%colors.length])
 }
-let navigating=null
-function moveMap(e){
+let navigating=null,mapAxis=''
+function moveMap(e,start=false){
  if(navigating!==e.pointerId||op||touches.size)return
- const rect=$('map').getBoundingClientRect()
+ const mini=$('map'),rect=mini.getBoundingClientRect()
+ if(!rect.width||!rect.height)return
+ const x=((e.clientX-rect.left)*mini.width/rect.width-mapRect.left)/mapRect.width
+ const y=((e.clientY-rect.top)*mini.height/rect.height-mapRect.top)/mapRect.height
+ if(start){
+  // A drag starting on the padding follows the long axis even when the
+  // finger later crosses the narrow picture in the middle.
+  mapAxis=mapRect.left&&(x<0||x>1)?'column':mapRect.top&&(y<0||y>1)?'row':''
+ }
  anchored=false
- cx=w*Math.max(0,Math.min(1,(e.clientX-rect.left)/rect.width))
- cy=h*Math.max(0,Math.min(1,(e.clientY-rect.top)/rect.height))
+ if(mapAxis!=='column')cx=w*Math.max(0,Math.min(1,x))
+ if(mapAxis!=='row')cy=h*Math.max(0,Math.min(1,y))
  clearTarget();viewChanged()
 }
 $('map').onpointerdown=e=>{
  if(e.button!==0||op||touches.size||navigating!==null)return
  navigating=e.pointerId
  $('map').setPointerCapture(navigating)
- moveMap(e)
+ moveMap(e,true)
 }
 $('map').onpointermove=moveMap
 $('map').onpointerup=$('map').onpointercancel=$('map').onlostpointercapture=e=>{
