@@ -71,13 +71,25 @@
  <div id="releaseList" tabindex="0" role="region" aria-label="更新内容">
   <!-- Keep the newest release first. Use YYYYMMDDNN and mark short-form items with data-brief.
        data-brief="keep" lets an important tip survive a missed release.
+       Add data-priority="high" to keep essential controls ahead of smaller tips.
        Use the same data-topic on tips that teach the same operation. -->
+  <article data-release="2026122009">
+   <time datetime="2026-12-20">2026 年 12 月 20 日 · 第 9 次</time>
+   <h3>体验改进</h3>
+   <ul>
+    <li data-brief><b>小倍率下分清这一笔和下一笔</b><p>绿框或黄框是当前段。鼠标移到「下一处」上，或用手指按住，蓝线标出按 <kbd>N</kbd> 会去的位置。箭头会尽量让开指针和待拼豆。</p></li>
+   </ul>
+   <h3>Bug 修复</h3>
+   <ul>
+    <li data-brief><b>返回上一处时，长行不再变短</b><p>在 1.6× 等倍率下，按 <kbd>N</kbd> 跳过，再按 <kbd>Shift</kbd> + <kbd>N</kbd> 或点画布下的返回箭头，能回到原来的视野和框选范围。</p></li>
+   </ul>
+  </article>
   <article data-release="2026122008">
    <time datetime="2026-12-20">2026 年 12 月 20 日 · 第 8 次</time>
    <h3>新功能</h3>
    <ul>
-    <li data-brief data-topic="route"><b>落豆后看下一笔往哪接</b><p>从绿框中间拼起，底栏会提示「向左接 2 颗」或「接下一行」。鼠标移到「下一处」上看蓝线预告。触屏按住预览，滑出按钮再松手可取消。</p></li>
-    <li data-brief><b>把贴边的框移回来</b><p>放大后，点画布下方的「移回绿框」或「移回黄框」，也可以按 <kbd>C</kbd>。倍率和当前段都不变。按 <kbd>D</kbd> 拼这段，按 <kbd>N</kbd> 跳过。</p></li>
+    <li data-brief="keep" data-topic="route"><b>落豆后看下一笔往哪接</b><p>从绿框中间拼起，底栏会提示「向左接 2 颗」或「接下一行」。鼠标移到「下一处」上看蓝线预告。触屏按住预览，滑出按钮再松手可取消。</p></li>
+    <li data-brief="keep"><b>把贴边的框移回来</b><p>放大后，点画布下方的「移回绿框」或「移回黄框」，也可以按 <kbd>C</kbd>。倍率和当前段都不变。按 <kbd>D</kbd> 拼这段，按 <kbd>N</kbd> 跳过。</p></li>
    </ul>
    <h3>体验改进</h3>
    <ul>
@@ -93,7 +105,7 @@
    <time datetime="2026-12-20">2026 年 12 月 20 日 · 第 7 次</time>
    <h3>新功能</h3>
    <ul>
-    <li data-brief="keep" data-topic="pick" class="featurePick">
+    <li data-brief="keep" data-topic="pick" data-priority="high" class="featurePick">
      <svg viewBox="0 0 40 40" aria-hidden="true">
       <path d="M6 20q9-13 21 0Q15 33 6 20Zm21 0 7-6v12Z"/>
       <circle cx="13" cy="19" r="1.9" fill="currentColor"/><circle cx="20" cy="20" r="3.1" fill="#ed9641"/>
@@ -176,7 +188,7 @@
    <time datetime="2026-12-20">2026 年 12 月 20 日</time>
    <h3>新功能</h3>
    <ul>
-    <li data-brief="keep" class="featureFind">
+    <li data-brief="keep" data-priority="high" class="featureFind">
      <svg viewBox="0 0 40 40" aria-hidden="true">
       <path d="M5 9h30v13H5z"/>
       <circle cx="12" cy="15.5" r="3" fill="currentColor"/><circle cx="20" cy="15.5" r="3" fill="currentColor"/><circle cx="28" cy="15.5" r="3" fill="currentColor"/>
@@ -373,7 +385,7 @@
  </div>
  <details>
   <summary>绿框接下来会去哪儿？</summary>
-  <p>绿框标出当前这一段。按 <kbd>D</kbd> 或点颗数按钮，拼完这段。按 <kbd>N</kbd> 只移动绿框，跳过的地方会留到本轮末尾。</p>
+  <p>绿框标出当前这一段，查漏时是黄框。小倍率下，框旁的箭头帮你找到它。按 <kbd>D</kbd> 或点颗数按钮拼完这段。按 <kbd>N</kbd> 跳到下一处，跳过的地方会留到本轮末尾。</p>
   <p>从中间下手，看底栏提示先接完两头。原路线比最近的同色段多走不超过两格时，仍按预告走。再远就从手边继续。上下两行都能接时优先往下，断开后找最近的同色段。</p>
   <p>框贴着画布边缘时，点底栏的「移回绿框」或「移回黄框」，也可按 <kbd>C</kbd>。只移动贴边的方向，倍率和当前段保持不变。</p>
   <p>把鼠标移到「下一处」上，蓝线或蓝色虚线框会标出落点。点一下，稍停就能再看下一处。触屏可按住「下一处」或返回箭头预览，松开前往，滑出按钮取消。目标在画外时，边缘箭头会指明方向，点「下一处」或按 <kbd>N</kbd> 再移过去。</p>
@@ -507,11 +519,11 @@
  <div class="line"><button id="cancelPic" type="button">返回作品库</button><button class="primary" id="createArt" disabled>保存并开始</button></div>
 </form></dialog>
 <script src="程序/board.js?v=14"></script>
-<script src="程序/targets.js?v=14"></script>
+<script src="程序/targets.js?v=15"></script>
 <script src="程序/view.js?v=13"></script>
 <script src="程序/surface.js?v=11"></script>
 <script src="程序/paint.js?v=12"></script>
-<script src="程序/inspection.js?v=12"></script>
+<script src="程序/inspection.js?v=13"></script>
 <script src="程序/controls.js?v=13"></script>
 <script src="程序/keyboard.js?v=9"></script>
 <script src="程序/guide.js?v=10"></script>
@@ -521,5 +533,5 @@
 <script src="程序/web.js?v=9"></script>
 <script src="程序/backups.js?v=10"></script>
 <script src="程序/session.js?v=9"></script>
-<script src="程序/updates.js?v=6"></script>
+<script src="程序/updates.js?v=7"></script>
 </body></html>

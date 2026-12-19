@@ -33,6 +33,8 @@
   if(!items.length)return false
   const categories=['新功能','体验改进','Bug 修复']
   const category=item=>item.parentElement.previousElementSibling.textContent.trim()
+  const priority=item=>item.dataset.priority==='high'?2:item.dataset.brief==='keep'?1:0
+  const byPriority=(a,b)=>priority(b)-priority(a)
   const topics=new Set(items.map(item=>item.dataset.topic))
   // Choose the most useful missed controls before capping the digest.
   // The newest example replaces an older explanation of the same shortcut.
@@ -45,12 +47,12 @@
     topics.add(topic)
     return true
    })
-   .sort((a,b)=>categories.indexOf(category(a))-categories.indexOf(category(b)))
+   .sort((a,b)=>categories.indexOf(category(a))-categories.indexOf(category(b))||byPriority(a,b))
    .slice(0,Math.max(0,4-items.length))
   items.push(...extra)
   // Put the essential controls first within each category, while still
   // reserving space for the release that triggered the notice.
-  items.sort((a,b)=>Number(b.dataset.brief==='keep')-Number(a.dataset.brief==='keep'))
+  items.sort(byPriority)
   const digest=document.createElement('article'),date=current.querySelector('time').cloneNode(true)
   if(extra.length)date.textContent='截至 '+date.textContent.split(' · ')[0]
   digest.append(date)
