@@ -1794,6 +1794,26 @@ test('D never places hidden, out-of-view, already changed or unconfirmed beads',
  assert.ok(run('historyBack.length===1&&filled[st]===shown[1]-shown[0]+1'))
 })
 
+test('returning to detail or applying a zoom cannot place the old full-width row before paint',()=>{
+ for(const route of ['zoom','overview']){
+  const run=guidedStudio(2)
+  run(`
+   pixel=true;sampleColor(120*w+63);updateLesson();paint()
+   const row=focus
+   const detail={x:64,y:120.5,zoom:5,cell:5*fit}
+  `)
+  assert.ok(run('row[1]-row[0]+1===128&&row===paintedTarget'))
+  run(route==='zoom'?'selectZoom(5);$("applyZoom").click()':'detailView=detail;press("0")')
+  run('press("d");$("place").click()')
+  assert.ok(run('!historyBack.length&&!filled[1]&&!paintedTarget&&z===5'))
+  run('paint();const clipped=focus;press("d")')
+  assert.ok(run('scale===5*fit&&clipped[0]>row[0]&&clipped[1]<row[1]&&filled[1]===clipped[1]-clipped[0]+1'))
+  assert.ok(run('!m[row[0]]&&!m[row[1]]&&historyBack.length===1'))
+  run('press("z",{ctrlKey:true});updateLesson();paint()')
+  assert.ok(run('!filled[1]&&!historyBack.length&&focus.join()===clipped.join()'))
+ }
+})
+
 test('finishing C6 row 22 in either direction follows the N preview, including after undo and redo',()=>{
  for(const reverse of [false,true]){
   const run=studio()
@@ -2298,6 +2318,70 @@ test('a narrow resize clips the current row without losing skipped stops or its 
  assert.ok(run('Math.floor(nextTarget().next[0]/w)===1'))
  run('previousSpot();nearCenter();updateLesson()')
  assert.ok(run('focus[0]===15&&Math.abs(z*fit-12)<1e-9&&!skippedStops.length&&!filled[1]'))
+})
+
+// The skipped bead and the long row both fall outside the magnified view.
+function offscreenRow(){
+ const rows=Array(32).fill('.'.repeat(32))
+ rows[0]=rows[8]='.'.repeat(15)+'#'+'.'.repeat(16)
+ rows[27]='#'.repeat(32)
+ const run=pattern(rows)
+ run(`
+  sampleColor(15);updateLesson();locate();updateLesson()
+  z=4;cx=15.5;cy=8.5;positionBoard()
+  paintCells(8*w+15);updateLesson()
+  const saved=JSON.parse(JSON.stringify(snapshot()))
+ `)
+ assert.ok(run('!focus&&outsideTarget.join()===[27*w,28*w-1].join()&&tour.seen[15]'))
+ return run
+}
+
+test('on a narrower device, the N tooltip and preview name the same part of a saved offscreen row',()=>{
+ const run=offscreenRow()
+ run(`
+  $('work').getBoundingClientRect=()=>({width:320,height:410})
+  locateZoom=0;load(0,saved);positionBoard();updateLesson()
+  const start=$('start')
+  start.onpointerenter({pointerType:'mouse'})
+  const part=previewStop()
+ `)
+ assert.ok(run('part[0]>27*w&&part[1]<28*w-1'))
+ assert.ok(run('start.title.startsWith("第 28 行，第 "+(part[0]%w+1)+" 列 ")'))
+ run('locate();updateLesson()')
+ assert.ok(run('focus.join()===part.join()&&saved.placed===pack()&&z===4'))
+})
+
+test('N and the spotlight keep earlier skips when refitting an offscreen row, with both ends reachable',()=>{
+ for(const action of ['locate()','$("outside").click()']){
+  const run=offscreenRow()
+  run('locateZoom=0;$("spot").click();updateLesson();paint()')
+  assert.ok(run('spotlight&&!$("outside").hidden'))
+  run(action+';positionBoard();updateLesson()')
+  assert.ok(run('tour.seen[15]&&tour.first[0]===15&&tour.current===focus'))
+  run(`
+   const visited=[]
+   for(let k=0;k<32;k++){
+    for(let i=focus[0];i<=focus[1];i++)visited.push(i)
+    if(nextTarget().wrap)break
+    locate();positionBoard();updateLesson()
+   }
+  `)
+  assert.ok(run('visited.length===w&&new Set(visited).size===w&&visited.every(i=>Math.floor(i/w)===27)'))
+  assert.ok(run('tour.wrap&&tour.next[0]===15&&pack()===saved.placed'))
+ }
+})
+
+test('the back tooltip follows the clipped Shift+N preview after zooming',()=>{
+ const run=pattern(['#'.repeat(32),'.'.repeat(15)+'#'+'.'.repeat(16),...Array(30).fill('.'.repeat(32))])
+ run(`
+  sampleColor(15);locate();z=4;positionBoard();updateLesson()
+  const back=$('previousSpot')
+  back.onpointerenter({pointerType:'mouse'})
+  const part=previewStop()
+ `)
+ assert.ok(run('part[0]>0&&back.title.startsWith("回到第 1 行，第 "+(part[0]+1)+" 列 ")'))
+ run('previousSpot();positionBoard();updateLesson()')
+ assert.ok(run('focus.join()===part.join()&&!filled[1]&&z===4'))
 })
 
 test('the spotlight draws one contrasting cursor at the actual full-board stop',()=>{

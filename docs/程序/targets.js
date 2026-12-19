@@ -204,20 +204,23 @@ function visiblePart(run){
  if(a>b)return null
  return a===run[0]&&b===run[1]?run:[a,b]
 }
+// A resize or a jump to an offscreen row can reveal only part of it.
+// Release the clipped ends for later, keeping the rest of the N route.
+function focusTarget(target){
+ const current=focus||outsideTarget
+ if(target!==current&&tour?.current===current&&containsRun(current,target)){
+  tour.seen.fill(0,current[0],current[1]+1)
+  tour={first:tour.first===current?target:tour.first,current:target,tool,seen:tour.seen}
+ }
+ focus=target;outsideTarget=null
+}
 function syncVisibleTarget(){
  const current=focus||outsideTarget
  if(!current)return
  const visible=visiblePart(current)
  if(visible===focus)return
- if(visible){
-  // A narrower window can crop a long suggestion. Release the clipped ends
-  // for later, keeping the same row and the rest of the user's N route.
-  if(visible!==current&&tour?.current===current){
-   tour.seen.fill(0,current[0],current[1]+1)
-   tour={first:tour.first===current?visible:tour.first,current:visible,tool,seen:tour.seen}
-  }
-  focus=visible;outsideTarget=null
- }else if(skippedStops.length||splitFrame||tour&&tour.first!==current){
+ if(visible)focusTarget(visible)
+ else if(skippedStops.length||splitFrame||tour&&tour.first!==current){
   outsideTarget=current;focus=null
  }else suggestTarget()
  updateLesson()
@@ -362,7 +365,7 @@ function updateStart(remaining,color){
  const back=$('previousSpot'),last=skippedStops.at(-1)
  back.hidden=!last||mode!==3||!guide||!remaining
  if(!back.hidden){
-  const i=last.focus[0]
+  const i=returnFrame(last)[0]
   back.title='回到第 '+(Math.floor(i/w)+1)+' 行，第 '+(i%w+1)+' 列 (Shift+N)'
  }
  place.hidden=mode!==3||!remaining||tool!==0||!guide
@@ -385,11 +388,11 @@ function updateStart(remaining,color){
  }else{
   const plan=guide&&focus&&tool<=2?nextTarget():null
   const label=plan?.only?'定位此处':plan?.wrap?'回到首处':tool===2?'定位下一块':place.hidden?'定位下一处':'下一处'
-  const stop=plan?.next||outsideTarget
+  const stop=plan?.next||(outsideTarget&&closestTarget(fit*locateScale()))
   // Leave the arrow visible on narrow toolbars, even with three-letter codes.
   const code=!place.hidden&&plan?.wrap?'':' '+P[sel][0]
   text.textContent=label+code
-  direction.textContent=plan?.arrow||(outsideTarget?directionTo(outsideTarget):'◎')
+  direction.textContent=plan?.arrow||(stop?directionTo(stop):'◎')
   const target=stop?'第 '+(Math.floor(stop[0]/w)+1)+' 行，第 '+(stop[0]%w+1)+' 列':
    focus?'回到当前提示':'从视野中心就近找'
   const reason=plan?plan.reason+' · ':''
@@ -397,8 +400,7 @@ function updateStart(remaining,color){
  }
 }
 function showTarget(target,keepView=false){
- focus=target
- outsideTarget=null
+ focusTarget(target)
  hover=-1
  const [i,j]=target,y=Math.floor(i/w)
  // Keep the picture still when the whole next frame already fits comfortably.
