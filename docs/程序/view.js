@@ -145,6 +145,7 @@ function restoreWorkspace(state){
  focus=validTarget(state.focus)
  if(!focus)outsideTarget=validTarget(state.outside)
  if(sel===state.sel&&tool===state.tool)restoreSequence(state)
+ keepCurrentInView()
 }
 function rememberView(){
  if(mode!==3||loading||!ready)return
@@ -179,6 +180,7 @@ function bounds(refresh=true){
  fit=Math.max(.25,Math.min((X-42)/w,(Y-36)/h))
  if(z>1)z=Math.max(1,Math.min(z,54/fit))
  if(w&&refresh){
+  keepCurrentInView()
   updateLesson();status();draw()
   revealInList($('layers'),$('layers').children[st-1])
   revealInList($('colors'),$('colors').querySelector('.on'))
@@ -202,6 +204,31 @@ function positionBoard(){
  cx=limit(cx,X,w);cy=limit(cy,Y,h)
  L=X/2-cx*scale;T=Y/2-cy*scale
  return inset
+}
+// A saved stop or keyboard cursor can fall behind a ruler on a narrower
+// screen. Reveal it along the affected axis, keeping the same magnification.
+function keepCurrentInView(){
+ if(mode!==3||z<=1||op||pinch)return
+ const target=aiming()?[hover,hover]:guide&&focus
+ if(!target)return
+ positionBoard()
+ revealRun(target)
+}
+function revealRun([i,j]){
+ const inset=scale>=16?30:0
+ function shift(start,end,span){
+  if(start>=inset&&end<span)return 0
+  const pad=Math.min(scale*1.5,(span-inset-(end-start))/2)
+  // Keep an oversized row where it is if part of it is still visible.
+  if(pad<=0)return end>=inset&&start<span?0:(start+end-inset-span)/(2*scale)
+  return (start<inset?start-inset-pad:end-span+pad)/scale
+ }
+ const y=T+(Math.floor(i/w)+.5)*scale
+ const dx=shift(L+(i%w+.5)*scale,L+(j%w+.5)*scale,X),dy=shift(y,y,Y)
+ if(!dx&&!dy)return false
+ cx+=dx;cy+=dy
+ positionBoard()
+ return true
 }
 function boundedZoom(value){
  return value<=1+1e-8?1:Math.min(Math.max(1,54/fit),value)

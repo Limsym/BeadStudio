@@ -1871,6 +1871,42 @@ test('a clipped long run continues at its visible edge with no overlaps, even wh
  assert.equal(run('focus.join()===first'),true)
 })
 
+test('a narrower window resumes at the saved row and zoom, with minimal camera movement',()=>{
+ const run=pattern(Array(96).fill('#'.repeat(64)))
+ run(`
+  let width=816
+  $('work').getBoundingClientRect=()=>({width,height:520})
+  bounds();z=5;cx=30.5;cy=32.5;positionBoard()
+  const savedRow=[35*w+20,35*w+22]
+  focus=savedRow;updateLesson();paint()
+  const before=snapshot()
+  width=311;load(0,before);paint()
+ `)
+ assert.ok(run('focus?.join()===savedRow.join()&&visiblePart(focus)===focus&&z===5'))
+ assert.ok(run('cy===32.5&&cx>23&&cx<30.5&&!filled[1]'))
+ run('const narrow=camera();bounds();paint()')
+ assert.ok(run('JSON.stringify(narrow)===JSON.stringify(camera())'))
+ run('placeTarget();paint()')
+ assert.ok(run('filled[1]===3&&savedRow.every(i=>m[i])'))
+ run('before.workspace.outside=before.workspace.focus;delete before.workspace.focus;load(0,before);paint()')
+ assert.ok(run('!focus&&outsideTarget.join()===savedRow.join()&&cx===30.5&&cy===32.5&&z===5'))
+})
+
+test('resizing gives the active one-bead cursor priority over the suggested row',()=>{
+ const run=pattern(Array(96).fill('#'.repeat(64)))
+ run(`
+  let width=816
+  $('work').getBoundingClientRect=()=>({width,height:520})
+  bounds();z=5;cx=30.5;cy=32.5;positionBoard()
+  focus=[35*w+39,35*w+41];updateLesson()
+  const chosen=35*w+20
+  aimAt(chosen);paint()
+  width=311;bounds();paint()
+ `)
+ assert.ok(run('aiming()&&hover===chosen&&shownAim?.i===chosen&&visiblePart([chosen,chosen])'))
+ assert.ok(run('cy===32.5&&z===5&&!filled[1]'))
+})
+
 test('a narrow resize clips the current row without losing skipped stops or its unseen ends',()=>{
  const run=pattern(['.'.repeat(15)+'#'+'.'.repeat(16),'#'.repeat(32),'#'.repeat(32),...Array(5).fill('.'.repeat(32))])
  run(`

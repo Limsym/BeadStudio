@@ -23,18 +23,7 @@ function aimOrigin(){
 }
 function aimAt(i){
  if(i<0)return
- const col=i%w,row=Math.floor(i/w),[left,top,right,bottom]=visibleGrid()
- if(col<left||col>=right||row<top||row>=bottom){
-  // Reveal just the edge being crossed, without changing magnification.
-  const inset=scale>=16?30:0
-  const shift=(p,span)=>{
-   const pad=Math.min(scale*1.5,(span-inset)/2)
-   return (p-Math.max(inset+pad,Math.min(p,span-pad)))/scale
-  }
-  if(col<left||col>=right)cx+=shift(L+(col+.5)*scale,X)
-  if(row<top||row>=bottom)cy+=shift(T+(row+.5)*scale,Y)
-  positionBoard();viewChanged()
- }
+ if(revealRun([i,i]))viewChanged()
  inspectCell(i,true)
 }
 function aimKey(e){
