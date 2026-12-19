@@ -1,6 +1,6 @@
 <!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>拼豆工坊 · BeadStudio</title><meta name="description" content="逐层拼出一幅画。拼豆与方块像素随时切换，支持本地图片制版、自动保存和蓝图导出。">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cg fill='none' stroke-width='6' stroke='%232b7878'%3E%3Ccircle cx='10' cy='10' r='6'/%3E%3Ccircle cx='30' cy='10' r='6' stroke='%23f3ac6d'/%3E%3Ccircle cx='10' cy='30' r='6' stroke='%236ec2b4'/%3E%3Ccircle cx='30' cy='30' r='6'/%3E%3C/g%3E%3C/svg%3E">
-<link rel="stylesheet" href="程序/studio.css?v=10">
+<link rel="stylesheet" href="程序/studio.css?v=11">
 <link rel="stylesheet" href="程序/focus.css?v=9">
 <link rel="stylesheet" href="程序/guide.css?v=9">
 <link rel="stylesheet" href="程序/updates.css?v=3">
@@ -68,11 +68,27 @@
  <div id="releaseList" tabindex="0" role="region" aria-label="更新内容">
   <!-- Keep the newest release first. Use YYYYMMDDNN and mark short-form items with data-brief.
        data-brief="keep" lets an important tip survive a missed release. -->
+  <article data-release="2026122004">
+   <time datetime="2026-12-20">2026 年 12 月 20 日 · 第 4 次</time>
+   <h3>新功能</h3>
+   <ul>
+    <li data-brief><b>合并两台设备的进度</b><p>在「存档与导出」里点「导入备份」。同一尺寸下，两边各有对方没拼的格子时，勾选尺寸，点「合并进度」就能保留两边拼过的豆子。</p></li>
+   </ul>
+   <h3>体验改进</h3>
+   <ul>
+    <li><b>看清备份里少了哪些进度</b><p>即使两边颗数相同，也会列出各自独有的颗数。点「用备份替换」前，先核对会从本地移除多少颗。</p></li>
+   </ul>
+   <h3>Bug 修复</h3>
+   <ul>
+    <li>修复导入备份时默认勾选空白尺寸，可能覆盖本地进度的问题。现在会逐层核对每一格，只要本地有备份里缺少的豆子，就不自动勾选该尺寸。</li>
+    <li>离线进度出现写入冲突时，会暂停替换和清空操作，提醒先备份当前进度。</li>
+   </ul>
+  </article>
   <article data-release="2026122003">
    <time datetime="2026-12-20">2026 年 12 月 20 日 · 第 3 次</time>
    <h3>体验改进</h3>
    <ul>
-    <li data-brief><b>看懂下一处怎么选</b><p>鼠标移到「下一处」，先看「接下一行」「最近同色」等提示，再按 <kbd>N</kbd> 前往。移回格子，底栏会显示「已拼」「待拼」或取色方法。</p></li>
+    <li data-brief="keep"><b>看懂下一处怎么选</b><p>鼠标移到「下一处」，看蓝线和「接下一行」「最近同色」等提示，再按 <kbd>N</kbd> 前往。移回格子，底栏会显示「已拼」「待拼」或取色方法。</p></li>
     <li><b>看清这一笔能拼几颗</b><p>指向绿框或黄框，桌面细节窗会显示按 <kbd>D</kbd> 能拼几颗。移到框外的同色格，会提示你拖动连拼。</p></li>
     <li><b>点错颜色时就地换色</b><p>单色模式下，底栏会提示需要的色号。鼠标右键取色，手指长按取色，用笔时可直接点对应的色卡。</p></li>
    </ul>
@@ -311,6 +327,7 @@
  <details>
   <summary>保存、备份与换设备</summary>
   <p>点保存状态可查看进度存在哪里，或下载备份。</p>
+  <p>在另一台设备点「存档与导出」里的「导入备份」。两边各有进度时，勾选对应尺寸，点「合并进度」补齐两边拼过的格子。若要恢复到备份那一刻，先核对会移除的颗数，再点「用备份替换」。</p>
   <p id="whereSaved">进度按作品和尺寸分别记录在「进度.json」。顶部显示「已写入文件」后可复制整个文件夹。换设备后，打开网页并选择复制过去的工坊文件夹。请只在一处编辑。也能导入旧版 JSON。</p>
   <p>色号为作品专用，未匹配实体拼豆品牌。</p>
  </details>
@@ -365,9 +382,13 @@
  <div class="importWork"><img id="importCover" alt=""><div><b id="importName"></b><small id="importMeta"></small></div></div>
  <div class="importLine"><b>恢复尺寸</b><b>当前颗数</b><b>备份颗数</b></div>
  <div id="importSizes"></div>
- <p id="importTip">只替换勾选的尺寸，其他尺寸和作品保持不变。若要保留当前版本，请先下载完整备份。</p>
+ <p id="importTip" role="status" aria-atomic="true"></p>
  <p id="importError" role="alert"></p>
- <div class="line"><button id="backImport">返回</button><button class="primary" id="confirmImport">恢复所选进度</button></div>
+ <div class="line" id="importActions">
+  <button id="backImport">返回</button>
+  <button class="primary" id="confirmImport" aria-describedby="importTip">恢复所选进度</button>
+  <button class="primary" id="mergeImport" aria-describedby="importTip" hidden>合并进度</button>
+ </div>
 </dialog>
 <dialog id="linker" aria-labelledby="linktitle"><canvas id="landscape" width="768" height="210"></canvas>
 <div class="tag">拼豆工坊　 /　 离线作品库</div><h2 id="linktitle">打开你的工坊</h2>
@@ -413,7 +434,7 @@
 <script src="程序/library.js?v=9"></script>
 <script src="程序/picture.js?v=9"></script>
 <script src="程序/web.js?v=9"></script>
-<script src="程序/backups.js?v=9"></script>
+<script src="程序/backups.js?v=10"></script>
 <script src="程序/session.js?v=9"></script>
-<script src="程序/updates.js?v=3"></script>
+<script src="程序/updates.js?v=4"></script>
 </body></html>
