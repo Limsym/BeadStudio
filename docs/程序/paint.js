@@ -36,8 +36,23 @@ function drawMap(inset){
   g.fillStyle=previewBlue;g.fill()
  }
 }
-// Trace remaining runs twice so even a single pale bead stands out against
-// light and dark areas. The hit targets stay on the original grid.
+// A ring helps locate a stray bead. Nearby gaps must stay dark so the
+// outline cannot make two small runs look like one solid patch.
+function markIsolated(g,runs){
+ const s=scale
+ g.beginPath()
+ for(const [i,j] of runs){
+  const width=(j-i+1)*s
+  if(width>=8||focus&&focus[0]>=i&&focus[0]<=j)continue
+  const row=Math.floor(i/w)
+  if(runs.some(([a,b])=>i!==a&&Math.abs(Math.floor(a/w)-row)*s<12&&
+   Math.max(a%w-j%w,i%w-b%w)*s<12))continue
+  const x=L+i%w*s+width/2,y=T+(row+.5)*s,r=Math.max(5,width/2+2)
+  g.moveTo(x+r,y);g.arc(x,y,r,0,Math.PI*2)
+ }
+ g.lineWidth=2.5;g.strokeStyle='#004840';g.stroke()
+ g.lineWidth=1.25;g.strokeStyle='#afffdf';g.stroke()
+}
 function drawMatches(g,x1,y1,x2,y2){
  const runs=runsIn(x1,y1,x2,y2)
  const inset=scale>=16?30:0
@@ -50,26 +65,28 @@ function drawMatches(g,x1,y1,x2,y2){
    $('outside').hidden=false
   }
  }
- const s=scale,sparse=counts[st][sel]<=50
- const pad=sparse&&s<8?Math.max(1,(8-s)/2):0
+ const s=scale,sparse=counts[st][sel]<=50,tiny=s<8
  g.save()
- g.fillStyle='#122f37a8';g.fillRect(L,T,w*s,h*s)
+ g.fillStyle=tiny?'#0b232bc4':'#122f37a8';g.fillRect(L,T,w*s,h*s)
+ if(tiny&&sparse)markIsolated(g,runs)
  g.beginPath()
  for(const [i,j] of runs){
-  g.rect(L+i%w*s-pad,T+Math.floor(i/w)*s-pad,(j-i+1)*s+2*pad,s+2*pad)
+  g.rect(L+i%w*s,T+Math.floor(i/w)*s,(j-i+1)*s,s)
  }
  g.lineJoin='round'
- g.strokeStyle='#004840';g.lineWidth=sparse?5:2;g.stroke()
- g.strokeStyle='#afffdf';g.lineWidth=sparse?3:1;g.stroke()
- g.fillStyle=css[sel]
- if(!pad)g.fill()
+ g.strokeStyle='#004840';g.lineWidth=tiny?Math.min(s*.95,4):sparse?5:2;g.stroke()
+ g.strokeStyle='#afffdf';g.lineWidth=tiny?Math.min(s*.64,2.5):sparse?3:1;g.stroke()
+ g.fillStyle=css[sel];g.fill()
+ if(tiny&&sparse&&ink[sel]==='#fff'){
+  g.strokeStyle='#afffdf99';g.lineWidth=Math.min(.8,s*.22);g.stroke()
+ }
  for(const [i,j] of runs){
   const v=T+Math.floor(i/w)*s
-  if(pad)g.fillRect(L+i%w*s,v,(j-i+1)*s,s)
   for(let k=i;k<=j;k++){
    const u=L+k%w*s
    if(s>=7||sparse&&s>=4){
-    g.strokeStyle='#0f423d99';g.lineWidth=1;g.strokeRect(u+.5,v+.5,s-1,s-1)
+    g.strokeStyle=tiny&&ink[sel]==='#fff'?'#afffdf66':'#0f423d99'
+    g.lineWidth=1;g.strokeRect(u+.5,v+.5,s-1,s-1)
    }
    if(s>=16){
     g.fillStyle=ink[sel];g.fillText(P[sel][0],u+s/2,v+s*.53,s-3)
@@ -138,8 +155,10 @@ function paint(){
  if(mode===3&&guide&&focus&&tool<=2){
   paintedTarget=focus
   const [i,j]=focus,u=L+i%w*S,v=T+Math.floor(i/w)*S
-  const pad=S<8?2:1
-  outlineTarget(g,u-pad,v-pad,(j-i+1)*S+2*pad,S+2*pad)
+  // Keep the outer stroke short of the neighbouring cell centres, even
+  // when a row is just two CSS pixels tall.
+  const line=Math.min(2,S*.45),pad=Math.min(1,S*.45-line)
+  outlineTarget(g,u-pad,v-pad,(j-i+1)*S+2*pad,S+2*pad,line)
  }
  if(a){
  let left=Math.max(0,L-a),top=Math.max(0,T-a)

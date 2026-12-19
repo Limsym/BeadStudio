@@ -19,7 +19,7 @@ function studio(index=1,offline=false){
  function element(){
   const pixels=(w,h)=>({data:new Uint8ClampedArray(4*w*h)})
   const context={fillRect:noop,strokeRect:noop,clearRect:noop,setTransform:noop,drawImage:noop,fillText:noop,
-   save:noop,restore:noop,beginPath:noop,closePath:noop,rect:noop,roundRect:noop,clip:noop,moveTo:noop,lineTo:noop,stroke:noop,
+   save:noop,restore:noop,beginPath:noop,closePath:noop,rect:noop,roundRect:noop,arc:noop,clip:noop,moveTo:noop,lineTo:noop,stroke:noop,
    translate:noop,scale:noop,fill:noop,
    createImageData:pixels,getImageData:(x,y,w,h)=>pixels(w,h),putImageData:noop}
   return {children:[],dataset:{},style:{setProperty:noop},classList:{toggle:noop,add:noop},addEventListener:noop,setPointerCapture:noop,
@@ -1287,7 +1287,7 @@ test('small-scale detail shows the whole suggested row and separately brackets t
  assert.equal(run('frames.at(-1)[0]'),'#ffcf43')
 })
 
-test('tiny target markers clear near the pointer, during a stroke, with guides off and at larger zoom',()=>{
+test('tiny target markers clear on the target, during a stroke, with guides off and at larger zoom',()=>{
  const run=studio(2)
  run(`
   locateZoom=1;locate();cx=w/2;cy=h/2;nearCenter()
@@ -1302,6 +1302,22 @@ test('tiny target markers clear near the pointer, during a stroke, with guides o
  assert.equal(run('ticks.length'),2)
  run('scale=2;spotlight=true;paintInspection()')
  assert.equal(run('ticks.at(-1)'),'#ffcf43')
+})
+
+test('tiny markers stay after finishing an adjacent row and yield only the obstructed side',()=>{
+ const run=studio(2)
+ run(`
+  setMode(3);L=T=0;focus=[50*w+18,50*w+20];scale=2
+  const tips=[]
+  const markers={save(){},restore(){},beginPath(){tips.length=0},moveTo(){},lineTo(x,y){tips.push([x,y])},stroke(){}}
+  function hintsAt(i){tips.length=0;hover=i;drawTargetTicks(markers,null);return tips.length/2}
+ `)
+ assert.equal(run('hintsAt(focus[0]-w)'),2)
+ assert.equal(run('hintsAt(focus[0]-4)'),1)
+ assert.ok(run('tips.every(([x])=>x>42)'))
+ assert.equal(run('hintsAt(focus[1]+4)'),1)
+ assert.ok(run('tips.every(([x])=>x<36)'))
+ assert.equal(run('hintsAt(focus[0]+1)'),0)
 })
 
 test('small target chevrons avoid the planned or previewed row including their white outline',()=>{
@@ -1576,13 +1592,15 @@ test('the spotlight draws one contrasting cursor at the actual full-board stop',
  run(`
   const boxes=[],noop=()=>{}
   Object.assign(ctx,{clearRect:noop,save:noop,restore:noop,beginPath:noop,rect:noop,stroke:noop,fill:noop,
-   strokeRect(...box){if(this.strokeStyle==='#ffcf43')boxes.push(box)}})
+   strokeRect(...box){if(this.strokeStyle==='#ffcf43')boxes.push([...box,this.lineWidth])}})
   $('overlay').getContext=()=>({clearRect:noop,save:noop,restore:noop,beginPath:noop,moveTo:noop,lineTo:noop,stroke:noop})
   function frame(){
    paint()
-   const [x,y,width,height]=boxes.at(-1)
-   return Math.round((x+2-L)/scale)===focus[0]%w&&Math.round((y+2-T)/scale)===Math.floor(focus[0]/w)
-    &&Math.round((width-4)/scale)===focus[1]-focus[0]+1&&Math.round((height-4)/scale)===1
+   const [x,y,width,height,line]=boxes.at(-1)
+   const left=L+focus[0]%w*scale,top=T+Math.floor(focus[0]/w)*scale
+   const right=L+(focus[1]%w+1)*scale,bottom=top+scale
+   // The wider contrast stroke extends one line width in each direction.
+   return [left-x,top-y,x+width-right,y+height-bottom].every(p=>p>=-1e-6&&p+line<scale/2)
   }
   locateZoom=1;locate();$('spot').onclick();updateLesson()
  `)
@@ -1592,6 +1610,23 @@ test('the spotlight draws one contrasting cursor at the actual full-board stop',
  assert.ok(run('frame()&&boxes.length===2&&focus===dest&&z===1&&!filled[st]'))
  run('$("spot").onclick();paint()')
  assert.equal(run('boxes.length'),2)
+})
+
+test('spotlight rings only isolated, unframed stops and keeps nearby runs at true size',()=>{
+ const run=studio()
+ run(`
+  setMode(3);tool=0;guide=spotlight=true
+  const circles=[],rects=[]
+  ctx.arc=(x,y,r)=>circles.push([x,y,r])
+  ctx.rect=(x,y,width,height)=>rects.push([x,y,width,height])
+  L=T=0;scale=3
+  const group=[[2,2],[4,4],[16,16],[19+w,19+w],[30,31],[40,40],[55,57]]
+  focus=group[5]
+  runsIn=()=>group;counts[st][sel]=10
+  drawMatches(ctx,0,0,w,h)
+ `)
+ assert.ok(run('circles.length===1&&circles[0][0]===93&&circles[0][1]===1.5'))
+ assert.ok(run('rects.length===group.length&&rects.every(([x,y,r,t],i)=>x===group[i][0]%w*3&&r===(group[i][1]-group[i][0]+1)*3&&t===3)'))
 })
 
 test('an offscreen continuation uses the last bead until a deliberate pan changes the origin',()=>{

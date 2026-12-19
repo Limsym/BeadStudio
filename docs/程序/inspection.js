@@ -55,10 +55,15 @@ function paintInspection(){
   g.fillText(Math.floor(hover/w)+1,left+15,y+s/2)
   g.beginPath();g.rect(left+30,top+30,X,Y);g.clip()
  }
- g.strokeStyle='white';g.lineWidth=s<8?1:2
- g.strokeRect(x-1,y-1,s+2,s+2)
- g.strokeStyle='#143c3b';g.lineWidth=s<8?1:1.8
- g.strokeRect(x,y,s,s)
+ if(s<8&&mode===3&&guide&&focus&&hover>=focus[0]&&hover<=focus[1]){
+  outlineTarget(g,x,y,s,s,Math.min(1.5,s*.45))
+ }else{
+  const pad=Math.min(1,s*.22)
+  g.strokeStyle='white';g.lineWidth=s<8?Math.min(1,s*.45):2
+  g.strokeRect(x-pad,y-pad,s+2*pad,s+2*pad)
+  g.strokeStyle='#143c3b';g.lineWidth=s<8?Math.min(1,s*.45):1.8
+  g.strokeRect(x,y,s,s)
+ }
  g.restore()
  if(op?.picking)drawSampler(g,hover)
 }
@@ -228,11 +233,7 @@ function drawRegion(g,area){
 // extends 4px from its tip with a further 2px white outline.
 function drawTargetTicks(g,next){
  const [i,j]=focus,s=scale,row=Math.floor(i/w)
- if((j-i+1)*s>44)return
- if(hover>=0){
-  const x=hover%w,dx=Math.max(0,i%w-x,x-j%w),dy=Math.floor(hover/w)-row
-  if(Math.hypot(dx,dy)*s<=18)return
- }
+ if((j-i+1)*s>44||hover>=i&&hover<=j)return
  const left=L+i%w*s,right=L+(j%w+1)*s,y=T+(row+.5)*s
  let gap=Math.max(5,s+2.5),vertical=false
  if(next){
@@ -246,13 +247,22 @@ function drawTargetTicks(g,next){
    gap=vertical?Math.max(5,dy+2.5):overhang+2.5
   }
  }
+ // A finished stroke leaves the pointer very close to the next row.
+ // Keep guiding until it reaches that row, clearing only the obstructed side.
+ const mx=L+(hover%w+.5)*s,my=T+(Math.floor(hover/w)+.5)*s,margin=s/2+2
  g.save();g.beginPath()
+ if(hover>=0){
+  const distance=Math.hypot(Math.max(0,left-mx,mx-right),my-y)
+  g.globalAlpha=.68+.32*Math.min(1,distance/18)
+ }
  for(const sign of [-1,1]){
   if(vertical){
    const x=(left+right)/2,v=y+sign*(s/2+gap)
+   if(hover>=0&&Math.abs(mx-x)<6+margin&&Math.abs(my-v-sign*2)<4+margin)continue
    g.moveTo(x-4,v+sign*4);g.lineTo(x,v);g.lineTo(x+4,v+sign*4)
   }else{
    const x=(sign===1?right:left)+sign*gap
+   if(hover>=0&&Math.abs(mx-x-sign*2)<4+margin&&Math.abs(my-y)<6+margin)continue
    g.moveTo(x+sign*4,y-4);g.lineTo(x,y);g.lineTo(x+sign*4,y+4)
   }
  }
