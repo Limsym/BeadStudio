@@ -479,6 +479,50 @@ test('Shift draws one straight row or column, supports reversing and never affec
  assert.ok(run('m[start+5*w+5]&&!m[start+5]&&!m[start+5*w]'))
 })
 
+test('captured drags stop at the viewport, including fast release, erasing and re-entry',()=>{
+ for(const brush of [0,1,3]){
+  const run=studio(2)
+  run(`
+   chooseTool(${brush});z=5/fit;cx=w/2;cy=h/2;nearCenter()
+   const start=cell(350,170)
+   if(tool===0){d.fill(d[start]);sel=d[start]}
+   if(tool===3)m.fill(1)
+   recalc()
+   const before=pack()
+   function pen(x,y,type='pointermove'){
+    return {...pointer(1,x,y,type),pointerType:'pen'}
+   }
+   beginStroke(pen(350,170,'pointerdown'));endStroke(pen(470,170,'pointerup'))
+  `)
+  assert.ok(run('hover===-1&&historyBack.length===1&&historyBack[0].ids.length===6'))
+  assert.ok(run('historyBack[0].ids.every((i,n)=>i===start+n)'))
+  run('rewind(historyBack,forward)')
+  assert.ok(run('pack()===before'))
+  run(`
+   beginStroke(pen(350,170,'pointerdown'));moveStroke(pen(470,170))
+   moveStroke(pen(470,200));endStroke(pen(350,200,'pointerup'))
+  `)
+  assert.ok(run('historyBack.length===1&&historyBack[0].ids.length===12'))
+  assert.ok(run('historyBack[0].ids.every(i=>i%w<=start%w+5)'))
+  run('rewind(historyBack,forward)')
+  assert.ok(run('pack()===before'))
+ }
+})
+
+test('a straight stroke pauses when the raw pointer leaves the board or crosses a ruler',()=>{
+ const run=studio(2)
+ run(`
+  chooseTool(1);z=20/fit;cx=w/2;cy=h/2;nearCenter()
+  const mouse=(x,y,type='pointermove')=>({...pointer(1,x,y,type),pointerType:'mouse',shiftKey:true})
+  beginStroke(mouse(120,80,'pointerdown'));moveStroke(mouse(180,84))
+  moveStroke(mouse(180,20));const n=op.ids.length
+  moveStroke(mouse(240,20));moveStroke(mouse(255,-10))
+ `)
+ assert.ok(run('n>1&&op.ids.length===n&&hover===-1'))
+ run('moveStroke(mouse(255,80));endStroke(mouse(265,80,"pointerup"))')
+ assert.ok(run('historyBack.length===1&&historyBack[0].ids.includes(cell(265,80))&&!m[cell(220,80)]'))
+})
+
 test('switching windows rolls back an unfinished stroke and frees the input state',()=>{
  const run=studio()
  run(`

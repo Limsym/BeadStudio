@@ -105,8 +105,14 @@ let pinch=null
 function stopHold(){
  if(op?.hold){clearTimeout(op.hold);op.hold=0}
 }
-function visibleCellAt(x,y){
- return x>=0&&x<X&&y>=0&&y<Y?cell(x,y):-1
+// Captured events continue past the canvas. Test the actual pointer before
+// projecting a Shift stroke, including samples between move and release.
+function visibleCellAt(x,y,stroke){
+ const inset=mode>=2&&scale>=16?30:0
+ if(!(x>=inset&&x<X&&y>=inset&&y<Y))return -1
+ if(stroke?.axis==='row')y=stroke.lock
+ if(stroke?.axis==='column')x=stroke.lock
+ return cell(x,y)
 }
 function holdToPick(stroke){
  stroke.hold=setTimeout(()=>{
@@ -157,7 +163,7 @@ function beginStroke(e){
   if(touches.size>1){startPinch();return}
  }else if(op||touches.size)return
  e.preventDefault()
- const i=cell(x,y)
+ const i=visibleCellAt(x,y)
  const pan=mode!==3||space||tool===4||e.button!==0
  // Only a finger needs the larger tap target. Mouse and pen always draw
  // on the first press, including at full-board scale.
@@ -173,7 +179,7 @@ function beginStroke(e){
  if(!pan&&!enlarge&&!op.pending&&tool!==2)dab(i)
 }
 function moveStroke(e){
- let x=e.offsetX,y=e.offsetY
+ const x=e.offsetX,y=e.offsetY
  if(touches.has(e.pointerId)){
   touches.set(e.pointerId,{x,y})
   if(pinch){if(touches.size>=2)movePinch();return}
@@ -191,26 +197,23 @@ function moveStroke(e){
   if(Math.hypot(x-op.x,y-op.y)>12)op.moved=true
   return
  }
- if(op?.axis){
-  if(op.axis==='pending'){
-   const dx=Math.abs(x-op.x),dy=Math.abs(y-op.y)
-   // At 1× a single bead may be narrower than normal pointer jitter. Wait
-   // for a clear heading, but let even a very short release settle the axis.
-   const travel=Math.max(dx,dy)
-   if(e.type!=='pointerup'&&(travel<4||travel<8&&Math.abs(dx-dy)<2))return
-   op.axis=dx>=dy?'row':'column'
-  }
-  if(op.axis==='row')y=op.y
-  else x=op.x
+ if(op?.axis==='pending'){
+  const dx=Math.abs(x-op.x),dy=Math.abs(y-op.y)
+  // At 1× a single bead may be narrower than normal pointer jitter. Wait
+  // for a clear heading, but let even a very short release settle the axis.
+  const travel=Math.max(dx,dy)
+  if(e.type!=='pointerup'&&(travel<4||travel<8&&Math.abs(dx-dy)<2))return
+  op.axis=dx>=dy?'row':'column'
+  op.lock=dx>=dy?op.y:op.x
  }
- const i=op&&tool===2?visibleCellAt(x,y):cell(x,y)
+ const i=visibleCellAt(x,y,op)
  if(op&&tool!==2){
   if(op.pending){
    if(Math.hypot(x-op.x,y-op.y)<4)return
    dab(op.i);op.pending=false
   }
-  let n=Math.max(1,Math.ceil(Math.hypot(x-op.x,y-op.y)/scale*2))
-  for(let k=1;k<=n;k++)dab(cell(op.x+(x-op.x)*k/n,op.y+(y-op.y)*k/n))
+  const n=Math.max(1,Math.ceil(Math.hypot(x-op.x,y-op.y)/scale*2))
+  for(let k=1;k<=n;k++)dab(visibleCellAt(op.x+(x-op.x)*k/n,op.y+(y-op.y)*k/n,op))
   op.x=x;op.y=y
  }
  if(mode>=2)inspectCell(i)
@@ -249,7 +252,7 @@ function endStroke(e){
   else draw()
  }else if(a.pending&&!a.pan&&!a.enlarge)dab(a.i)
  op=null
- if(a.axis){inspectCell(cell(e.offsetX,e.offsetY));draw()}
+ if(a.axis){inspectCell(visibleCellAt(e.offsetX,e.offsetY));draw()}
  if(a.sample){
   sampleColor(a.i)
   draw();return
