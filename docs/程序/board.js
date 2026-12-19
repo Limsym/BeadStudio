@@ -168,15 +168,27 @@ function revealInList(list,el){
  if(item.top<box.top)list.scrollTop+=item.top-box.top-6
  else if(item.bottom>box.bottom)list.scrollTop+=item.bottom-box.bottom+6
 }
-function stage(s){
+// Continue forwards through unfinished layers. If the last one is done,
+// wrap back to anything skipped earlier.
+function nextOpenLayer(){
+ for(let i=1;i<N;i++){
+  const s=(st+i-1)%N+1
+  if(filled[s]<steps[s])return s
+ }
+ return 0
+}
+function stage(s,start=false){
  if(op||s<1||s>N)return
  if(st===s&&mode>=2)return
  clearNote()
- setMode(mode===3?3:2)
+ setMode(start||mode===3?3:2)
  selectLayer(s);pick()
  if(tool===3||tool===4)tool=0
  guide=steps[st]!==filled[st]
  hover=-1
+ // Only the explicit continue action moves to a new starting point.
+ // Browsing layers still keeps the camera and the full lesson text.
+ if(start)startTarget(!filled[st])
  save();ui()
  revealInList($('layers'),$('layers').children[s-1])
 }
@@ -252,7 +264,7 @@ function ui(){
  $('saved').hidden=done>0
  active('layers',st-1);active('modes',mode);active('brushes',tool)
  if(!remaining||tool!==0||!guide)spotlight=false
- $('spot').hidden=mode!==3
+ $('spot').hidden=mode!==3||!remaining
  $('spot').disabled=!remaining
  $('spot').textContent=spotlight?'退出查找':'找本色'
  for(const [id,on] of [['solo',solo],['hide',!guide],['spot',spotlight]]){
@@ -276,18 +288,23 @@ function ui(){
  $('focusLayer').title='第 '+st+' 层 · '+fmt(filled[st])+' / '+fmt(steps[st])+' 颗'
  $('focusColor').textContent=remaining?color+' · 余 '+fmt(counts[st][sel]):'本层完成 ✓'
  $('focusColor').style.setProperty('--swatch',css[sel])
- updateLesson(remaining,done,color)
+ updateLesson(remaining,color)
  $('kit').hidden=mode!==3
- $('bucket').hidden=mode===3
- $('hint').textContent=[color+' · 余 '+fmt(counts[st][sel]),'拖动自动匹配颜色','按住预览 · 移出取消','仅擦除本层','拖动画布'][tool]
- $('fillColor').disabled=!remaining;$('fillLayer').disabled=!remaining
- $('fillColor').textContent=remaining?'填满本色 '+P[sel][0]:'本色已完成'
- $('fillLayer').textContent=remaining?'填满本层':'本层已完成'
+ $('bucket').hidden=mode===3||!remaining
+ $('reviewHere').hidden=!!remaining
+ if(!remaining){
+  const end=done===total&&st===N
+  $('reviewHere').textContent=end?'存档与导出':'回看这一步'
+  $('reviewHere').title=end?'保存完整备份或导出作品':'查看拼到「'+lessons[st][0]+'」的画面'
+ }
+ $('hint').textContent=!remaining&&tool<=2?'本层完成 ✓':[color+' · 余 '+fmt(counts[st][sel]),'拖动自动匹配颜色','按住预览 · 移出取消','仅擦除本层','拖动画布'][tool]
+ $('fillColor').hidden=$('fillLayer').hidden=!remaining
+ $('fillColor').textContent='填满本色 '+P[sel][0]
  $('counts').textContent=remaining?'还差 '+fmt(remaining)+' 颗':'本层完成 ✓'
  updatePalette()
  status();draw()
 }
-function updateLesson(remaining=steps[st]-filled[st],done=filled.reduce((a,b)=>a+b,0),color=P[sel][0]+' '+P[sel][1]){
+function updateLesson(remaining=steps[st]-filled[st],color=P[sel][0]+' '+P[sel][1]){
  let lesson=lessons[st][1]
  if(mode===3&&focus&&tool<=2&&guide){
   let [f,j]=focus,x=f%w+1,y=Math.floor(f/w)+1
@@ -299,10 +316,14 @@ function updateLesson(remaining=steps[st]-filled[st],done=filled.reduce((a,b)=>a
  }
  if(mode===3&&spotlight)lesson='亮框标出剩余的 '+fmt(counts[st][sel])+' 颗 '+color+'。'+(focus?'黄框是当前位置，按 N 找下一处。':'切换色卡可继续查找。')
  if(mode===3&&guide&&outsideTarget)lesson='第 '+(Math.floor(outsideTarget[0]/w)+1)+' 行的 '+P[sel][0]+' 在画面外。点「'+(tool===2?'定位下一块':'定位下一处')+'」或按 N 继续。'
- if(!remaining)lesson=done===total?'全部 '+fmt(total)+' 颗已拼好。可以在「存档与导出」保存你的作品。':'本层 '+fmt(steps[st])+' 颗已拼好。点「回看作品」欣赏画面，或继续下一层。'
+ if(!remaining){
+  const next=nextOpenLayer()
+  lesson=next?'本层 '+fmt(steps[st])+' 颗已拼好。可先回看作品，或按 N '+(filled[next]?'继续':'开始')+'第 '+next+' 层「'+lessons[next][0]+'」。':
+   '全部 '+fmt(total)+' 颗已拼好。按 N 回看作品，导出自己拼好的画面。'
+ }
  $('lesson').textContent=lesson
  $('lesson').title=lesson
- updateStart(remaining,done,color)
+ updateStart(remaining,color)
 }
 function status(pointerOnly=false){
  const isHover=hover>=0&&mode>=2&&o[hover]===st&&(mode===2||m[hover]||guide)

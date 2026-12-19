@@ -126,21 +126,25 @@ function updateReview(){
  $('through').setAttribute('aria-valuetext',name+'，叠加后共 '+fmt(count)+' 颗')
  if(!reviewFrame)reviewFrame=requestAnimationFrame(paintReview)
 }
-function openReview(){
+function openReview(through){
  if(op||!filled.some(Boolean))return
  // A layer with no placed beads would repeat the previous image.
  reviewStops=filled.map((count,i)=>count?i:0).filter(Boolean)
  displayedLayer=0
  const single=reviewStops.length===1
  $('through').max=reviewStops.length
- $('through').value=reviewStops.length
+ $('through').value=reviewStops.indexOf(through)+1||reviewStops.length
  $('timeline').hidden=N===1
  for(const id of ['earlier','later','through','viewAdded'])$(id).hidden=single
  $('viewTitle').textContent=base
  updateReview()
  $('viewer').showModal()
 }
-$('review').onclick=openReview
+$('review').onclick=()=>openReview()
+$('reviewHere').onclick=()=>{
+ if(st===N&&filled.every((n,i)=>n===steps[i]))dialog(false)
+ else openReview(st)
+}
 $('earlier').onclick=()=>{$('through').stepDown();updateReview()}
 $('later').onclick=()=>{$('through').stepUp();updateReview()}
 $('through').oninput=updateReview

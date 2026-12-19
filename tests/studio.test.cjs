@@ -1103,9 +1103,56 @@ test('only one remaining location stays actionable and completion still moves to
  run('locate();updateLesson()')
  assert.match(run('$("notify").textContent'),/只剩这一块/)
  run('bulk(true);updateLesson()')
- assert.match(run('$("start").textContent'),/前往未完成图层/)
+ assert.match(run('$("start").textContent'),/开始第 02 层/)
  run('locate()')
- assert.ok(run('st===2&&!focus&&!tour&&!outsideTarget'))
+ assert.ok(run('st===2&&tool===2&&focus[0]===0&&focus[1]===0&&!outsideTarget&&!filled[st]'))
+})
+
+test('reviewing a finished layer opens at this step even with later layers placed',()=>{
+ const run=studio()
+ run(`
+  stage(3);bulk(true);stage(1);bulk(true)
+  const old=JSON.stringify(snapshot()),past=historyBack.length
+  $('reviewHere').click()
+ `)
+ assert.ok(run('$("viewer").open&&reviewLayer()===1&&reviewStops.join()==="1,3"'))
+ run('$("viewer").close();$("review").click()')
+ assert.ok(run('reviewLayer()===3&&st===1&&historyBack.length===past&&JSON.stringify(snapshot())===old'))
+})
+
+test('N starts the next unfinished layer with its opening frame, skipping completed ones and wrapping',()=>{
+ const run=studio()
+ run(`
+  setMode(3);locateZoom=1;stage(2);bulk(true)
+  stage(3);bulk(true);stage(2);updateLesson()
+ `)
+ assert.equal(run('$("startLabel").textContent'),'开始第 04 层')
+ assert.match(run('$("start").title'),/侧身的轮廓/)
+ run('locate();updateLesson();paint()')
+ assert.ok(run('st===4&&mode===3&&tool===0&&guide&&z===1&&focus.join()==="5127,5128"'))
+ assert.ok(run('snapshots[key].stage===4&&snapshots[key].workspace.focus===focus&&historyBack.length===2'))
+ run('placeTarget()')
+ assert.ok(run('filled[4]===2&&historyBack.length===3'))
+ run('stage(8);bulk(true);updateLesson()')
+ assert.equal(run('$("startDirection").textContent'),'↺')
+ run('locate();updateLesson();paint()')
+ assert.ok(run('st===1&&focus[0]===15*w+76&&!filled[1]&&z===1'))
+})
+
+test('continuation names a partial layer, keeps the chosen zoom and leads to review at the end',()=>{
+ const run=studio()
+ run(`
+  setMode(3);stage(2);nearCenter();chooseTool(0);paint();placeTarget()
+  const placed=filled[2]
+  stage(1);bulk(true);locateZoom=1.5;updateLesson()
+ `)
+ assert.equal(run('$("startLabel").textContent'),'继续第 02 层')
+ run('locate();updateLesson();paint()')
+ assert.ok(run('placed>0&&st===2&&filled[2]===placed&&focus&&!m[focus[0]]&&Math.abs(z-1.5)<.0001'))
+ run('for(let s=2;s<=N;s++){stage(s);bulk(true)}updateLesson()')
+ assert.equal(run('$("startLabel").textContent'),'欣赏我的作品')
+ run('locate()')
+ assert.ok(run('$("viewer").open&&filled[st]===steps[st]&&st===N'))
 })
 
 test('visible steps leave the picture still, while offscreen targets and a chosen zoom recenter',()=>{

@@ -51,7 +51,7 @@
  </div>
  <div class="line"><span id="hint"></span><button id="hide" title="开关拼板提示 (G)">隐藏提示</button></div>
 </div>
-<div id="fills"><button id="bucket" title="点击色块，填满上下左右相连的同色格">区域填充</button><button id="spot" hidden aria-pressed="false" title="突出本色待拼格，切换到单色工具 (Q)">找本色</button><button id="fillColor" title="一次补齐本层选中的所有同色格">填满本色</button><button id="fillLayer" title="一次补齐当前图层，可撤销">填满本层</button></div></div>
+<div id="fills"><button id="reviewHere" hidden></button><button id="bucket" title="点击色块，填满上下左右相连的同色格">区域填充</button><button id="spot" hidden aria-pressed="false" title="突出本色待拼格，切换到单色工具 (Q)">找本色</button><button id="fillColor" title="一次补齐本层选中的所有同色格">填满本色</button><button id="fillLayer" title="一次补齐当前图层，可撤销">填满本层</button></div></div>
 <div class="line heading"><b>本层色卡</b><small id="counts"></small><button id="pendingOnly" title="只显示还没拼完的颜色" aria-pressed="false">仅待拼</button></div><div id="colors" role="group" aria-label="本层色卡"></div>
 <div class="line next"><button id="prev">‹ 上一层</button><button id="next">下一层 ›</button></div></aside></main>
 <dialog id="updates" aria-labelledby="updatesTitle">
@@ -179,7 +179,7 @@
 <h3>04　看全图，找细节</h3>点「视野」选择定位倍率。鼠标在全图下也能直接拼。桌面左下角的 5 × 5 细节窗用深色四角标出鼠标位置，绿框标出推荐段。右键点格子或按 I 取色。用手指时，在「单色」或「跟色」下长按，滑到想要的颜色，松开取色。移到画布外再松开可取消。右键拖动或按住空格拖动平移。用滚轮或双指缩放，放大后也可拖动缩略图。点「全图」查看构图，再点「返回细节」接着拼。<p>点「找本色」，亮框标出本层待拼的同色格，黄框标出推荐段。目标在画面外时，点方向提示可按原倍率移过去。</p>
 <p>想让画面大一点，点缩放键旁的展开按钮或按 X 进入专注拼制。色卡、定位、撤销和保存状态仍然可用。点收起按钮或按 Esc 返回。</p>
 <p>鼠标移到「下一处」上，蓝线或蓝色虚线框会预告位置。目标在画外时看边缘箭头。按 N 跳过几处后，可点画布下方的返回箭头或按 Shift+N 逐步退回，不会撤销落豆。</p>
-<h3>05　检查自己的作品</h3>「拼豆」与「方块像素」共用同一份进度。点「隐藏提示」可单独看进度。「成品」展示完整示范。点总进度旁的「回看作品」，可导出当前画面。拼过两层后，拖动滑杆或按左右方向键逐层查看，自动跳过空层。
+<h3>05　检查自己的作品</h3>「拼豆」与「方块像素」共用同一份进度。点「隐藏提示」可单独看进度。「成品」展示完整示范。拼完一层后，点「回看这一步」看这一步，按 N 继续下一层。点总进度旁的「回看作品」，可导出当前画面。拼过两层后，拖动滑杆或按左右方向键逐层查看，自动跳过空层。
 <h3>常用快捷键</h3>按 B 单色、A 跟色、F 填充、E 擦除、V 移动。按 D 拼当前段、N 定位下一处、Shift+N 回到上一处。按 I 取色、Q 找本色、[ 和 ] 切换待拼色。按 G 开关提示、0 在全图和细节之间切换。按 Ctrl+Z 撤销，Ctrl+Y 重做。
 <h3>06　下次接着拼</h3>点保存状态可查看进度存在哪里，或下载备份。<span id="whereSaved">进度按作品和尺寸分别记录在「进度.json」。等到顶部显示「已写入文件」就可以复制整个文件夹。在另一台设备上打开网页后，选择复制过去的工坊文件夹。请只在一处编辑，避免两个副本进度不同。也能导入旧版 JSON，已完成层会自动补全。</span>色号为作品专用，未匹配实体拼豆品牌。
 </div>

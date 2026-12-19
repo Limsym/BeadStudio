@@ -309,7 +309,7 @@ function advanceTour(plan,placed){
  if(plan.wrap||placed&&plan.first===plan.current)tour=null
  else{plan.current=focus||outsideTarget;plan.next=null}
 }
-function updateStart(remaining,done,color){
+function updateStart(remaining,color){
  const button=$('start'),place=$('place')
  const text=$('startLabel'),direction=$('startDirection')
  const back=$('previousSpot'),last=skippedStops.at(-1)
@@ -327,9 +327,10 @@ function updateStart(remaining,done,color){
   place.setAttribute('aria-label',place.title)
  }
  if(!remaining){
-  text.textContent=done===total?'欣赏我的作品':'前往未完成图层'
-  direction.textContent=done===total?'✓':'→'
-  button.title=''
+  const next=nextOpenLayer()
+  text.textContent=next?(filled[next]?'继续':'开始')+'第 '+pad(next)+' 层':'欣赏我的作品'
+  direction.textContent=!next?'✓':next<st?'↺':'→'
+  button.title=next?text.textContent+' · '+lessons[next][0]+' (N)':'回看已拼作品 (N)'
  }else if(mode!==3){
   text.textContent=(filled[st]?'继续拼':'开始拼')+'　'+color
   direction.textContent='→'
@@ -390,23 +391,32 @@ $('outside').onclick=()=>{
  showTarget(target)
  clearNote();viewChanged()
 }
+function startTarget(first){
+ const sc=fit*locateScale()
+ if(first){
+  // Start at the opening stroke of a new lesson, not its middle.
+  const [i,j]=runsIn(0,0,w,h)[0]
+  showTarget([i,Math.min(j,i+targetWidth(sc)-1)])
+ }else showTarget(focus?fitTarget(focus,targetWidth(sc),focus):closestTarget(sc))
+ z=Math.max(1,sc/fit)
+}
 function locate(){
- if(op)return
+ if(op||touches.size||navigating!==null)return
  endPreview()
  if(filled[st]===steps[st]){
-  if(filled.reduce((a,b)=>a+b,0)===total){
-   openReview();return
-  }
-  stage(steps.findIndex((v,i)=>v>filled[i]));return
+  const next=nextOpenLayer()
+  if(next)stage(next,true)
+  else openReview()
+  return
  }
  if(!counts[st][sel]){pick();clearTarget()}
  const start=mode===1&&!filled[st]&&!focus
  const advance=mode===3&&guide&&focus&&tool<=2
  setMode(3);guide=true
  if(tool>=3)tool=0
- const sc=fit*locateScale()
  clearNote()
  if(advance){
+  const sc=fit*locateScale()
   const plan=nextTarget()
   if(!plan.only){
    skippedStops.push({...currentStop(),tool,cx,cy,z,X,Y})
@@ -415,13 +425,7 @@ function locate(){
   showTarget(plan.next,Math.abs(sc-z*fit)<1e-6)
   note(plan.reason+' · '+(Math.floor(focus[0]/w)+1)+' 行 '+(focus[0]%w+1)+' 列')
   advanceTour(plan,false)
- }else if(start){
-  // A brand-new lesson still begins with its original first stroke.
-  const [i,j]=runsIn(0,0,w,h)[0]
-  showTarget([i,Math.min(j,i+targetWidth(sc)-1)])
- }else{
-  showTarget(focus?fitTarget(focus,targetWidth(sc),focus):closestTarget(sc))
- }
- z=Math.max(1,sc/fit)
+  z=Math.max(1,sc/fit)
+ }else startTarget(start)
  ui();rememberView()
 }

@@ -38,7 +38,7 @@
  .expanded #left,.expanded #fillColor,.expanded #fillLayer{display:none}
  .expanded #fills{display:contents}
  .expanded #brushes{grid-column:1}
- .expanded #spot{grid-area:2/2/3/3}
+ .expanded #spot,.expanded #reviewHere{grid-area:2/2/3/3}
  .expanded #top{padding:2px 7px}
  #focusHeader{gap:7px}
  #focusHeader #disk{font-size:11px;padding:5px}
@@ -58,7 +58,7 @@
  .expanded #kit,.expanded #kit .line,.expanded #fills{display:contents}
  .expanded #brushes{grid-area:2/1/3/3}
  .expanded #hide{grid-area:3/1/4/2}
- .expanded #spot{grid-area:3/2/4/3}
+ .expanded #spot,.expanded #reviewHere{grid-area:3/2/4/3}
  .expanded #colors{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:6px;overflow-y:auto;align-content:start}
  .expanded .sw{display:grid;grid-template-columns:22px 1fr;gap:0 5px;min-width:0;width:100%;padding:4px;margin:0}
  .expanded .sw canvas{grid-row:1/3;width:22px;height:22px}
