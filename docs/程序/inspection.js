@@ -207,6 +207,13 @@ function previewBox(g,x,y,width,height,line=2){
  g.strokeStyle=previewBlue;g.lineWidth=line;g.strokeRect(x,y,width,height)
  g.restore()
 }
+function previewLine(g,x,y,width,line,outer){
+ g.save();g.beginPath();g.moveTo(x+line/2,y);g.lineTo(x+width-line/2,y)
+ g.lineCap='round'
+ g.strokeStyle='white';g.lineWidth=outer;g.stroke()
+ g.strokeStyle=previewBlue;g.lineWidth=line;g.stroke()
+ g.restore()
+}
 function drawPreview(g,run){
  const [i,j]=run,s=scale,x=L+i%w*s,y=T+Math.floor(i/w)*s,width=(j-i+1)*s
  if(!visiblePart(run)){
@@ -227,12 +234,8 @@ function drawPreview(g,run){
  else{
   // An underline sits a whole row away at small scales. Centre the line
   // on the actual cells, including the two round ends in their width.
-  const v=y+s/2,line=Math.min(2.75,s*.55)
-  g.save();g.beginPath();g.moveTo(x+line/2,v);g.lineTo(x+width-line/2,v)
-  g.lineCap='round'
-  g.strokeStyle='white';g.lineWidth=Math.min(line+2,s*.9);g.stroke()
-  g.strokeStyle=previewBlue;g.lineWidth=line;g.stroke()
-  g.restore()
+  const line=Math.min(2.75,s*.55)
+  previewLine(g,x,y+s/2,width,line,Math.min(line+2,s*.9))
  }
 }
 

@@ -24,7 +24,7 @@ const resetPractice=(()=>{
    if(i===current){
     g.strokeStyle='#05665a';g.lineWidth=5;g.strokeRect(x-3,y-3,n*s+6,s+6)
    }else if(i===following){
-    g.fillStyle=previewBlue;g.fillRect(x+4,y+s/2-3,n*s-8,6)
+    previewLine(g,x+4,y+s/2,n*s-8,6,10)
    }
   })
   next.disabled=pending.length<2
