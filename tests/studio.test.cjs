@@ -7,7 +7,7 @@ const path=require('node:path')
 const {gunzipSync}=require('node:zlib')
 const preview=require('../docs/preview.json')
 const art=JSON.parse(gunzipSync(Buffer.from(Object.values(preview)[0],'base64')))
-const scripts=['board','targets','view','surface','paint','inspection','controls','guide','output','library','picture','web','backups','session'].map(name=>
+const scripts=['board','targets','view','surface','paint','inspection','controls','keyboard','guide','output','library','picture','web','backups','session'].map(name=>
  fs.readFileSync(path.join(__dirname,'../docs/程序',name+'.js'),'utf8').replace(/\nbegin\(\)\s*$/,'')
 ).join('\n;\n')
 
@@ -876,6 +876,109 @@ test('pointer inspection coalesces events without redrawing the artwork',()=>{
  assert.equal(run('frames.length'),1)
  run('frames.shift()();inspectCell(6)')
  assert.ok(run('inspected.length===1&&inspected[0]===6&&!frames.length&&!repaints'))
+})
+
+function keyboardStudio(){
+ const run=studio(2)
+ run(`
+  cvs.matches=s=>s===':focus-visible'
+  cvs.focus=()=>{document.activeElement=cvs;cvs.onfocus()}
+  let live=''
+  $('info').setAttribute=(key,value)=>{if(key==='aria-live')live=value}
+  function keyHit(key,extra={}){
+   let handled=false
+   window.onkeydown({key,target:cvs,preventDefault(){handled=true},...extra})
+   return handled
+  }
+  locateZoom=1;locate();updateLesson();paint()
+  const origin=JSON.stringify(camera()),initial=focus[0]
+  cvs.focus();paint()
+ `)
+ return run
+}
+
+test('Tab reaches the green frame, arrows move one cell, and Enter acts only on a painted cursor',()=>{
+ const run=keyboardStudio()
+ assert.ok(run('live==="polite"&&aiming()&&hover===initial&&shownAim.i===initial&&$("info").textContent.includes("回车拼一颗")'))
+ run('keyHit("ArrowDown");keyHit("Enter")')
+ assert.ok(run('hover===initial+w&&shownAim===null&&!filled[st]'))
+ run('keyHit("ArrowUp");paint();keyHit("Enter",{repeat:true})')
+ assert.ok(run('hover===initial&&!filled[st]&&JSON.stringify(camera())===origin'))
+ run('keyHit("Enter");keyHit("Enter");paint()')
+ assert.ok(run('filled[st]===1&&m[initial]===1&&historyBack.length===1&&$("info").textContent.includes("已拼好")'))
+ run('keyHit("e");keyHit("Enter")')
+ assert.ok(run('m[initial]===1&&tool===3'))
+ run('paint();keyHit("Enter");paint()')
+ assert.ok(run('!filled[st]&&historyBack.length===2&&JSON.stringify(camera())===origin'))
+ run('keyHit("z",{ctrlKey:true});paint()')
+ assert.equal(run('m[initial]'),1)
+ run('keyHit("y",{ctrlKey:true});paint();keyHit("Escape")')
+ assert.ok(run('!filled[st]&&!aiming()&&hover===-1&&live==="off"'))
+})
+
+test('single colour Enter respects the palette, I, pointer handoff and whole-run shortcuts',()=>{
+ const run=keyboardStudio()
+ run(`
+  const other=d.findIndex((c,i)=>c!==sel&&o[i]===st&&i%w>0)
+  inspectCell(other-1);keyHit('ArrowRight');paint();keyHit('Enter')
+ `)
+ assert.ok(run('hover===other&&!filled[st]&&$("info").textContent.includes("按 I 取色")'))
+ run('keyHit("i");keyHit("Enter")')
+ assert.ok(run('sel===d[other]&&!filled[st]&&aiming()'))
+ run('paint();keyHit("Enter");paint()')
+ assert.ok(run('filled[st]===1&&m[other]===1&&JSON.stringify(camera())===origin'))
+ run('inspectCell(other);paint()')
+ assert.ok(run('!aiming()&&!keyHit("Enter")&&live==="off"&&filled[st]===1'))
+ run('keyHit("n");updateLesson();paint()')
+ assert.ok(run('!aiming()&&hover===-1&&!keyHit("Enter")&&filled[st]===1'))
+ run('const length=focus[1]-focus[0]+1;keyHit("d");paint()')
+ assert.equal(run('filled[st]'),run('length+1'))
+})
+
+test('N moves an active keyboard cursor to the new run, retaining the guard until it is visible',()=>{
+ const run=keyboardStudio()
+ run('keyHit("n");keyHit("Enter")')
+ assert.ok(run('aiming()&&hover===focus[0]&&hover!==initial&&!filled[st]&&!shownAim'))
+ run('paint();keyHit("N",{shiftKey:true});keyHit("Enter")')
+ assert.ok(run('aiming()&&hover===initial&&!filled[st]&&!shownAim'))
+ run('paint();keyHit("Enter");paint()')
+ assert.ok(run('m[initial]&&filled[st]===1&&JSON.stringify(camera())===origin'))
+})
+
+test('arrow keys respect board bounds, form controls, dialogs, modifiers, fill and move tools',()=>{
+ const run=keyboardStudio()
+ run(`
+  keyHit('a');inspectCell(0);keyHit('ArrowLeft');keyHit('ArrowUp');paint()
+  const input={matches:()=>true}
+ `)
+ assert.ok(run('!hover&&aiming()&&JSON.stringify(camera())===origin'))
+ for(const flag of ['target:input','metaKey:true','ctrlKey:true','shiftKey:true','altKey:true','isComposing:true']){
+  assert.ok(run('!keyHit("ArrowRight",{'+flag+'})&&!hover'))
+ }
+ run('document.querySelector=()=>({})')
+ assert.ok(run('!keyHit("Enter")&&!keyHit("ArrowRight")&&!filled[st]&&!hover'))
+ run('document.querySelector=()=>null;keyHit("ArrowRight");paint();keyHit("Enter");paint()')
+ assert.ok(run('hover===1&&filled[st]===1&&m[1]===1'))
+ run('cvs.onblur()')
+ assert.ok(run('!aiming()&&live==="off"'))
+ for(const k of ['f','v']){
+  run('keyHit("'+k+'");paint()')
+  assert.ok(run('!keyHit("ArrowRight")&&!keyHit("Enter")&&filled[st]===1'))
+ }
+})
+
+test('arrow keys move the camera only at the viewport edge and keep the new bead clear of rulers',()=>{
+ const run=keyboardStudio()
+ run(`
+  chooseTool(1);zoom(20/fit);paint()
+  const [l,t,r,b]=visibleGrid(),before=camera()
+  inspectCell((t+1)*w+r-2);keyHit("ArrowRight");paint()
+ `)
+ assert.ok(run('hover%w===r-1&&cx===before.x&&cy===before.y'))
+ run('keyHit("ArrowRight");paint()')
+ assert.ok(run('hover%w===r&&cx>before.x&&cy===before.y&&visiblePart([hover,hover])&&z===before.zoom'))
+ run('const nowX=cx;inspectCell(t*w+visibleGrid()[0]);keyHit("ArrowUp");paint()')
+ assert.ok(run('Math.floor(hover/w)===t-1&&T+(t-.5)*scale>=30&&visiblePart([hover,hover])&&z===before.zoom&&cx===nowX'))
 })
 
 test('right click samples the active layer without drawing, right drag only pans',()=>{

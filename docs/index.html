@@ -29,7 +29,8 @@
 <div id="focusHeader" hidden><b id="focusLayer"></b><span id="focusColor"></span></div>
 <div class="tabs" id="modes" role="group" aria-label="视图"><button>原画</button><button>成品</button><button>蓝图</button><button>拼板</button></div>
 <div class="tabs" id="styles" role="group" aria-label="画面风格"><button id="round" aria-pressed="true" class="on">拼豆</button><button id="square" aria-pressed="false">方块像素</button></div><div class="actions" id="history"><button id="undo" title="撤销 Ctrl+Z" aria-label="撤销"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5 3 11l6 6M3 11h11q7 0 7 8"/></svg></button><button id="redo" title="重做 Ctrl+Y" aria-label="重做"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 6 6-6 6m6-6H10q-7 0-7 8"/></svg></button></div></div>
-<div id="work"><canvas id="canvas" aria-label="拼豆画板"></canvas><canvas id="overlay" aria-hidden="true"></canvas><button id="outside" hidden title="平移到提示位置，保持当前倍率"></button></div>
+<div id="work"><canvas id="canvas" aria-label="拼豆画板" aria-describedby="boardKeys" aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Enter I" tabindex="-1"></canvas><canvas id="overlay" aria-hidden="true"></canvas><button id="outside" hidden title="平移到提示位置，保持当前倍率"></button>
+<span id="boardKeys" hidden>单色、跟色或擦除时，方向键逐格移动，回车操作一颗。按 I 取色。</span></div>
 <div id="base">
 <button id="previousSpot" aria-label="回到上一处" aria-keyshortcuts="Shift+N" hidden>
  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 4-6 6 6 6M3 10h12a6 6 0 0 1 0 12h-3"/></svg><span>上一处</span>
@@ -88,6 +89,7 @@
      <b>长按取色，顺手查漏</b>
      <p>在「单色」或「跟色」下长按，滑到想要的格子，松开取色。点「找本色」看还缺哪几颗。用鼠标时，指向格子按 <kbd>I</kbd> 取色、<kbd>Q</kbd> 查漏。</p>
     </li>
+    <li><b>全图下精确拼一颗</b><p>鼠标指到附近，用方向键逐格微调，看准行列后按回车拼一颗。按 <kbd>I</kbd> 取色，切到「擦除」后按回车也能只擦一颗。</p></li>
     <li><b>填充前先看范围</b><p>按 <kbd>F</kbd> 或点「填充」，移入或按住可看轮廓和总颗数。「含画外」表示还有格子在视野外。松开填入，移出轮廓再松开或按 <kbd>Esc</kbd> 取消。</p></li>
     <li><b>沿直线拼或擦除</b><p>用鼠标或笔时，按住 <kbd>Shift</kbd> 起笔，先横拖锁定一行，先竖拖锁定一列。往回拖也不会串行。</p></li>
     <li><b>专注拼制</b><p>按 <kbd>X</kbd> 或点缩放键旁的展开按钮，把更多空间留给画布。色卡、工具和保存状态都在手边，按 <kbd>Esc</kbd> 返回。</p></li>
@@ -253,6 +255,7 @@
  </details>
  <details>
   <summary>逐颗拼、沿直线拖或成片填充</summary>
+  <p>小格难瞄准时，把鼠标移到附近，用方向键逐格微调。也可以按 <kbd>Tab</kbd> 选中画板，从绿框第一格开始。看画布下方的行列和色号，按回车只操作这一颗。按 <kbd>I</kbd> 取色，按 <kbd>N</kbd> 跳到下一段第一格。</p>
   <p>「单色」只拼所选颜色。「跟色」会自动匹配经过的格子。「擦除」只擦当前层。用鼠标或笔时，按住 <kbd>Shift</kbd> 起笔，先横拖锁定一行，先竖拖锁定一列。</p>
   <p>「填充」一次铺满上下左右相连的同色空格。移入或按住看轮廓和颗数，「含画外」表示还有格子不在视野内。松开确认，移出范围再松开或按 <kbd>Esc</kbd> 取消。按 <kbd>N</kbd> 按块定位。</p>
   <p>「填满本色」补齐本层所选颜色，「填满本层」补齐整层。每次填充都可一次撤销。</p>
@@ -282,6 +285,7 @@
    <dt>拼当前段 / 下一处</dt><dd><kbd>D</kbd> / <kbd>N</kbd></dd>
    <dt>回到上一处</dt><dd><kbd>Shift</kbd> + <kbd>N</kbd></dd>
    <dt>取色 / 找本色</dt><dd><kbd>I</kbd> / <kbd>Q</kbd></dd>
+   <dt>逐格移动 / 拼或擦一颗</dt><dd>方向键 / <kbd>Enter</kbd></dd>
    <dt>上一个 / 下一个待拼色</dt><dd><kbd>[</kbd> / <kbd>]</kbd></dd>
    <dt>单色 / 跟色 / 填充</dt><dd><kbd>B</kbd> / <kbd>A</kbd> / <kbd>F</kbd></dd>
    <dt>擦除 / 移动</dt><dd><kbd>E</kbd> / <kbd>V</kbd></dd>
@@ -368,6 +372,7 @@
 <script src="程序/paint.js?v=9"></script>
 <script src="程序/inspection.js?v=9"></script>
 <script src="程序/controls.js?v=9"></script>
+<script src="程序/keyboard.js?v=9"></script>
 <script src="程序/guide.js?v=9"></script>
 <script src="程序/output.js?v=9"></script>
 <script src="程序/library.js?v=9"></script>

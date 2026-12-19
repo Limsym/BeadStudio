@@ -1,6 +1,9 @@
 // A stroke is one undo entry, even when the pointer crosses several colours.
+function canDab(i){
+ return i>=0&&o[i]===st&&m[i]!==(tool===3?0:1)&&(tool!==0||d[i]===sel)
+}
 function dab(i){
- if(i<0||o[i]!==st||m[i]===(tool===3?0:1)||tool===0&&d[i]!==sel)return
+ if(!canDab(i))return
  if(tool===2){
   const area=op.region||regionAt(i)
   for(const k of area.ids){m[k]=1;op.ids.push(k)}
@@ -163,6 +166,7 @@ function beginStroke(e){
   if(touches.size>1){startPinch();return}
  }else if(op||touches.size)return
  e.preventDefault()
+ if(mode===3&&document.activeElement!==cvs)cvs.focus?.({preventScroll:true})
  const i=visibleCellAt(x,y)
  const pan=mode!==3||space||tool===4||e.button!==0
  // Only a finger needs the larger tap target. Mouse and pen always draw
@@ -382,6 +386,7 @@ window.onkeydown=e=>{
   if(k==='z'||k==='y'){e.preventDefault();$(k==='y'||e.shiftKey?'redo':'undo').click()}
   return
  }
+ if(aimKey(e))return
  if(e.code==='Space'){
   if(e.target.matches('button:focus-visible'))return
   space=true;e.preventDefault();draw();return
@@ -396,7 +401,11 @@ window.onkeydown=e=>{
  else if(k==='i'&&mode===3&&hover>=0)sampleColor(hover)
  else if(k==='q'&&mode===3)$('spot').click()
  else if((k==='['||k===']')&&mode===3)cycleColor(k==='['?-1:1)
- else if(k==='n')navigateStop(e.shiftKey)
+ else if(k==='n'){
+  const follow=aiming()&&e.target===cvs
+  navigateStop(e.shiftKey)
+  if(follow&&hover<0&&focus&&canAim())inspectCell(focus[0],true)
+ }
  else if(k==='d'&&mode===3&&tool===0&&guide)placeTarget()
  else if(k==='x'&&mode===3||k==='escape'&&expanded)toggleExpanded()
  else if(k==='g'&&mode===3)$('hide').click()

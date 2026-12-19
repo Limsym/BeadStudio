@@ -356,6 +356,7 @@ function ui(){
  $('focusColor').style.setProperty('--swatch',css[sel])
  updateLesson(remaining,color)
  $('kit').hidden=mode!==3
+ cvs.tabIndex=canAim()?0:-1
  $('bucket').hidden=mode===3||!remaining
  $('reviewHere').hidden=!!remaining
  if(!remaining){
@@ -403,6 +404,10 @@ function status(pointerOnly=false){
   const end=!isHover&&target[1]!==index?'–'+(target[1]%w+1):''
   text=(1+Math.floor(index/w))+' 行 · '+(index%w+1)+end+' 列　'+colorName(d[index])
  }
+ if(aiming()){
+  const coords=(1+Math.floor(hover/w))+' 行 · '+(1+hover%w)+' 列'
+  text=coords+(compact?'\n':'　')+(o[hover]===st?P[d[hover]][0]+' · ':'')+aimHint()
+ }
  const area=activeRegion()
  if(area&&compact){
   text=P[area.color][0]+' · '+fmt(area.ids.length)+' 颗\n'+(op?'松开填入':'填充预览')+(regionClipped(area)?' · 含画外':'')
@@ -419,7 +424,7 @@ function status(pointerOnly=false){
   text=previewLabel()+' · '+(Math.floor(a/w)+1)+' 行 '+cols+' 列'+(visiblePart(preview)?'':' · 画外')
  }
  $('info').classList.toggle('preview',!!preview)
- $('info').classList.toggle('inspecting',!!(preview||op?.picking||op?.region||area&&hover>=0))
+ $('info').classList.toggle('inspecting',!!(aiming()||preview||op?.picking||op?.region||area&&hover>=0))
  if($('info').textContent!==text)$('info').textContent=$('info').title=text
  if(pointerOnly)return
  $('viewZoom').textContent=z>1?Math.round(z*100)+'%':''
@@ -431,5 +436,5 @@ function status(pointerOnly=false){
 function smallBoardHint(){
  if(tool===4)return '拖动画布 · 双指或滚轮缩放'
  if(window.matchMedia?.('(pointer: coarse)').matches)return tool<=1?'轻点放大 · 长按取色':'轻点格子放大 · 双指缩放'
- return tool===3?'拖动擦除 · 滚轮缩放':'拖动连拼 · 滚轮缩放'
+ return tool===3?'拖动擦除 · 方向键微调':'拖动连拼 · 方向键微调'
 }

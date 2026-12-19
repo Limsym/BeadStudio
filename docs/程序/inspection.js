@@ -1,9 +1,10 @@
 // Pointer movement updates only the transparent overlay and the small detail
 // canvas. Neither needs a new pass over the whole drawing.
 let inspectionFrame=0
-function inspectCell(index){
+function inspectCell(index,keys=false){
  if(index>=0)endPreview()
- if(index===hover)return
+ if(index===hover&&keys===aiming())return
+ setAimIndex(keys?index:-1)
  hover=index
  // A fill outline belongs to the board. Within one connected patch only
  // the small cursor overlay needs to move.
@@ -14,6 +15,7 @@ function inspectCell(index){
  })
 }
 function paintInspection(){
+ setAimIndex(aiming()?hover:-1)
  const g=$('overlay').getContext('2d')
  g.clearRect(0,0,X,Y)
  const showDetail=mode===3&&guide&&scale<16&&tool!==4
@@ -65,6 +67,7 @@ function paintInspection(){
   g.strokeRect(x,y,s,s)
  }
  g.restore()
+ if(aiming())drawAim(g,x,y,s)
  if(op?.picking)drawSampler(g,hover)
 }
 
@@ -269,6 +272,7 @@ function drawTargetTicks(g,next){
  g.save();g.beginPath()
  if(hover>=0){
   const distance=Math.hypot(Math.max(0,left-mx,mx-right),my-y)
+  if(aiming()&&distance<16){g.restore();return}
   g.globalAlpha=.68+.32*Math.min(1,distance/18)
  }
  for(const sign of [-1,1]){
@@ -350,6 +354,7 @@ function drawCloseup(preview){
  $('cellName').textContent=empty?'本层空格':P[c][1]
  $('cellState').textContent=empty?'无需拼豆':placed?'已拼':tool===0&&c!==sel?'其他颜色':span?'待拼 '+(target[1]-target[0]+1)+' 颗':'待拼'
  if(preview){$('pickHint').textContent='预览 · '+previewLabel();return}
+ if(aiming()){$('pickHint').textContent=aimHint();return}
  const area=activeRegion()
  if(area)$('cellState').textContent='相连 '+fmt(area.ids.length)+' 颗'
  $('pickHint').textContent=hover<0?'移入查看细节':empty?'':counts[st][c]?'右键取色':'本色已完成'
