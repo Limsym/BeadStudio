@@ -24,18 +24,8 @@ function decodeBook(text){
  if(value.format!==format||typeof value.active!=='string'||!value.works||typeof value.works!=='object'||Array.isArray(value.works))throw Error('工坊进度格式不符。')
  return value
 }
-async function remember(h){
- return new Promise((resolve,reject)=>{
-  let open=indexedDB.open('BeadStudioDirectoryV1',1)
-  open.onupgradeneeded=()=>open.result.createObjectStore('links')
-  open.onerror=()=>reject(open.error)
-  open.onsuccess=()=>{
-   let db=open.result
-   try{let tx=db.transaction('links',h?'readwrite':'readonly'),s=tx.objectStore('links'),req=h?s.put(h,where):s.get(where)
-   tx.oncomplete=()=>{resolve(req.result);db.close()};tx.onabort=()=>{reject(tx.error);db.close()}}
-   catch(e){db.close();reject(e)}
-  }
- })
+function remember(h){
+ return localRecord('BeadStudioDirectoryV1','links',!!h,store=>h?store.put(h,where):store.get(where))
 }
 function tell(msg){$('message').textContent=msg}
 function save(viewOnly=false){

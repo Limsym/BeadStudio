@@ -37,7 +37,11 @@ function loadOriginal(art){
  return task.pending
 }
 async function getWebJSON(url){
- const response=await fetch(url,{cache:'no-cache'})
+ const options={cache:'no-cache'}
+ if(typeof AbortSignal!=='undefined'&&AbortSignal.timeout){
+  options.signal=AbortSignal.timeout(url.endsWith('.bead.json')?90000:20000)
+ }
+ const response=await fetch(url,options)
  if(!response.ok)throw Error('HTTP '+response.status)
  return response.json()
 }
@@ -140,21 +144,39 @@ $('refreshBook').onclick=()=>{
  location.reload()
 }
 function userArt(a){
- return new Promise((resolve,reject)=>{
-  let request=indexedDB.open('BeadStudioBrowserArtV1',1)
-  request.onupgradeneeded=()=>request.result.createObjectStore('art')
-  request.onerror=()=>reject(request.error)
-  request.onsuccess=()=>{
-   let db=request.result
-   try{
-    let tx=db.transaction('art',a?'readwrite':'readonly'),store=tx.objectStore('art')
-    let r=a?store.add(a,identity(a)):store.getAll()
-    tx.oncomplete=()=>{db.close();resolve(r.result)}
-    tx.onabort=()=>{db.close();reject(tx.error)}
-   }catch(e){db.close();reject(e)}
-  }
- })
+ return localRecord('BeadStudioBrowserArtV1','art',!!a,store=>a?store.add(a,identity(a)):store.getAll())
 }
+async function publishedArt(){
+ const result={published:true,works:[],warning:''}
+ try{
+  const [paths,fast]=await Promise.all([getWebJSON('./catalog.json'),
+   typeof DecompressionStream==='function'?getWebJSON('./preview.json').catch(()=>({})):{}])
+  if(!Array.isArray(paths)||!paths.length)throw Error('Empty catalog')
+  const files=await Promise.allSettled(paths.map(async file=>{
+   if(!/^作品\/[^/]+\.bead\.json$/.test(file))throw Error('Invalid artwork path')
+   if(fast?.[file])try{return await quickBoard(fast[file],file)}catch{}
+   return verifyArt(await getWebJSON('./'+file))
+  }))
+  for(const f of files)if(f.status==='fulfilled')result.works.push(f.value)
+  if(result.works.length!==files.length)throw Error('Missing artwork')
+ }catch{
+  result.warning='部分在线图纸未能载入。请检查网络，稍后刷新。'
+ }
+ return result
+}
+async function personalArt(){
+ const result={published:false,works:[],warning:''}
+ try{
+  for(const a of await userArt()){
+   try{result.works.push(verifyArt(a))}
+   catch{result.warning='部分本机作品的格式有误，已保留原文件。'}
+  }
+ }catch{
+  result.warning='未能读取本机作品库。请检查存储权限，关闭其他工坊页面后刷新。'
+ }
+ return result
+}
+let webRemainder=null
 async function addWebArt(a){
  await storeArtwork(a)
  selectWork(a);$('shelf').close()
@@ -173,6 +195,7 @@ async function webStart(){
   let file=e.target.files[0];e.target.value='';if(!file)return
   try{
    const value=await readBackupFile(file)
+   if(!$('shelf').open)return
    if(value.format===backupFormat){previewRestore(value);return}
    await addWebArt(value);note('已加入本机作品库')
   }
@@ -180,19 +203,6 @@ async function webStart(){
  }
  $('whereSaved').textContent='网页版按作品和尺寸自动保存在当前浏览器。清除站点数据或换设备前，在「存档与导出」下载完整备份。新设备点「导入备份」并勾选要恢复的尺寸。也可导入原来的单尺寸 JSON。'
  try{
-  const [paths,fast]=await Promise.all([getWebJSON('./catalog.json'),
-   typeof DecompressionStream==='function'?getWebJSON('./preview.json').catch(()=>({})):{}])
-  if(!Array.isArray(paths)||!paths.length)throw Error('Empty catalog')
-  let results=await Promise.allSettled(paths.map(async file=>{
-    if(!/^作品\/[^/]+\.bead\.json$/.test(file))throw Error('Invalid artwork path')
-    if(fast[file])try{return await quickBoard(fast[file],file)}catch{}
-    return verifyArt(await getWebJSON('./'+file))
-  }))
-  for(let result of results)if(result.status==='fulfilled')catalog.set(identity(result.value),result.value)
-  if(!catalog.size)throw Error('Missing artwork')
-  for(let art of await userArt().catch(()=>[])){
-   try{verifyArt(art);if(!catalog.has(identity(art)))catalog.set(identity(art),art)}catch{}
-  }
   book={format,active:'',works:{}}
   let warning=''
   try{
@@ -201,18 +211,57 @@ async function webStart(){
   }catch{
    warning=lastWebText===null?storageUnavailable:'本机存档无法读取，已保留原数据并暂停写入。请先导出当前进度，检查原存档后再继续。'
   }
-  for(let [id,a] of catalog){
-   try{verifyEntry(a,book.works[id])}
-   catch{
-    delete book.works[id]
-    warning='有旧进度与当前图纸不匹配。已暂停保存以保留原数据，请先导出进度 JSON。'
+  const notices=[],hint=$('galleryHint').textContent
+  function addSource(source){
+   if(source.warning)notices.push(source.warning)
+   for(const a of source.works){
+    const id=identity(a)
+    if(catalog.has(id))continue
+    try{verifyEntry(a,book.works[id])}
+    catch{
+     if(ready){
+      // A late catalogue entry must not erase progress or interrupt the
+      // active work. Leave the unrecognized entry in storage untouched.
+      notices.push('「'+a.title+'」与旧进度不匹配，已保留存档并跳过这幅作品。')
+      continue
+     }
+     delete book.works[id]
+     warning='有旧进度与当前图纸不匹配。已暂停保存以保留原数据，请先导出进度 JSON。'
+    }
+    catalog.set(id,a)
    }
   }
-  selectWork(catalog.get(book.active)||catalog.values().next().value)
+  // Start as soon as the last used board is available. For a first visit,
+  // start with the published default. A slower source only fills the shelf.
+  const onlineWorks=publishedArt(),myWorks=personalArt()
+  const first=await Promise.race([onlineWorks,myWorks])
+  const resume=first.works.some(a=>identity(a)===book.active)
+  const early=resume||!book.active&&first.published&&first.works.length>0
+  if(early){
+   addSource(first)
+   webRemainder=(first.published?myWorks:onlineWorks).then(source=>{
+    addSource(source)
+    if($('shelf').open)tiles()
+    $('galleryHint').textContent=[hint,...notices].join(' ')
+    webRemainder=null
+   })
+  }else{
+   addSource(await onlineWorks)
+   addSource(await myWorks)
+  }
+  if(!catalog.size)throw Error('Missing artwork')
+  const active=catalog.get(book.active)
+  const fallback=book.active&&!active
+  selectWork(active||catalog.values().next().value)
+  $('galleryHint').textContent=[hint,...notices,early?'正在载入其余作品…':''].join(' ').trim()
   document.body.classList.add('connected');loading=false;ready=true
-  linker.close();bounds()
   if(warning)blockWebSave(warning)
-  else webStatus()
+  else{
+   webStatus()
+   if(fallback)note('上次的作品暂未载入，原进度已保留')
+   else if(!early&&notices.length)note('部分作品未加载，详见作品库')
+  }
+  linker.close();bounds()
  }catch(e){
   console.error(e)
   $('linktitle').textContent='没有加载到作品'

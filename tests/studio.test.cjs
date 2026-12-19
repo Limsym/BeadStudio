@@ -22,7 +22,7 @@ function studio(index=1,offline=false){
    save:noop,restore:noop,beginPath:noop,rect:noop,roundRect:noop,clip:noop,moveTo:noop,lineTo:noop,stroke:noop,
    translate:noop,scale:noop,fill:noop,
    createImageData:pixels,getImageData:(x,y,w,h)=>pixels(w,h),putImageData:noop}
-  return {children:[],dataset:{},style:{setProperty:noop},classList:{toggle:noop},addEventListener:noop,setPointerCapture:noop,
+  return {children:[],dataset:{},style:{setProperty:noop},classList:{toggle:noop,add:noop},addEventListener:noop,setPointerCapture:noop,
    append(...nodes){this.children.push(...nodes);this.lastChild=nodes.at(-1);this.firstChild=this.children[0]},
    replaceChildren(...nodes){this.children=[];this.append(...nodes)},
    stepDown(){this.value=Math.max(1,+this.value-1)},stepUp(){this.value=Math.min(+this.max,+this.value+1)},
@@ -1427,6 +1427,64 @@ test('offline writes recheck the file after staging and again after replacement'
  }
 })
 
+function webLibrary(active){
+ const run=studio()
+ run(`
+  const saved=ART,other={...ART,id:'other-work'}
+  let local,remote
+  const publication={works:[saved],published:true},personal={works:[other],published:false}
+  publishedArt=()=>new Promise(resolve=>remote=resolve)
+  personalArt=()=>new Promise(resolve=>local=resolve)
+  if(${JSON.stringify(active)}==='local')selectWork(other)
+  bulk(false)
+  const count=filled[st],started=workID
+  localStorage.setItem(webKey,${JSON.stringify(active)}==='new'?JSON.stringify({format,active:'',works:{}}):encodeBook())
+  ART=null;catalog.clear();ready=false;loading=true
+  const opening=webStart()
+ `)
+ return run
+}
+
+test('web startup resumes personal work before the network and does not replace late edits',async()=>{
+ const run=webLibrary('local')
+ await run('local(personal);opening')
+ assert.ok(run('ready&&webRemainder&&workID===started&&filled[st]===count&&catalog.size===1'))
+ await run('bulk(false);const nextCount=filled[st];remote(publication);webRemainder')
+ assert.ok(run('catalog.size===2&&filled[st]===nextCount&&nextCount>count&&workID===started&&!webBlocked'))
+})
+
+test('the published default does not wait for a slow optional library, and a blocked library is visible',async()=>{
+ for(const active of ['new','public']){
+  const run=webLibrary(active)
+  await run('remote(publication);opening')
+  assert.ok(run('ready&&webRemainder&&workID===started&&catalog.size===1'))
+  assert.equal(run('filled[st]'),active==='new'?0:run('count'))
+  await run('local({works:[],warning:"本机作品库无法读取"});webRemainder')
+  assert.ok(run('!webRemainder&&$("galleryHint").textContent.includes("无法读取")&&!webBlocked'))
+ }
+})
+
+test('a missing publication preserves prior progress while opening another local board',async()=>{
+ const run=webLibrary('public')
+ await run('remote({works:[],published:true,warning:"在线作品未加载"});local(personal);opening')
+ assert.ok(run('ready&&workID===identity(other)&&book.works[started]&&$("notify").textContent.includes("已保留")'))
+ run('bulk(false)')
+ assert.ok(run('beadCount(decodeBook(localStorage.getItem(webKey)).works[started].boards[key])===count'))
+})
+
+test('a blocked IndexedDB request rejects immediately and a late unlock cannot commit the refused write',async()=>{
+ const run=studio()
+ const job=run(`
+  let closed=0,writes=0
+  const req={result:{close(){closed++},transaction(){writes++}}}
+  const indexedDB={open(){return req}}
+  const wait=userArt(ART);req.onblocked();wait
+ `)
+ await assert.rejects(job,/被占用/)
+ run('req.onsuccess()')
+ assert.ok(run('!writes&&closed===1'))
+})
+
 function quickStudio(){
  const run=studio()
  run(`
@@ -1530,6 +1588,7 @@ test('the restore form previews, cancels, restores and rolls back the selected d
   bulk(true)
   const full=pack()
   const form=$('importSizes')
+  dialog(false)
   form.querySelectorAll=selector=>form.children.map(label=>label.children[0].children[0])
    .filter(box=>selector==='input'||box.checked)
   const chooseFile=()=>$('input').onchange({target:{files:[{size:json.length,text:async()=>json}]}})
@@ -1544,12 +1603,12 @@ test('the restore form previews, cancels, restores and rolls back the selected d
  await run('chooseFile()')
  await run('$("confirmImport").onclick()')
  assert.ok(run('pack()===original&&!reviewing&&recovery.size===1'))
- run('$("recover").onclick()')
+ run('dialog(false);$("recover").onclick()')
  await run('$("confirmImport").onclick()')
  assert.ok(run('pack()===full&&!webBlocked&&!webDirty'))
- run('const confirm=()=>true;$("reset").onclick()')
+ run('const confirm=()=>true;dialog(false);$("reset").onclick()')
  assert.ok(run('filled[1]===0&&recovery.get(workID).boards[key].placed===full'))
- run('$("recover").onclick()')
+ run('dialog(false);$("recover").onclick()')
  await run('$("confirmImport").onclick()')
  assert.ok(run('pack()===full&&filled[1]===13824'))
 })

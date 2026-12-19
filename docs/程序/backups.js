@@ -63,7 +63,12 @@ $('portable').onclick=()=>saveArtFile(true)
 $('packArt').onclick=()=>saveArtFile(false)
 async function readBackupFile(file){
  if(file.size>24000000)throw Error('备份文件过大。')
- return JSON.parse((await file.text()).replace(/^\uFEFF/,''))
+ const value=JSON.parse((await file.text()).replace(/^\uFEFF/,''))
+ // An imported ID may belong to the other collection still being read.
+ // Compare it with the existing board before offering a replacement.
+ const incoming=value?.format===backupFormat?value.art:value?.format==='bead-art-1'?value:null
+ if(online&&webRemainder&&incoming&&!catalog.has(identity(incoming)))await webRemainder
+ return value
 }
 function restorePlan(value){
  let art=ART,entry
@@ -150,8 +155,12 @@ $('restore').onclick=()=>$('input').click()
 $('input').onchange=async e=>{
  const file=e.target.files[0];e.target.value=''
  if(!file)return
- try{previewRestore(await readBackupFile(file))}
- catch{$('fileMessage').textContent='无法导入。请核对文件和图纸版本。单尺寸进度需先打开对应作品。'}
+ const visit=fileVisit,active=()=>visit===fileVisit&&$('modal').open&&!$('manage').hidden
+ $('fileMessage').textContent='正在核对备份…'
+ try{
+  const value=await readBackupFile(file)
+  if(active()){$('fileMessage').textContent='';previewRestore(value)}
+ }catch{if(active())$('fileMessage').textContent='无法导入。请核对文件和图纸版本。单尺寸进度需先打开对应作品。'}
 }
 $('recover').onclick=()=>previewRestore({format:backupFormat,art:ART,entry:recovery.get(workID)})
 $('cancelImport').onclick=$('backImport').onclick=()=>$('importReview').close()
