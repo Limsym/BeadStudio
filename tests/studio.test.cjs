@@ -7,7 +7,7 @@ const path=require('node:path')
 const {gunzipSync}=require('node:zlib')
 const preview=require('../docs/preview.json')
 const art=JSON.parse(gunzipSync(Buffer.from(Object.values(preview)[0],'base64')))
-const scripts=['board','view','paint','inspection','controls','library','web','session'].map(name=>
+const scripts=['board','view','paint','inspection','controls','library','web','backups','session'].map(name=>
  fs.readFileSync(path.join(__dirname,'../docs/程序',name+'.js'),'utf8').replace(/\nbegin\(\)\s*$/,'')
 ).join('\n;\n')
 
@@ -19,12 +19,13 @@ function studio(index=1){
  function element(){
   return {children:[],dataset:{},style:{},classList:{toggle:noop},addEventListener:noop,setPointerCapture:noop,
    append(...nodes){this.children.push(...nodes);this.lastChild=nodes.at(-1)},replaceChildren(){this.children=[]},
-   setAttribute:noop,
+   setAttribute:noop,removeAttribute:noop,
+   showModal(){this.open=true},close(){this.open=false;this.onclose?.()},
    getBoundingClientRect:()=>({width:375,height:340}),querySelector:element,
    getContext:()=>({fillRect:noop,setTransform:noop,drawImage:noop})}
  }
  const context=vm.createContext({
-  art,index,atob,btoa,Image:class {},Option:class {},devicePixelRatio:1,location:{protocol:'https:'},
+  art:{...art,reference:'data:image/png;base64,AA=='},index,atob,btoa,Image:class {},Option:class {},devicePixelRatio:1,location:{protocol:'https:'},
   document:{addEventListener:noop,createElement:element,getElementById(id){
    if(!nodes.has(id))nodes.set(id,element())
    return nodes.get(id)
@@ -302,4 +303,99 @@ test('one queued write commits the most recent strokes under a shared lock',()=>
  assert.ok(run('webDirty&&webWriting&&queue.length===1&&lastWebText===null'))
  run('queue.shift()()')
  assert.ok(run('!webWriting&&!webDirty&&decodeBook(lastWebText).works[workID].boards[key].placed===pack()'))
+})
+
+test('a portable backup round trip restores only the chosen sizes and can be reverted',()=>{
+ const run=studio()
+ run(`
+  loading=false;locate();bulk(false)
+  const standard=key,first=pack();load(0);bulk(true)
+  const small=key,other=pack(),backup=JSON.stringify(portableData(ART))
+  load(1);bulk(true);const later=pack();load(0);stage(2);bulk(true)
+  const smallLater=pack()
+  const plan=restorePlan(JSON.parse(backup))
+ `)
+ assert.ok(run('Object.keys(plan.entry.boards).length===2&&pack()===smallLater&&other!==smallLater'))
+ run('replaceBoards(plan,[standard])')
+ assert.ok(run('key===standard&&pack()===first&&z===2&&snapshots[small].placed===smallLater'))
+ assert.ok(run('!webDirty&&!webBlocked&&decodeBook(lastWebText).works[workID].boards[standard].placed===first'))
+ run('replaceBoards(restorePlan({format:backupFormat,art:ART,entry:recovery.get(workID)}),[standard])')
+ assert.ok(run('pack()===later&&snapshots[small].placed===smallLater'))
+})
+
+test('malformed backups, different patterns and stale previews cannot replace current marks',()=>{
+ const run=studio()
+ run('bulk(false);const initial=pack(),copy=()=>JSON.parse(JSON.stringify(portableData(ART)))')
+ for(const change of [
+  'value.entry.boards[key].placed="AA=="',
+  'value.entry.boards[key].stage=99',
+  'value.art.palette[0][2]="000001"',
+  'value.entry.current="missing"',
+  'value.art.boards[0].layers[0]=value.art.boards[1].layers[0]'
+ ]){
+  assert.throws(()=>run(`{const value=copy();${change};restorePlan(value)}`))
+  assert.ok(run('pack()===initial&&!recovery.size'))
+ }
+ run('const plan=restorePlan(copy());bulk(true);const latest=pack()')
+ assert.throws(()=>run('replaceBoards(plan,[key])'),/进度有变化/)
+ assert.ok(run('pack()===latest&&!recovery.size'))
+})
+
+test('single-size progress and single-layer custom art remain portable',()=>{
+ const run=studio()
+ run(`
+  loading=false;bulk(false)
+  const original=workID,old=pack(),one=restorePlan(snapshot())
+  const pic={...ART,id:'example-photo',title:'测试',defaultSize:0,lessons:[['单层','测试']],
+   boards:[{w:8,h:8,layers:[encode(new Uint8Array(64))]}]}
+  const imported={project:identity(pic),size:'8x8',stage:1,placed:encode(new Uint8Array(64).fill(1))}
+  const plan=restorePlan({format:backupFormat,art:pic,entry:{current:'8x8',boards:{'8x8':imported}}})
+  catalog.set(plan.id,pic);replaceBoards(plan,['8x8'])
+ `)
+ assert.ok(run('filled[1]===64&&beadCount(snapshot())===64&&workID===identity(pic)'))
+ assert.ok(run('book.works[original].boards[one.entry.current].placed===old&&one.id===original'))
+})
+
+test('the restore form previews, cancels, restores and rolls back the selected dimensions',async()=>{
+ const run=studio()
+ run(`
+  loading=false;bulk(false)
+  const original=pack(),json=JSON.stringify(portableData(ART))
+  bulk(true)
+  const full=pack()
+  const form=$('importSizes')
+  form.querySelectorAll=selector=>form.children.map(label=>label.children[0].children[0])
+   .filter(box=>selector==='input'||box.checked)
+  const chooseFile=()=>$('input').onchange({target:{files:[{size:json.length,text:async()=>json}]}})
+ `)
+ await run('chooseFile()')
+ assert.ok(run('reviewing&&$("importReview").open&&pack()===full&&selectedSizes().length===1'))
+ assert.ok(run('form.children[0].children[1].textContent==="13,824"&&form.children[0].children[2].textContent==="6,057"'))
+ run('const box=form.querySelectorAll("input")[0];box.checked=false;box.onchange()')
+ assert.ok(run('$("confirmImport").disabled'))
+ run('$("backImport").onclick()')
+ assert.ok(run('!reviewing&&pack()===full&&!recovery.size'))
+ await run('chooseFile()')
+ await run('$("confirmImport").onclick()')
+ assert.ok(run('pack()===original&&!reviewing&&recovery.size===1'))
+ run('$("recover").onclick()')
+ await run('$("confirmImport").onclick()')
+ assert.ok(run('pack()===full&&!webBlocked&&!webDirty'))
+ run('const confirm=()=>true;$("reset").onclick()')
+ assert.ok(run('filled[1]===0&&recovery.get(workID).boards[key].placed===full'))
+ run('$("recover").onclick()')
+ await run('$("confirmImport").onclick()')
+ assert.ok(run('pack()===full&&filled[1]===13824'))
+})
+
+if(process.env.BEAD_TEST_BACKUP)test('round trip a local QA download against the original artwork',async()=>{
+ const run=studio(),raw=fs.readFileSync(process.env.BEAD_TEST_BACKUP,'utf8')
+ const source=require('../docs/作品/初音未来-海边末班车.bead.json')
+ assert.equal(JSON.parse(raw).art.reference,source.reference)
+ const plan=await run(`readBackupFile({size:${Buffer.byteLength(raw)},text:async()=>${JSON.stringify(raw)}}).then(restorePlan)`)
+ run(`loading=false;bulk(true);const plan=restorePlan(${JSON.stringify(JSON.parse(raw))});replaceBoards(plan,[plan.entry.current])`)
+ const board=plan.entry.boards[plan.entry.current]
+ assert.equal(run('pack()'),board.placed)
+ assert.equal(run('z'),board.workspace.view.zoom)
+ assert.ok(run('recovery.has(workID)&&!webDirty&&!webBlocked'))
 })

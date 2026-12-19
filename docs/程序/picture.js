@@ -77,16 +77,9 @@ $('maker').onsubmit=async e=>{
  let a=draft;a.title=$('name').value.trim()
  $('createArt').disabled=true
  try{
- verifyArt(a)
- if(online){await addWebArt(a);draft=photo=null;note('作品已加入本机作品库');return}
- let filename=a.title.replace(/[\\/:*?"<>|]/g,'_')+'-'+a.id.slice(4,12)+'.bead.json'
- let file=await shelfDir.getFileHandle(filename,{create:true})
- if((await file.getFile()).size)throw Error()
- let stream=await file.createWritable({mode:'exclusive'})
- try{await stream.write(JSON.stringify(a));await stream.close()}catch(e){try{await stream.abort()}catch{}throw e}
- let check=verifyArt(JSON.parse(await (await file.getFile()).text()))
- if(identity(check)!==identity(a))throw Error()
- catalog.set(identity(a),a);selectWork(a);$('shelf').close();draft=photo=null;note('作品已加入本地作品库')
+ await storeArtwork(a)
+ selectWork(a);$('shelf').close();draft=photo=null
+ note(online?'作品已加入本机作品库':'作品已加入本地作品库')
  }catch{msg(online?'未能保存，请检查浏览器存储权限和剩余空间。':'未能保存，请检查作品文件夹的写入权限。')}
  finally{$('createArt').disabled=false}
 }

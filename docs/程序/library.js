@@ -38,6 +38,25 @@ async function scan(dir,store){
 
  return cards
 }
+async function storeArtwork(a){
+ verifyArt(a)
+ const id=identity(a)
+ if(catalog.has(id))throw Error('作品库已有此编号和版本。')
+ const content=JSON.stringify(a)
+ if(new Blob([content]).size>16000000)throw Error('作品文件过大。')
+ if(online)await userArt(a)
+ else{
+  const filename=a.title.replace(/[\\/:*?"<>|]/g,'_')+'-'+crypto.randomUUID().slice(0,8)+'.bead.json'
+  const file=await shelfDir.getFileHandle(filename,{create:true})
+  if((await file.getFile()).size)throw Error('作品文件已经存在。')
+  const stream=await file.createWritable({mode:'exclusive'})
+  try{await stream.write(content);await stream.close()}
+  catch(e){try{await stream.abort()}catch{}throw e}
+  const written=await file.getFile()
+  if(await written.text()!==content)throw Error('作品写入未通过校验。')
+ }
+ catalog.set(id,a)
+}
 function tiles(){
  let list=$('catalog');list.replaceChildren()
  $('dismiss').hidden=!ART
@@ -49,8 +68,8 @@ function tiles(){
  let e=book.works[id],b=a.boards.find(b=>sizeID(b)===e?.current)||a.boards[a.defaultSize]
  let progress='未开始'
  if(e){
- let num=decode(e.boards[e.current].placed).reduce((n,x)=>{while(x){x&=x-1;n++}return n},0),sum=b.layers.reduce((n,s)=>n+decode(s).filter(q=>q!==255).length,0)
- progress=Math.floor(100*num/sum)+'%'
+ const num=beadCount(e.boards[e.current]),sum=b.layers.reduce((n,s)=>n+decode(s).filter(q=>q!==255).length,0)
+ if(num)progress=(num<sum/1000?'<0.1':Math.floor(1000*num/sum)/10)+'%'
  }
  info.textContent=b.w+' × '+b.h+'　'+progress+(id===workID?' · 当前':'')
  card.append(cover,by,title,info);card.onclick=()=>{if(id!==workID)selectWork(a);$('shelf').close()};list.append(card)

@@ -77,24 +77,6 @@ $('exportView').onclick=()=>{
 }
 $('resume').onclick=$('closeView').onclick=()=>$('viewer').close()
 $('viewer').onclose=()=>$('frame').replaceChildren()
-$('backup').onclick=()=>download('data:application/json;charset=utf-8,'+encodeURIComponent(JSON.stringify(snapshot())),base+'-'+w+'-进度.json')
-$('restore').onclick=()=>$('input').click()
-$('input').onchange=async e=>{let f=e.target.files[0];if(!f)return;e.target.value=''
- try{
- if(f.size>5000000)throw Error()
- let a=JSON.parse(await f.text())
- if(ART.legacy?.book&&a.format===ART.legacy.book){
- let entries=a.boards.map(convert)
- if(!entries.length||!confirm('导入旧随身版的全部尺寸？将覆盖本作品对应的尺寸，其他作品不变。'))return
- entries.forEach(v=>snapshots[v.size]=v)
- a=entries.find(v=>parseInt(v.size)===a.current)||entries[0]
- }else{
- a=convert(a)
- if(!confirm('用备份覆盖当前作品 '+a.size+' 的进度？其他尺寸不受影响。'))return
- }
- load(ART.boards.findIndex(b=>sizeID(b)===a.size),a);$('modal').close();note('进度已恢复')
- }catch{alert('文件格式或作品不匹配，未导入。')}}
-$('reset').onclick=()=>{if(confirm('清空 '+w+' × '+h+' 的进度？此操作无法撤销，建议先保存进度文件。')){load(+$('size').value,{stage:1,placed:encode(new Uint8Array(m.length*Math.ceil(N/8)))});$('modal').close()}}
 $('demo').onclick=()=>output(-2)
 $('packArt').onclick=()=>{
  if(online&&deferredArt.has(ART)){
@@ -105,6 +87,13 @@ $('packArt').onclick=()=>{
  download(url,base+'.bead.json');setTimeout(()=>URL.revokeObjectURL(url),60000)
 }
 $('one').onclick=()=>output(st);$('all').onclick=()=>output(0);$('mine').onclick=()=>output(-1)
-function dialog(help){$('caption').textContent=help?'跟着图层拼一幅画':'存档与导出';$('how').hidden=!help;$('manage').hidden=help;$('filedesc').textContent=w+' × '+h+'　/　第 '+st+' 层　'+lessons[st][0]+'。导出风格为'+(pixel?'方块像素':'拼豆')+'。我的作品只包含已拼的部分。'+(online?'换设备请备份本尺寸进度，自制图还需下载作品包。':'显示「已写入文件」后可复制整个文件夹。');$('modal').showModal();$('modal').scrollTop=0}
+function dialog(help){
+ if(op)return
+ $('caption').textContent=help?'跟着图层拼一幅画':'存档与导出'
+ $('how').hidden=!help
+ $('manage').hidden=help
+ if(!help)showSaveOptions()
+ $('modal').showModal();$('modal').scrollTop=0
+}
 $('close').onclick=()=>$('modal').close();$('help').onclick=()=>dialog(true);$('files').onclick=()=>dialog(false)
 ref.onload=draw
