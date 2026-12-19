@@ -45,7 +45,7 @@ $('applyZoom').onclick=()=>{
    cy=Math.floor(focus[0]/w)+.5
   }
   viewChanged()
- }
+ }else if(mode===3)updateLesson()
  try{localStorage.setItem(zoomKey,String(locateZoom))}
  catch{note('本次已应用，浏览器未能记住倍率')}
 }
@@ -66,12 +66,13 @@ function applyCamera(view){
 }
 function home(){
  applyCamera(null)
- focus=null
+ clearTarget()
  draw()
 }
 function toggleOverview(){
  if(op)return
  clearNote()
+ outsideAnchor=null
  if(z>1){
   detailView=camera()
   applyCamera(null)
@@ -154,6 +155,7 @@ function bounds(refresh=true){
  }
 }
 function zoom(f,x=X/2,y=Y/2){
+ outsideAnchor=null
  const old=z
  z=Math.max(1,Math.min(Math.max(1,54/fit),z*f))
  if(z===1&&old>1)detailView={x:cx,y:cy,zoom:old,cell:old*fit}

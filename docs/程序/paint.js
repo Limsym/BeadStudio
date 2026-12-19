@@ -41,7 +41,7 @@ function drawMatches(g,x1,y1,x2,y2){
   const target=closestTarget()
   if(target){
    const x=target[0]%w+(target[1]-target[0]+1)/2,y=Math.floor(target[0]/w)+.5
-   const arrow=['→','↘','↓','↙','←','↖','↑','↗'][(8+Math.round(Math.atan2(y-cy,x-cx)*4/Math.PI))%8]
+   const arrow=arrowFor(x-cx,y-cy)
    $('outside').textContent='移到最近的 '+P[sel][0]+'　'+arrow
    $('outside').hidden=false
   }
@@ -87,8 +87,8 @@ function paint(){
  if(!$('outside').hidden)$('outside').hidden=true
  if(mode===3&&focus&&!op){
   const [i,j]=focus,y=T+(Math.floor(i/w)+.5)*S
-  if(y<a||y>Y||L+(i%w+.5)*S<a||L+(j%w+.5)*S>X){
-   focus=nearbyRun()
+  if(y<a||y>=Y||L+(i%w+.5)*S<a||L+(j%w+.5)*S>=X){
+   suggestTarget()
    updateLesson()
   }
  }
@@ -147,11 +147,11 @@ function paint(){
  g.strokeStyle='#24464544';g.lineWidth=1;g.stroke()
  }
  if(mode===3&&spotlight)drawMatches(g,x1,y1,x2,y2)
- else if(mode===3&&guide&&focus&&tool<=2){
+ if(mode===3&&guide&&focus&&tool<=2){
   const [i,j]=focus,u=L+i%w*S,v=T+Math.floor(i/w)*S
   const pad=S<8?2:1
   for(const k of [4,2]){
-   g.strokeStyle=k===4?'white':'#05665a';g.lineWidth=k
+   g.strokeStyle=spotlight?(k===4?'#402906':'#ffcf43'):(k===4?'white':'#05665a');g.lineWidth=k
    g.strokeRect(u-pad,v-pad,(j-i+1)*S+2*pad,S+2*pad)
   }
  }

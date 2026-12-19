@@ -1,16 +1,8 @@
 // A stroke is one undo entry, even when the pointer crosses several colours.
 function dab(i){
  if(i<0||o[i]!==st||m[i]===(tool===3?0:1)||tool===0&&d[i]!==sel)return
- function set(j){m[j]=tool===3?0:1;op.ids.push(j)}
- set(i)
- if(tool===2){
-  for(let k=0;k<op.ids.length;k++){
-   let v=op.ids[k]
-   for(let j of [v-w,v+w,v%w?v-1:-1,v%w<w-1?v+1:-1]){
-    if(o[j]===st&&d[j]===d[i]&&!m[j])set(j)
-   }
-  }
- }
+ if(tool===2)fillRegion(i,m,op.ids)
+ else{m[i]=tool===3?0:1;op.ids.push(i)}
  draw()
 }
 function countChanges(ids){
@@ -20,7 +12,7 @@ function countChanges(ids){
   filled[st]+=delta
  }
 }
-function completeStroke(ids,action){
+function completeStroke(ids,action,anchor=tool===2?ids[0]:ids.at(-1)){
  const before=sel
  historyBack.push({ids,st,before})
  if(historyBack.length>300)historyBack.shift()
@@ -28,11 +20,13 @@ function completeStroke(ids,action){
  countChanges(ids)
  const complete=steps[st]===filled[st]
  if(!counts[st][sel])pick()
- focus=guide&&tool===0&&!complete?nearbyRun(ids.at(-1)):null
+ const inFrame=tool===0&&before===sel&&focus&&anchor!=null&&anchor>=focus[0]&&anchor<=focus[1]
+ if(tool===0||tool===2)suggestTarget(anchor,inFrame?focus:null)
+ else clearTarget()
  let text=action+' '+fmt(ids.length)+' 颗'
  if(complete)text='本层完成 · '+text
- else if(before!==sel&&tool===0)text+=' · 已换到 '+P[sel][0]
- else if(tool===0&&z>1&&!focus&&guide)text+=' · 点定位继续'
+ else if(before!==sel&&(tool===0||tool===2))text+=' · 已换到 '+P[sel][0]
+ else if((tool===0||tool===2)&&z>1&&!focus&&guide)text+=' · 点定位继续'
  note(text)
  save();ui()
 }
@@ -45,7 +39,7 @@ function bulk(all){
  if(!ids.length)return
  setMode(3)
  if(tool>=3)tool=0
- completeStroke(ids,all?'补齐':'填入 '+P[sel][0]+' ×')
+ completeStroke(ids,all?'补齐':'填入 '+P[sel][0]+' ×',null)
 }
 function rewind(src,dest){
  if(!src.length||op)return
@@ -58,7 +52,8 @@ function rewind(src,dest){
  countChanges(entry.ids)
  sel=entry.before
  if(!counts[st][sel])pick()
- focus=guide&&tool===0?nearbyRun(entry.ids[0]):null
+ if(tool===0||tool===2)suggestTarget(entry.ids[0])
+ else clearTarget()
  save();ui()
  if(changedLayer)revealInList($('layers'),$('layers').children[st-1])
  note((src===historyBack?'已撤销':'已重做')+' · '+fmt(entry.ids.length)+' 颗')
@@ -99,7 +94,7 @@ function movePinch(){
  z=Math.max(1,Math.min(54,pinch.s*p.distance/pinch.distance)/fit)
  cx=pinch.xCell-(p.x-X/2)/(z*fit)
  cy=pinch.yCell-(p.y-Y/2)/(z*fit)
- focus=null
+ clearTarget()
  status();draw()
 }
 function beginStroke(e){
@@ -135,7 +130,7 @@ function moveStroke(e){
   if(op.sample&&Math.hypot(x-op.x,y-op.y)<4)return
   op.sample=false
   cx=op.cx-(x-op.x)/scale;cy=op.cy-(y-op.y)/scale
-  focus=null;hover=-1;draw();return
+  clearTarget();hover=-1;draw();return
  }
  if(op?.enlarge)return
  const i=cell(x,y)
@@ -168,7 +163,7 @@ function endStroke(e){
  if(a.pan){viewChanged();return}
  if(a.enlarge){
   z=30/fit;cx=a.i%w+.5;cy=Math.floor(a.i/w)+.5
-  focus=null;viewChanged();return
+  clearTarget();viewChanged();return
  }
  if(a.ids.length){
   completeStroke(a.ids,tool===3?'擦除':tool===2?'填入':'已拼')
@@ -188,9 +183,11 @@ cvs.addEventListener('wheel',e=>{
 function chooseTool(i){
  if(op)return
  clearNote()
+ const anchor=mode===3&&guide&&focus?Math.floor((focus[0]+focus[1])/2):null
  setMode(3);tool=i
  if(i===2)guide=true
- focus=i===0&&guide?nearbyRun():null
+ if(i===0||i===2&&anchor!=null)suggestTarget(anchor)
+ else clearTarget()
  ui();rememberView()
 }
 function sampleColor(i){
@@ -198,7 +195,7 @@ function sampleColor(i){
  if(o[i]!==st){note('这里没有本层的格子');return}
  const c=d[i]
  if(!counts[st][c]){note(P[c][0]+' 已完成');return}
- chooseColor(c)
+ chooseColor(c,i)
  note('已选 '+P[c][0]+' '+P[c][1]+' · 余 '+fmt(counts[st][c])+' 颗')
 }
 $('undo').onclick=()=>rewind(historyBack,forward)
@@ -226,7 +223,7 @@ $('spot').onclick=()=>{
  if(op||mode!==3||filled[st]===steps[st])return
  spotlight=!spotlight
  guide=true;tool=0
- if(!focus)focus=nearbyRun()
+ if(!focus&&!outsideAnchor)suggestTarget()
  clearNote();ui();rememberView()
  if(spotlight&&!focus)note(P[sel][0]+' 在画面外，点「定位下一处」')
 }
@@ -240,7 +237,7 @@ function moveMap(e){
  const rect=$('map').getBoundingClientRect()
  cx=w*Math.max(0,Math.min(1,(e.clientX-rect.left)/rect.width))
  cy=h*Math.max(0,Math.min(1,(e.clientY-rect.top)/rect.height))
- focus=null;viewChanged()
+ clearTarget();viewChanged()
 }
 $('map').onpointerdown=e=>{
  if(e.button!==0||op||touches.size||navigating!==null)return

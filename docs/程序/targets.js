@@ -1,0 +1,189 @@
+// A target is an inclusive horizontal interval of bead indices. The temporary
+// tour belongs to the current suggestion, never to the saved drawing.
+let tour=null,outsideAnchor=null
+function clearTarget(){
+ focus=tour=outsideAnchor=null
+}
+function runsIn(left,top,right,bottom,skip){
+ const runs=[]
+ for(let y=top;y<bottom;y++){
+  for(let x=left;x<right;x++){
+   const i=x+y*w
+   if(d[i]!==sel||m[i]||skip?.[i])continue
+   let j=i
+   while(x+1<right&&d[j+1]===sel&&!m[j+1]&&!skip?.[j+1]){j++;x++}
+   runs.push([i,j])
+  }
+ }
+ return runs
+}
+
+// Flood filling and browsing in fill mode must agree on what one click covers.
+// Browsing writes to a scratch mask, while a real stroke writes to m.
+function fillRegion(i,mask,ids=[]){
+ const start=ids.length
+ function add(j){mask[j]=1;ids.push(j)}
+ add(i)
+ for(let k=start;k<ids.length;k++){
+  const v=ids[k]
+  for(const j of [v-w,v+w,v%w?v-1:-1,v%w<w-1?v+1:-1]){
+   if(d[j]===d[i]&&!m[j]&&!mask[j])add(j)
+  }
+ }
+}
+
+// Measure edge to edge, so the row directly below a long run is one cell
+// away even if its centre is far away. Break ties along the row, then down.
+function nearestRun(runs,from){
+ const left=from?from[0]%w:cx-.5,right=from?from[1]%w:left
+ const row=from?Math.floor(from[0]/w):cy-.5
+ let best=null,distance=Infinity,bias=Infinity,offset=Infinity
+ for(const run of runs){
+  const [i,j]=run,x=i%w,end=j%w,dy=Math.floor(i/w)-row
+  const dx=Math.max(0,x-right,left-end),dist=dx*dx+dy*dy
+  const order=dy===0?0:dy>0?1:2
+  const shift=Math.abs(x+end-left-right)
+  if(dist<distance||dist===distance&&(order<bias||order===bias&&shift<=offset)){
+   best=run;distance=dist;bias=order;offset=shift
+  }
+ }
+ return best
+}
+function nearbyRun(anchor,unfinished){
+ if(!scale||!counts[st][sel])return null
+ // Use the same cell centres as the focus outline and the off-screen arrow.
+ const inset=scale>=16?30:0
+ const left=Math.max(0,Math.ceil((inset-L)/scale-.5)),top=Math.max(0,Math.ceil((inset-T)/scale-.5))
+ const right=Math.min(w,Math.ceil((X-L)/scale-.5)),bottom=Math.min(h,Math.ceil((Y-T)/scale-.5))
+ const visible=runsIn(left,top,right,bottom),from=anchor==null?null:[anchor,anchor]
+ // If a stroke started in the middle of the frame, finish its other end
+ // before moving to the row above or below it.
+ if(unfinished){
+  const rest=visible.filter(([i,j])=>i<=unfinished[1]&&j>=unfinished[0])
+  if(rest.length)return fitTarget(nearestRun(rest,from),targetWidth(scale),from)
+ }
+ return fitTarget(nearestRun(visible,from),targetWidth(scale),from)
+}
+function suggestTarget(anchor,unfinished){
+ clearTarget()
+ if(!guide||!counts[st][sel])return
+ focus=nearbyRun(anchor,unfinished)
+ if(!focus&&anchor!=null)outsideAnchor=[anchor,anchor]
+}
+function targetWidth(sc){
+ if(tool===2)return 1
+ return w*sc+(sc>=16?60:0)<=X?w:Math.max(1,Math.floor((X-76)/sc))
+}
+// Keep the portion nearest the hand visible. Unseen ends of a long row stay
+// available in this same tour, even when the first frame was clipped by a pan.
+function fitTarget(run,limit,from){
+ if(!run||run[1]-run[0]<limit)return run
+ const x=from?(from[0]%w+from[1]%w)/2:cx-.5
+ const a=Math.max(run[0],Math.min(run[1]-limit+1,run[0]-run[0]%w+Math.round(x-(limit-1)/2)))
+ return [a,a+limit-1]
+}
+function closestTarget(sc=scale){
+ const run=nearestRun(runsIn(0,0,w,h),outsideAnchor)
+ return fitTarget(run,targetWidth(sc),outsideAnchor)
+}
+function arrowFor(dx,dy){
+ return ['→','↘','↓','↙','←','↖','↑','↗'][(8+Math.round(Math.atan2(dy,dx)*4/Math.PI))%8]
+}
+function nextTarget(){
+ const limit=targetWidth(fit*locateScale())
+ if(!tour||tour.current!==focus||tour.tool!==tool){
+  tour={first:focus,current:focus,tool,seen:new Uint8Array(d.length)}
+ }
+ // Refit a preview after a zoom change without forgetting visited cells.
+ if(tour.next&&tour.limit===limit)return tour
+ tour.limit=limit
+ const [i,j]=focus
+ if(tool===2)fillRegion(i,tour.seen)
+ else tour.seen.fill(1,i,j+1)
+ const next=nearestRun(runsIn(0,0,w,h,tour.seen),focus)
+ if(!next){
+  tour.only=tour.first===focus
+  tour.next=fitTarget(tour.first,limit,tour.first)
+  tour.arrow=tour.only?'◎':'↺'
+  tour.reason=tour.only?(tool===2?'只剩这一块':'只剩这一段'):'回到本轮第一处'
+  tour.wrap=true
+ }else{
+  tour.next=fitTarget(next,limit,focus)
+  const [a,b]=tour.next
+  const dx=Math.max(0,a%w-j%w)-Math.max(0,i%w-b%w),dy=Math.floor(a/w)-Math.floor(i/w)
+  tour.arrow=arrowFor(dx,dy)
+  if(tool===2)tour.reason='最近一块'
+  else if(Math.abs(dx)+Math.abs(dy)!==1)tour.reason='最近同色'
+  else tour.reason=!dy?'接着这一行':dy>0?'接下一行':'接上一行'
+ }
+ return tour
+}
+function updateStart(remaining,done,color){
+ const button=$('start')
+ if(!remaining){
+  button.textContent=done===total?'欣赏我的作品　✓':'前往未完成图层　→'
+  button.title=''
+ }else if(mode!==3){
+  button.textContent=(filled[st]?'继续拼':'开始拼')+'　'+color+'　→'
+  button.title='定位到待拼格 (N)'
+ }else{
+  const plan=guide&&focus&&tool<=2?nextTarget():null
+  const label=plan?.only?'定位此处':plan?.wrap?'回到首处':tool===2?'定位下一块':'定位下一处'
+  button.textContent=label+' '+P[sel][0]+'　'+(plan?.arrow||'◎')
+  const target=plan?'第 '+(Math.floor(plan.next[0]/w)+1)+' 行，第 '+(plan.next[0]%w+1)+' 列':
+   focus?'回到当前提示':outsideAnchor?'从刚拼的位置继续找':'从视野中心就近找'
+  button.title=target+' (N) · '+(tool===2?'每块只停一次':'先接同一行，再找相邻行，接不上就找最近的同色格')
+ }
+}
+function showTarget(target,keepView=false){
+ focus=target
+ outsideAnchor=null
+ hover=-1
+ const [i,j]=target,y=Math.floor(i/w)
+ // Keep the picture still when the whole next frame already fits comfortably.
+ if(keepView){
+  const s=z*fit,pad=s>=16?38:8
+  const x1=X/2+(i%w-cx)*s,x2=X/2+(j%w+1-cx)*s,top=Y/2+(y-cy)*s
+  if(x1>=pad&&x2<=X-pad&&top>=pad&&top+s<=Y-pad)return
+ }
+ cx=i%w+(j-i+1)/2
+ cy=y+.5
+}
+$('outside').onclick=()=>{
+ if(op||!spotlight||mode!==3)return
+ const target=closestTarget()
+ if(!target)return
+ showTarget(target)
+ clearNote();viewChanged()
+}
+function locate(){
+ if(op)return
+ if(filled[st]===steps[st]){
+  if(filled.reduce((a,b)=>a+b,0)===total){
+   openReview();return
+  }
+  stage(steps.findIndex((v,i)=>v>filled[i]));return
+ }
+ if(!counts[st][sel]){pick();clearTarget()}
+ const start=mode===1&&!filled[st]&&!focus
+ const advance=mode===3&&guide&&focus&&tool<=2
+ setMode(3);guide=true
+ if(tool>=3)tool=0
+ const sc=fit*locateScale()
+ clearNote()
+ if(advance){
+  const plan=nextTarget()
+  showTarget(plan.next,Math.abs(sc-z*fit)<1e-6)
+  note(plan.reason+' · 第 '+(Math.floor(focus[0]/w)+1)+' 行')
+  if(plan.wrap)tour=null
+  else{plan.current=focus;plan.next=null}
+ }else if(start){
+  // A brand-new lesson still begins with its original first stroke.
+  const [i,j]=runsIn(0,0,w,h)[0]
+  showTarget([i,Math.min(j,i+targetWidth(sc)-1)])
+ }else{
+  showTarget(focus?fitTarget(focus,targetWidth(sc),focus):closestTarget(sc))
+ }
+ z=Math.max(1,sc/fit)
+ ui();rememberView()
+}
