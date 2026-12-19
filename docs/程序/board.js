@@ -28,6 +28,8 @@ function paintGrid(canvas,grids,colors=paletteRGB){
 }
 const online=/^https?:$/.test(location.protocol)
 let pixel=false,spotlight=false,pendingOnly=false
+// G hides both the route and its highlights without ending a Q search.
+function showingMatches(){return mode===3&&guide&&spotlight}
 try{pixel=localStorage.getItem('BeadStudio:style')==='pixel'}catch{}
 try{pendingOnly=localStorage.getItem('BeadStudio:pendingOnly')==='1'}catch{}
 function styleChange(value,initial=false){
@@ -343,11 +345,11 @@ function ui(){
  $('review').hidden=done===0
  $('saved').hidden=done>0
  active('layers',st-1);active('modes',mode);active('brushes',tool)
- if(!remaining||tool!==0||!guide)spotlight=false
+ if(!remaining||tool!==0)spotlight=false
  $('spot').hidden=mode!==3||!remaining
  $('spot').disabled=!remaining
- $('spot').textContent=spotlight?'退出查找':'找本色'
- for(const [id,on] of [['solo',solo],['hide',!guide],['spot',spotlight]]){
+ $('spot').textContent=showingMatches()?'退出查找':'找本色'
+ for(const [id,on] of [['solo',solo],['hide',!guide],['spot',showingMatches()]]){
   $(id).classList.toggle('on',on)
   $(id).setAttribute('aria-pressed',on)
  }
@@ -395,7 +397,7 @@ function updateLesson(remaining=steps[st]-filled[st],color=P[sel][0]+' '+P[sel][
   }
   else lesson='第 '+y+' 行，第 '+x+(j===f?' 列。点绿框放一颗':' 至 '+(j%w+1)+' 列。沿绿框拖动，放 '+(j-f+1)+' 颗')+' '+color+'。'
  }
- if(mode===3&&spotlight)lesson='亮框标出剩余的 '+fmt(counts[st][sel])+' 颗 '+color+'。'+(focus?'黄框是当前位置，按 N 找下一处。':'切换色卡可继续查找。')
+ if(showingMatches())lesson='亮框标出剩余的 '+fmt(counts[st][sel])+' 颗 '+color+'。'+(focus?'黄框是当前位置，按 N 找下一处。':'切换色卡可继续查找。')
  if(mode===3&&guide&&outsideTarget)lesson='第 '+(Math.floor(outsideTarget[0]/w)+1)+' 行的 '+P[sel][0]+' 在画面外。点「'+(tool===2?'定位下一块':'定位下一处')+'」或按 N 继续。'
  if(!remaining){
   const next=nextOpenLayer()

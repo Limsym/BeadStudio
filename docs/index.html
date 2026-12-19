@@ -85,7 +85,9 @@
    </ul>
    <h3>Bug 修复</h3>
    <ul>
-    <li data-brief>修复按 <kbd>N</kbd> 放大定位到图纸边缘，马上按 <kbd>Shift</kbd> + <kbd>N</kbd> 返回时，画面偶尔偏一行的问题。</li>
+    <li data-brief><b>显示提示后接着查漏</b><p>按 <kbd>G</kbd> 隐藏提示，看看已拼的画面。再按一次，黄框和查漏高亮都会回来。中途手拼了几颗，推荐框也会跟着走。</p></li>
+    <li>蓝图的细节窗和长按取色窗也用圆格标记已拼、方格标记待拼。切到方块像素，细节窗里的色号仍然可见。</li>
+    <li>修复按 <kbd>N</kbd> 放大定位到图纸边缘，马上按 <kbd>Shift</kbd> + <kbd>N</kbd> 返回时，画面偶尔偏一行的问题。</li>
    </ul>
   </article>
   <article data-release="2026122006">
@@ -381,7 +383,8 @@
   <summary>作品、图层与回看</summary>
   <p>从「作品库」换作品，或用图片生成单层拼图。「原画」用来对照，「成品」展示完整示范，「蓝图」标出本层颜色。</p>
   <p>选择图层时只显示到这一层。点「只看本层」可隐藏其他层。擦掉上层会露出下层。同一格在不同层各计一颗。拼豆和方块像素共用进度。</p>
-  <p>点「隐藏提示」查看已拼内容。拼完一层可点「回看这一步」，按 <kbd>N</kbd> 接着拼下一层。</p>
+  <p>按 <kbd>G</kbd> 或点「隐藏提示」查看已拼内容。再按一次，绿框或查漏时的黄框就会回来。隐藏时手拼了几颗，推荐框会从刚才那一笔接着走。</p>
+  <p>拼完一层可点「回看这一步」，按 <kbd>N</kbd> 接着拼下一层。</p>
   <p>点总进度旁的「回看作品」，拖动滑杆或按左右方向键逐层查看。按住画面看上一步，松开返回。导出当前画面 PNG 只包含拼到这一步的内容。</p>
  </details>
  <details>
@@ -483,11 +486,11 @@
 </form></dialog>
 <script src="程序/board.js?v=13"></script>
 <script src="程序/targets.js?v=13"></script>
-<script src="程序/view.js?v=11"></script>
-<script src="程序/surface.js?v=9"></script>
-<script src="程序/paint.js?v=10"></script>
+<script src="程序/view.js?v=12"></script>
+<script src="程序/surface.js?v=10"></script>
+<script src="程序/paint.js?v=11"></script>
 <script src="程序/inspection.js?v=12"></script>
-<script src="程序/controls.js?v=11"></script>
+<script src="程序/controls.js?v=12"></script>
 <script src="程序/keyboard.js?v=9"></script>
 <script src="程序/guide.js?v=10"></script>
 <script src="程序/output.js?v=9"></script>

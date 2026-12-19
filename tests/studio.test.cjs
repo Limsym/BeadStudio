@@ -26,7 +26,7 @@ function studio(index=1,offline=false){
    save:noop,restore:noop,beginPath:noop,closePath:noop,rect:noop,roundRect:noop,arc:noop,clip:noop,moveTo:noop,lineTo:noop,stroke:noop,setLineDash:noop,
    translate:noop,scale:noop,fill:noop,createLinearGradient:()=>({addColorStop:noop}),
    createImageData:pixels,getImageData:(x,y,w,h)=>pixels(w,h),putImageData:noop}
-  return {children:[],dataset:{},style:{setProperty:noop},classList:{toggle:noop,add:noop},addEventListener:noop,setPointerCapture:noop,
+  return {children:[],lastChild:{},dataset:{},style:{setProperty:noop},classList:{toggle:noop,add:noop},addEventListener:noop,setPointerCapture:noop,
    append(...nodes){this.children.push(...nodes);this.lastChild=nodes.at(-1);this.firstChild=this.children[0]},
    replaceChildren(...nodes){this.children=[];this.append(...nodes)},
    stepDown(){this.value=Math.max(1,+this.value-1)},stepUp(){this.value=Math.min(+this.max,+this.value+1)},
@@ -55,6 +55,7 @@ function studio(index=1,offline=false){
  run(scripts)
  run(`
   ready=true;book={format,active:'',works:{}}
+  const updateWorkbench=ui
   ui=()=>{}
   bead=()=>document.createElement('canvas')
   selectWork({...art,defaultSize:index})
@@ -881,6 +882,37 @@ test('the chart distinguishes placed, selected, other and lower beads, then pick
  assert.ok(run('mode===3&&sel===d[other]&&focus[0]===other&&board===JSON.stringify(camera())&&pack()===before'))
  run('bulk(false);switchTo(2);paint();sampleColor(other)')
  assert.ok(run('mode===2&&$("notify").textContent.includes("已完成")'))
+})
+
+test('the blueprint, detail window and touch picker use the same round progress marks in both styles',()=>{
+ const run=studio()
+ run(`
+  stage(5);paint()
+  const eye=51*w+31,centre=P[d[eye]][0],g=$('closeup').getContext('2d')
+  const arcs=[],labels=[],images=[]
+  g.arc=(x,y,r)=>arcs.push([x,y,r])
+  g.fillText=(v,x,y)=>labels.push([v,x,y])
+  g.drawImage=(...args)=>images.push(args)
+  function inspectChart(){
+   hover=eye;arcs.length=labels.length=images.length=0
+   drawCloseup()
+   const codes=labels.filter(([v,x,y])=>v===centre&&x===110&&Math.abs(y-110)<3).length
+   const rounds=arcs.length
+   arcs.length=0;op={picking:true};drawSampler(g,eye);op=null
+   return [codes,rounds,arcs.length,images.length].join()
+  }
+  const unstarted=inspectChart()
+  m[eye]=1;recalc()
+ `)
+ assert.equal(run('unstarted'),'1,0,0,0')
+ for(const pixel of [false,true]){
+  run('styleChange('+pixel+')')
+  assert.equal(run('inspectChart()'),'1,1,1,0')
+  assert.ok(run('tileAt(eye,false)===tile.checked+d[eye]&&filled[st]===1'))
+ }
+ run('m.set(d.map(v=>+(v!==255)));recalc()')
+ assert.equal(run('inspectChart()'),'1,0,0,0')
+ assert.ok(run('tileAt(eye,false)===tile.chart+d[eye]&&filled[st]===steps[st]'))
 })
 
 test('a held chart preview works independently of the last tool and keeps pan, pinch and tap separate',()=>{
@@ -2542,6 +2574,71 @@ test('on a narrower device, the N tooltip and preview name the same part of a sa
  assert.ok(run('focus.join()===part.join()&&saved.placed===pack()&&z===4'))
 })
 
+test('G temporarily hides search and its markers, preserving the selected row, skips and zoom',()=>{
+ const run=guidedStudio()
+ run(`
+  ui=updateWorkbench;pixel=true
+  let overlays=0
+  drawMatches=()=>{overlays++}
+  press('q');press('n');paint()
+  const before=JSON.stringify([pack(),sel,camera(),focus,tour.next,skippedStops])
+  const lights=overlays
+  press('g');paint();press('d');$('place').click()
+ `)
+ assert.ok(run('lights>0&&overlays===lights&&!showingMatches()&&!paintedTarget'))
+ assert.ok(run('$("place").hidden&&$("previousSpot").hidden&&$("spot").textContent==="找本色"&&!$("lesson").textContent.includes("黄框")'))
+ run('press("g");press("d");paint()')
+ assert.ok(run('overlays===lights+1&&showingMatches()&&$("spot").textContent==="退出查找"'))
+ assert.ok(run('JSON.stringify([pack(),sel,camera(),focus,tour.next,skippedStops])===before'))
+ run('press("g");paint();press("q");paint()')
+ assert.ok(run('showingMatches()&&!$("previousSpot").hidden&&JSON.stringify([pack(),sel,camera(),focus,tour.next,skippedStops])===before'))
+ run('press("q");press("g");press("g");paint()')
+ assert.ok(run('guide&&!spotlight&&$("place").title.includes("绿框")'))
+})
+
+test('a hidden stroke on an eyelash resumes at the next bead after showing hints, undo or a reload',()=>{
+ for(const path of ['direct','undo','redo','reload','find']){
+  const run=guidedStudio()
+  run(`
+   ui=updateWorkbench;pixel=true;selectLayer(5)
+   const first=51*w+29
+   sampleColor(first+2);paint()
+   const mouse=i=>({...pointer(4,L+(i%w+.5)*scale,T+(Math.floor(i/w)+.5)*scale),pointerType:'mouse'})
+   beginStroke(mouse(first));moveStroke(mouse(first+2));endStroke(mouse(first+2));paint()
+   press('q');press('g');paint()
+   beginStroke(mouse(first+3));endStroke(mouse(first+3));paint()
+  `)
+  assert.ok(run('!guide&&!showingMatches()&&!paintedTarget&&filled[5]===4&&workspace().spotlight'),path)
+  if(path==='undo'||path==='redo')run('press("z",{ctrlKey:true});paint()')
+  if(path==='redo')run('press("y",{ctrlKey:true});paint()')
+  if(path==='reload')run('load(1,JSON.parse(JSON.stringify(snapshot())));paint()')
+  assert.ok(run('!guide&&!showingMatches()&&!paintedTarget'),path)
+  run(path==='find'?'press("q");paint()':'press("g");paint()')
+  const n=path==='undo'?3:4
+  assert.ok(run('showingMatches()&&paintedTarget===focus&&focus[0]===first+'+n+'&&focus[1]===first+5&&filled[5]==='+n),path)
+  assert.equal(run('$("place").textContent'),'拼 '+(6-n)+' 颗')
+  run('press("d");paint()')
+  assert.ok(run('filled[5]===6&&m.slice(first,first+6).every(Boolean)'),path)
+ }
+})
+
+test('hiding before a filling stroke resumes at the same unfilled patch as the visible guide',()=>{
+ const shots=[]
+ for(const hidden of [true,false]){
+  const run=guidedStudio()
+  run(`
+   ui=updateWorkbench;pixel=true;press('f');paint()
+   const ip=focus[0],p={...pointer(3,L+(ip%w+.5)*scale,T+(Math.floor(ip/w)+.5)*scale),pointerType:'mouse'}
+  `)
+  if(hidden)run('press("g");paint()')
+  run('beginStroke(p);endStroke(p);paint()')
+  if(hidden)run('press("g");paint()')
+  assert.ok(run('guide&&tool===2&&filled[1]>0&&focus&&paintedTarget===focus'))
+  shots.push(run('JSON.stringify([pack(),sel,focus,tour.next,activeRegion()?.ids.length])'))
+ }
+ assert.equal(shots[0],shots[1])
+})
+
 test('N and the spotlight keep earlier skips when refitting an offscreen row, with both ends reachable',()=>{
  for(const action of ['locate()','$("outside").click()']){
   const run=offscreenRow()
@@ -3218,6 +3315,22 @@ test('merging a completed suggestion follows its preview and honours earlier N s
  assert.ok(run('focus[0]===9&&!m[9]&&filled[st]===6'))
 })
 
+test('a merge can repair a hidden search without revealing it before G',()=>{
+ const run=pattern(['........','.#......','.####...','........','........','........','......#.','........'])
+ run(`
+  sampleColor(9);locate();updateLesson();paint()
+  const expected=tour.next.join()
+  $('spot').click();$('hide').click()
+  const saved=snapshot(),mine=decode(pack()),other=mine.slice()
+  mine[0]=1;other.fill(1,17,21)
+  const both=combineProgress({...saved,placed:encode(mine)},{...saved,placed:encode(other)})
+  load(0,both);updateLesson();paint()
+ `)
+ assert.ok(run('!guide&&!showingMatches()&&!paintedTarget&&filled[1]===5'))
+ run('$("hide").click();updateLesson();paint()')
+ assert.ok(run('showingMatches()&&focus.join()===expected&&tour.wrap&&tour.next.join()==="9,9"&&pack()===both.placed'))
+})
+
 test('finishing the first skip on another device does not bring later skips forward',()=>{
  const run=pattern(['.###....','.#......','.####...','........','........','........','......#.','........'])
  run(`
@@ -3283,6 +3396,8 @@ test('a merge can finish a colour or layer, but never turns on a hidden guide',(
   restore(false)
  `)
  assert.ok(run('!focus&&!outsideTarget&&!guide&&filled[1]===2'))
+ run('$("hide").click();updateLesson();paint()')
+ assert.ok(run('guide&&sel===1&&!!validTarget(focus)&&filled[1]===2'))
  run('restore(true)')
  assert.ok(run('sel===1&&!!focus&&!!validTarget(focus)&&filled[1]===2'))
  run('theirs.fill(1,1);restore(true)')

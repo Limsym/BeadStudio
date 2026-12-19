@@ -77,7 +77,9 @@ function restoreSequence(state){
 // A merged save can have new beads inside a previously valid suggestion.
 // Keep any unfinished pieces together and leave offscreen ones for N.
 function resumeCoveredTarget(state){
- if(!guide||state.tool!==tool||!Number.isInteger(state.sel)||!nums[st][state.sel]||
+ // A hidden route can continue in the same colour. If the merge used
+ // it up, wait for the user to show hints before starting another one.
+ if(!guide&&sel!==state.sel||state.tool!==tool||!Number.isInteger(state.sel)||!nums[st][state.sel]||
     state.focus&&state.outside)return
  const old=validTarget(state.focus||state.outside,true,state.sel)
  if(!old)return
@@ -105,11 +107,11 @@ function matchesTarget(ids){
 // A guided undo restores the previous frame and any deliberate skips. Never
 // move a camera the user has since panned, or interfere with a free stroke.
 function strokeTarget(ids,anchor){
- if(guide&&anchor!=null&&matchesTarget(ids))return currentStop()
+ if(anchor!=null&&matchesTarget(ids))return currentStop()
 }
 function currentStop(){return {focus,split:splitFrame,route:savedRoute()}}
 function restoreStrokeTarget(target){
- if(!target||!guide||!validTarget(target.focus)||visiblePart(target.focus)!==target.focus)return false
+ if(!target||!validTarget(target.focus)||visiblePart(target.focus)!==target.focus)return false
  clearTarget()
  focus=target.focus
  restoreSequence(target)
@@ -250,7 +252,7 @@ function nearbyRun(anchor,unfinished){
 }
 function suggestTarget(anchor,unfinished){
  clearTarget()
- if(!guide||!counts[st][sel])return
+ if(!counts[st][sel])return
  focus=nearbyRun(anchor,unfinished)
  if(!focus){
   const from=anchor==null?null:[anchor,anchor]
@@ -260,7 +262,9 @@ function suggestTarget(anchor,unfinished){
 function afterStroke(ids,anchor,before){
  endPreview()
  skippedStops.length=0
- if(!guide||tool!==0&&tool!==2){clearTarget();return}
+ // A hand-placed bead still advances the route when its frame is
+ // hidden. Showing the guide again should pick up at the same bead.
+ if(tool!==0&&tool!==2){clearTarget();return}
  if(focus&&anchor!=null&&before===sel&&counts[st][sel]){
   const [i,j]=focus
   const inside=matchesTarget(ids)
@@ -452,7 +456,7 @@ function previousSpot(){
  ui();rememberView()
 }
 $('outside').onclick=()=>{
- if(op||!spotlight||mode!==3)return
+ if(op||!showingMatches())return
  const target=closestTarget()
  if(!target)return
  showTarget(target)

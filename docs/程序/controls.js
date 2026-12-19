@@ -32,7 +32,7 @@ function completeStroke(ids,action,anchor=tool===2?ids[0]:ids.at(-1)){
  let text=action+' '+fmt(ids.length)+' 颗'
  if(complete)text='本层完成 · '+text
  else if(before!==sel&&(tool===0||tool===2))text+=' · 已换到 '+P[sel][0]
- else if(outsideTarget)text+=' · 画外 '+directionTo(outsideTarget)+' 按 N'
+ else if(guide&&outsideTarget)text+=' · 画外 '+directionTo(outsideTarget)+' 按 N'
  boardNote(text)
  save();ui()
 }
@@ -346,7 +346,18 @@ $('place').onclick=placeTarget
 $('prev').onclick=()=>stage(st-1)
 $('next').onclick=()=>stage(st+1)
 $('solo').onclick=()=>{if(mode<2)setMode(2);solo=!solo;ui();rememberView()}
-$('hide').onclick=()=>{guide=!guide;ui();rememberView()}
+function revealGuideTarget(){
+ if(tool!==0&&tool!==2)return
+ syncPendingTarget()
+ if(!focus&&!outsideTarget)suggestTarget(palettePoint())
+}
+$('hide').onclick=()=>{
+ if(op||touches.size||mode!==3||navigating!==null)return
+ guide=!guide
+ if(guide)revealGuideTarget()
+ else{endPreview();invalidatePaintedView()}
+ clearNote();ui();rememberView()
+}
 ;[...$('modes').children].forEach((el,i)=>el.onclick=()=>switchTo(i))
 ;[...$('brushes').children].forEach((el,i)=>el.onclick=()=>chooseTool(i))
 $('pendingOnly').onclick=()=>{
@@ -358,11 +369,11 @@ $('pendingOnly').onclick=()=>{
 }
 $('spot').onclick=()=>{
  if(op||touches.size||mode!==3||filled[st]===steps[st])return
- spotlight=!spotlight
+ spotlight=!showingMatches()
  guide=true
  if(tool!==0)chooseTool(0)
  else{
-  if(!focus&&!outsideTarget)suggestTarget()
+  revealGuideTarget()
   clearNote();ui();rememberView()
  }
  if(spotlight&&!focus)boardNote('下一处在画面外，点「定位下一处」')

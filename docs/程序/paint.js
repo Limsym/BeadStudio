@@ -34,7 +34,7 @@ function drawMap(inset){
  const width=Math.min(mw,(X-L)/scale*sx)-x,height=Math.min(mh,(Y-T)/scale*sy)-y
  g.beginPath();g.rect(0,0,mw,mh);g.rect(x,y,width,height)
  g.fillStyle='#0a202759';g.fill('evenodd')
- if(spotlight&&mode===3){
+ if(showingMatches()){
   g.fillStyle='#0927329e';g.fillRect(0,0,mw,mh)
   g.fillStyle='#a0ffce'
   const pad=counts[st][sel]<=50?4:1
@@ -171,7 +171,7 @@ function paint(){
  }
  paintedRegion=activeRegion()
  if(paintedRegion)drawRegion(g,paintedRegion)
- if(mode===3&&spotlight)drawMatches(g,x1,y1,x2,y2)
+ if(showingMatches())drawMatches(g,x1,y1,x2,y2)
  if(mode===3&&guide&&focus&&tool<=2){
   paintedTarget=focus
   const [i,j]=focus,u=L+i%w*S,v=T+Math.floor(i/w)*S

@@ -102,9 +102,13 @@ function drawSampler(g,i){
  // other colours dimmed by the single-colour guide on the main board.
  for(let v=-2;v<=2;v++)for(let u=-2;u<=2;u++){
   const col=i%w+u,row=Math.floor(i/w)+v
-  const a=col<0||col>=w||row<0||row>=h?255:d[row*w+col]
-  g.fillStyle=a===255?'#e5eae5':css[a]
-  g.fillRect(mid+u*step,mid+v*step,step-1,step-1)
+  const k=row*w+col,a=col<0||col>=w||row<0||row>=h?255:d[k]
+  if(mode===2&&a!==255&&chartChecked(k)){
+   paintTile(g,tile.checked+a,mid+u*step,mid+v*step,step-1,false)
+  }else{
+   g.fillStyle=a===255?'#e5eae5':css[a]
+   g.fillRect(mid+u*step,mid+v*step,step-1,step-1)
+  }
  }
  g.strokeStyle='white';g.lineWidth=4;g.strokeRect(mid-1,mid-1,step+1,step+1)
  g.strokeStyle='#123f42';g.lineWidth=2;g.strokeRect(mid-1,mid-1,step+1,step+1)
@@ -444,6 +448,11 @@ function drawCloseup(preview){
     else{g.globalAlpha=.32;g.drawImage(beads[lower],u,v,size,size)}
     g.globalAlpha=1
    }
+  }else if(mode===2){
+   // The detail window is still a chart. A completed cell keeps its
+   // colour code and round marker even when the artwork uses pixels.
+   g.font='bold '+(P[c][0].length>2?19:23)+'px Consolas,monospace'
+   paintTile(g,tileAt(i,false),u,v,size,true)
   }else if(m[i]){
    g.drawImage(beads[c],u,v,size,size)
   }else{
