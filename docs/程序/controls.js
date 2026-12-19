@@ -333,8 +333,6 @@ $('size').onchange=e=>{
  if(op||touches.size){e.target.value=ART.boards.findIndex(b=>sizeID(b)===key);return}
  commitView();load(+e.target.value)
 }
-$('start').onclick=()=>navigateStop(false)
-$('previousSpot').onclick=()=>navigateStop(true)
 $('place').onclick=placeTarget
 $('prev').onclick=()=>stage(st-1)
 $('next').onclick=()=>stage(st+1)
@@ -388,6 +386,7 @@ $('fillColor').onclick=()=>bulk(false)
 $('bucket').onclick=()=>chooseTool(2)
 
 window.onkeydown=e=>{
+ if(e.key==='Escape'&&heldStop){e.preventDefault();endPreview();return}
  if(e.key==='Escape'&&op?.picking){e.preventDefault();hover=-1;rollback();boardNote('已取消取色');return}
  if(e.key==='Escape'&&op?.region){e.preventDefault();rollback();boardNote('已取消填充');return}
  if(!ready||op||touches.size||e.isComposing||document.querySelector('dialog[open]')||

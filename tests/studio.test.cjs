@@ -1416,6 +1416,65 @@ test('hover and keyboard previews agree with N and back, without mutating the ro
  assert.ok(run('!previewStop()&&JSON.stringify(snapshot())===before&&!historyBack.length'))
 })
 
+function touchStops(){
+ const run=guidedStudio()
+ run(`
+  const nextButton=$('start'),prevButton=$('previousSpot'),opening=focus
+  const stay=JSON.stringify(snapshot()),dest=tour.next
+  const contact=(x=60,id=4)=>({pointerType:'touch',isPrimary:true,pointerId:id,clientX:x,clientY:42,detail:1})
+  let timerID=10,show
+  setTimeout=(fn,delay)=>{if(delay===350)show=fn;return ++timerID}
+  for(const button of [nextButton,prevButton]){
+   button.getBoundingClientRect=()=>({left:40,top:26,right:140,bottom:64})
+   button.matches=()=>true
+  }
+  function down(button=nextButton){
+   button.onpointerenter(contact());button.onpointerdown(contact());button.onfocus()
+  }
+  function release(button=nextButton,x=60){
+   button.onpointerup(contact(x));button.onlostpointercapture(contact(x));button.onpointerleave()
+   button.onclick(contact(x));updateLesson();paint()
+  }
+ `)
+ return run
+}
+
+test('hold the next or previous button to check its landing, release to navigate exactly once',()=>{
+ const run=touchStops()
+ run('down();nextButton.onpointermove(contact(220,9))')
+ assert.ok(run('heldStop&&!previewStop()&&focus===opening'))
+ run('show();status(true)')
+ assert.ok(run('previewStop()===dest&&JSON.stringify(snapshot())===stay&&!skippedStops.length'))
+ assert.match(run('$("info").textContent'),/17行 74–78列\n松开前往 滑出取消/)
+ run('release()')
+ assert.ok(run('focus===dest&&!previewStop()&&!heldStop&&skippedStops.length===1&&!filled[st]'))
+ run('down(prevButton);show()')
+ assert.ok(run('previewStop()===opening&&focus===dest'))
+ run('release(prevButton)')
+ assert.ok(run('!previewStop()&&!heldStop&&JSON.stringify(snapshot())===stay&&!skippedStops.length'))
+ run('down();const late=show;release();late()')
+ assert.ok(run('focus.join()===dest.join()&&!previewStop()&&skippedStops.length===1&&!filled[st]'))
+})
+
+test('sliding away, interruption or stale touch timers never advance the route or swallow a later activation',()=>{
+ const run=touchStops()
+ for(const cancel of ['nextButton.onpointermove(contact(39))','nextButton.onpointercancel(contact())',
+   'nextButton.onlostpointercapture(contact())','nextButton.onblur()','window.onblur()','press("Escape")']){
+  run('down();show();'+cancel+';release()')
+  assert.ok(run('!heldStop&&!previewStop()&&JSON.stringify(snapshot())===stay&&!skippedStops.length'),cancel)
+ }
+ run('down();show();release(nextButton,140)')
+ assert.ok(run('focus===opening&&!skippedStops.length'))
+ run('down();const stale=show;nextButton.onpointercancel(contact());down();stale()')
+ assert.ok(run('heldStop&&!previewStop()'))
+ run('show();document.hidden=true;release();document.hidden=false')
+ assert.ok(run('focus===opening&&!heldStop&&!previewStop()'))
+ run('nextButton.onclick({detail:0});updateLesson();paint()')
+ assert.ok(run('focus===dest&&skippedStops.length===1'))
+ run('down(prevButton);show();release(prevButton)')
+ assert.equal(run('JSON.stringify(snapshot())'),run('stay'))
+})
+
 test('the blue preview spans precisely the cells that N will visit, even for a single small bead',()=>{
  const run=studio()
  run(`

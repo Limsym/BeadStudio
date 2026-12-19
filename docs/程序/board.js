@@ -444,7 +444,9 @@ function status(pointerOnly=false){
  const preview=previewStop()
  if(preview){
   const [a,b]=preview,cols=(a%w+1)+(a===b?'':'–'+(b%w+1))
-  text=previewLabel()+' · '+(Math.floor(a/w)+1)+' 行 '+cols+' 列'+(visiblePart(preview)?'':' · 画外')
+  const row=Math.floor(a/w)+1,away=!visiblePart(preview)
+  text=heldStop?row+'行 '+cols+'列\n'+(away?'画外 · ':'松开前往 ')+'滑出取消':
+   previewLabel()+' · '+row+' 行 '+cols+' 列'+(away?' · 画外':'')
  }
  $('info').classList.toggle('preview',!!preview)
  $('info').classList.toggle('inspecting',!!(aiming()||preview||op?.picking||op?.region||area&&hover>=0))

@@ -120,7 +120,7 @@ function drawSampler(g,i){
 
 // Preview only the computed destination. Inspecting a button must never
 // advance the tour, change the camera or mark a bead.
-let previewControl='',previewWait=0
+let previewControl='',previewWait=0,heldStop=null
 function previewLabel(){return previewControl==='previousSpot'?'上一处':tool===2?'下一块':'下一处'}
 function previewStop(){
  if(!previewControl||previewWait||mode!==3||!guide||op||space||tool>2)return null
@@ -132,8 +132,19 @@ function previewStop(){
  return focus&&tour?.current===focus&&!tour.only?tour.next:null
 }
 function endPreview(){
+ if(heldStop){heldStop.cancelled=true;heldStop=null}
  if(previewWait){clearTimeout(previewWait);previewWait=0}
  if(previewControl){previewControl='';draw()}
+}
+function waitForPreview(id){
+ const target=focus||outsideTarget
+ previewControl=id
+ const timer=previewWait=setTimeout(()=>{
+  if(previewWait!==timer)return
+  previewWait=0
+  if(target===(focus||outsideTarget)&&!document.hidden&&!document.querySelector('dialog[open]')&&previewStop())draw()
+  else endPreview()
+ },350)
 }
 // While a button stays hovered or keyboard-focused, let the landing read
 // first. Only then preview where one more activation would take the user.
@@ -142,25 +153,52 @@ function navigateStop(back){
  if(back)previousSpot()
  else locate()
  if(!watching||previewControl||!focus||$(id).hidden||mode!==3||!guide)return
- const landed=focus
- previewControl=id
- previewWait=setTimeout(()=>{
-  previewWait=0
-  if(landed===focus&&!document.hidden&&!document.querySelector('dialog[open]')&&previewStop())draw()
-  else previewControl=''
- },350)
+ waitForPreview(id)
 }
-for(const id of ['start','previousSpot']){
+function bindPreviewButton(id){
  const button=$(id)
+ let press=null
  function peek(){
   endPreview()
   previewControl=id
   if(previewStop())draw()
  }
+ // A quick tap remains a native click. Hold to see the same destination
+ // as a mouse hover, then slide away to cancel even under touch capture.
+ function holding(e){return press&&heldStop===press&&press.id===e.pointerId}
+ function inside(e){
+  const r=button.getBoundingClientRect()
+  return e.clientX>=r.left&&e.clientX<r.right&&e.clientY>=r.top&&e.clientY<r.bottom
+ }
+ button.onpointerdown=e=>{
+  if(e.isPrimary===false)return
+  press=null
+  if(e.pointerType!=='touch')return
+  endPreview()
+  previewControl=id
+  if(!previewStop()){previewControl='';return}
+  heldStop=press={id:e.pointerId,from:focus||outsideTarget}
+  button.setPointerCapture(e.pointerId)
+  waitForPreview(id)
+ }
+ button.onpointermove=e=>{if(holding(e)&&!inside(e))endPreview()}
+ button.onpointerup=e=>{
+  if(!holding(e))return
+  if(inside(e)&&press.from===(focus||outsideTarget)&&!document.hidden&&!document.querySelector('dialog[open]'))heldStop=null
+  endPreview()
+ }
+ button.onpointercancel=button.onlostpointercapture=e=>{if(holding(e))endPreview()}
+ button.oncontextmenu=e=>{if(press&&heldStop===press)e.preventDefault()}
+ button.onclick=e=>{
+  if(press?.cancelled&&(e?.detail||e?.pointerType==='touch'))return
+  navigateStop(id==='previousSpot')
+ }
  button.onpointerenter=e=>{if(e.pointerType==='touch')endPreview();else if(!e.buttons)peek()}
- button.onfocus=()=>{if(button.matches(':focus-visible'))peek()}
+ button.onfocus=()=>{if(!heldStop&&button.matches(':focus-visible'))peek()}
  button.onpointerleave=button.onblur=()=>{if(previewControl===id)endPreview()}
 }
+bindPreviewButton('start')
+bindPreviewButton('previousSpot')
 const previewBlue='#3156bb'
 function previewBox(g,x,y,width,height,line=2){
  g.save()

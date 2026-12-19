@@ -159,7 +159,7 @@ function commitView(){
  if(!op&&mode===3)save(true)
 }
 window.addEventListener('pagehide',commitView)
-document.addEventListener('visibilitychange',()=>{if(document.hidden)commitView()})
+document.addEventListener('visibilitychange',()=>{if(document.hidden){endPreview();commitView()}})
 function viewChanged(index=-1){
  hover=index
  updateLesson()

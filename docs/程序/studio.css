@@ -64,6 +64,7 @@ section{flex:1;min-width:0}
 }
 #previousSpot svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #previousSpot:hover{background:#d4eae0}
+#start,#previousSpot{user-select:none;-webkit-touch-callout:none}
 @container controls (max-width:475px){
  #previousSpot{padding-inline:4px;margin-right:5px}
  #previousSpot span{display:none}
