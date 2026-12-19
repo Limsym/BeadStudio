@@ -318,8 +318,8 @@ $('size').onchange=e=>{
  if(op||touches.size){e.target.value=ART.boards.findIndex(b=>sizeID(b)===key);return}
  commitView();load(+e.target.value)
 }
-$('start').onclick=locate
-$('previousSpot').onclick=previousSpot
+$('start').onclick=()=>navigateStop(false)
+$('previousSpot').onclick=()=>navigateStop(true)
 $('place').onclick=placeTarget
 $('prev').onclick=()=>stage(st-1)
 $('next').onclick=()=>stage(st+1)
@@ -387,7 +387,7 @@ window.onkeydown=e=>{
   space=true;e.preventDefault();draw();return
  }
  if(e.repeat){
-  if(e.target===$('place')&&k==='enter')e.preventDefault()
+  if(k==='enter'&&[$('place'),$('start'),$('previousSpot')].includes(e.target))e.preventDefault()
   return
  }
  const toolIndex=['b','a','f','e','v'].indexOf(k)
@@ -396,7 +396,7 @@ window.onkeydown=e=>{
  else if(k==='i'&&mode===3&&hover>=0)sampleColor(hover)
  else if(k==='q'&&mode===3)$('spot').click()
  else if((k==='['||k===']')&&mode===3)cycleColor(k==='['?-1:1)
- else if(k==='n')e.shiftKey?previousSpot():locate()
+ else if(k==='n')navigateStop(e.shiftKey)
  else if(k==='d'&&mode===3&&tool===0&&guide)placeTarget()
  else if(k==='x'&&mode===3||k==='escape'&&expanded)toggleExpanded()
  else if(k==='g'&&mode===3)$('hide').click()

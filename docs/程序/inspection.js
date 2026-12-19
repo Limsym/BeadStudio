@@ -115,10 +115,10 @@ function drawSampler(g,i){
 
 // Preview only the computed destination. Inspecting a button must never
 // advance the tour, change the camera or mark a bead.
-let previewControl=''
+let previewControl='',previewWait=0
 function previewLabel(){return previewControl==='previousSpot'?'上一处':tool===2?'下一块':'下一处'}
 function previewStop(){
- if(!previewControl||mode!==3||!guide||op||space||tool>2)return null
+ if(!previewControl||previewWait||mode!==3||!guide||op||space||tool>2)return null
  if(previewControl==='previousSpot'){
   const last=skippedStops.at(-1)
   return last?returnFrame(last):null
@@ -127,16 +127,32 @@ function previewStop(){
  return focus&&tour?.current===focus&&!tour.only?tour.next:null
 }
 function endPreview(){
+ if(previewWait){clearTimeout(previewWait);previewWait=0}
  if(previewControl){previewControl='';draw()}
+}
+// While a button stays hovered or keyboard-focused, let the landing read
+// first. Only then preview where one more activation would take the user.
+function navigateStop(back){
+ const id=back?'previousSpot':'start',watching=previewControl===id
+ if(back)previousSpot()
+ else locate()
+ if(!watching||previewControl||!focus||$(id).hidden||mode!==3||!guide)return
+ const landed=focus
+ previewControl=id
+ previewWait=setTimeout(()=>{
+  previewWait=0
+  if(landed===focus&&!document.hidden&&!document.querySelector('dialog[open]')&&previewStop())draw()
+  else previewControl=''
+ },350)
 }
 for(const id of ['start','previousSpot']){
  const button=$(id)
  function peek(){
+  endPreview()
   previewControl=id
   if(previewStop())draw()
-  else previewControl=''
  }
- button.onpointerenter=e=>{if(e.pointerType!=='touch'&&!e.buttons)peek()}
+ button.onpointerenter=e=>{if(e.pointerType==='touch')endPreview();else if(!e.buttons)peek()}
  button.onfocus=()=>{if(button.matches(':focus-visible'))peek()}
  button.onpointerleave=button.onblur=()=>{if(previewControl===id)endPreview()}
 }

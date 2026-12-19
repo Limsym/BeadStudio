@@ -1092,6 +1092,40 @@ test('hover and keyboard previews agree with N and back, without mutating the ro
  assert.ok(run('!previewStop()&&JSON.stringify(snapshot())===before&&!historyBack.length'))
 })
 
+test('repeated navigation shows the landing first, then the next preview only while watched',()=>{
+ const run=guidedStudio()
+ run(`
+  const waiting=new Map(),start=$('start'),back=$('previousSpot')
+  let sequence=0,cancelled=0
+  setTimeout=(fn,ms)=>{const id=++sequence;if(ms===350)waiting.set(id,fn);return id}
+  clearTimeout=id=>waiting.delete(id)
+  function dwell(){for(const [id,f] of waiting){waiting.delete(id);f()}}
+  start.onpointerenter({pointerType:'mouse'})
+  const first=previewStop()
+  start.click();updateLesson();paint()
+  const state=JSON.stringify(snapshot())
+ `)
+ assert.ok(run('focus===first&&!previewStop()&&waiting.size===1'))
+ run('dwell()')
+ assert.ok(run('previewStop()===tour.next&&state===JSON.stringify(snapshot())'))
+ run('press("n");updateLesson();press("n");updateLesson();press("n",{repeat:true})')
+ assert.ok(run('!previewStop()&&waiting.size===1&&skippedStops.length===3'))
+ run('start.onpointerleave();dwell()')
+ assert.ok(run('!previewStop()&&!waiting.size'))
+ run('back.matches=()=>true;back.onfocus();press("N",{shiftKey:true});updateLesson();dwell()')
+ assert.ok(run('previewStop()===skippedStops.at(-1).focus&&skippedStops.length===2'))
+ run('back.click();updateLesson();inspectCell(focus[0]);dwell()')
+ assert.ok(run('!previewStop()&&!waiting.size&&skippedStops.length===1'))
+ run(`
+  start.onpointerenter({pointerType:'touch'});start.click();updateLesson();dwell()
+  for(const button of [start,back,$('place')]){
+   button.matches=()=>false
+   press('Enter',{target:button,repeat:true,preventDefault(){cancelled++}})
+  }
+ `)
+ assert.ok(run('!previewStop()&&!filled[st]&&cancelled===3'))
+})
+
 test('a preview of an offscreen stop never moves the picture, and yields to the canvas pointer',()=>{
  const run=pattern(['........','..#.....','........','........','........','........','..#.....','........'])
  run(`
