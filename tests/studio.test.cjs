@@ -818,6 +818,40 @@ test('locate accepts fit, presets, custom magnification and the current scale',(
  assert.ok(run('Math.abs(z-previousZoom)<.0001'))
 })
 
+test('a swatch after checking the original, demo or chart resumes the board without applying the N preset',()=>{
+ for(const mode of [0,1,2])for(const zoom of [1,3]){
+  const run=studio(2)
+  run(`
+   pixel=true;locateZoom=${zoom};locate();paint();updateLesson();locate();paint()
+   const saved=JSON.stringify(camera()),route=JSON.stringify([focus,skippedStops.length,savedRoute()])
+   const priorSwatch=sel,nextColor=order()[1]
+   locateZoom=2
+   function compareView(){
+    switchTo(${mode});paint()
+    if(mode<2){zoom(1.45,X*.7,Y*.2);paint()}
+   }
+   compareView();chooseColor(priorSwatch);paint()
+  `)
+  assert.ok(run('mode===3&&tool===0&&sel===priorSwatch&&saved===JSON.stringify(camera())'))
+  assert.ok(run('route===JSON.stringify([focus,skippedStops.length,savedRoute()])'))
+  run('compareView();chooseColor(nextColor);paint()')
+  assert.ok(run('mode===3&&sel===nextColor&&saved===JSON.stringify(camera())&&!skippedStops.length&&!filled[st]'))
+  assert.ok(run('focus?d[focus[0]]===sel&&visiblePart(focus)===focus:d[outsideTarget[0]]===sel'))
+  run('locate();paint()')
+  assert.equal(run('z'),2)
+ }
+})
+
+test('a manually zoomed chart keeps its own camera on the very first colour choice',()=>{
+ const run=studio()
+ run(`
+  pixel=true;switchTo(2);paint();zoom(4.2,X*.36,Y*.24);paint()
+  const before=JSON.stringify(camera())
+  chooseColor(order()[2]);paint()
+ `)
+ assert.ok(run('mode===3&&before===JSON.stringify(camera())&&anchored&&z===4.2&&!filled[st]'))
+})
+
 test('a wheel zoom holds the left eyelash through letterboxing, immediate pick, overview and reload',()=>{
  const run=studio()
  run(`

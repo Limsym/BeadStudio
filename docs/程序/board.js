@@ -309,13 +309,20 @@ function rememberColorPoint(index){
 }
 function chooseColor(c,anchor){
  if(op||touches.size||!counts[st][c])return
- if(mode===3&&guide&&c===sel&&anchor==null&&(focus||outsideTarget)){
+ // Only a fresh start from the demo or original needs the opening zoom.
+ // A chart already has a camera. Comparing a reference parks one, too.
+ if(mode<2&&!drawingView){
+  sel=c;tool=0;clearTarget();locate();return
+ }
+ const returning=mode!==3
+ if(returning){setMode(3);positionBoard()}
+ if(guide&&c===sel&&anchor==null&&(focus||outsideTarget)){
   if(tool!==0)chooseTool(0)
+  else if(returning){ui();rememberView()}
   return
  }
  const point=anchor??palettePoint()
  sel=c;tool=0;guide=true
- if(mode!==3){clearTarget();locate();return}
  suggestTarget(point)
  rememberColorPoint(point)
  ui();rememberView()
