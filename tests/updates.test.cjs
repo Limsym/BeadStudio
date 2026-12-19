@@ -225,6 +225,25 @@ test('expanding a catch-up restores dated articles and never repeats a read high
  assert.equal(direct.nodes.releaseList.children[0],articles[0])
 })
 
+test('a second follow-up gives returning players one tip and keeps the practice for those who missed it',()=>{
+ const articles=articleTree('2026122003')
+ for(const since of ['2026121903','2026122001','2026122002']){
+  const local=storage()
+  local.setItem(key,since)
+  const page=launch({articles,local})
+  const summary=page.nodes.releaseList.children[0].children
+  const groups=summary.filter(n=>n.tag==='ul')
+  const catchUp=since==='2026121903'
+  assert.equal(!!page.nodes.tryPractice,catchUp)
+  assert.deepEqual(groups.map(n=>n.children.length),catchUp?[2,2]:[1])
+  assert.match(groups.at(-1).children[0].body,/已拼.*待拼.*<kbd>D<\/kbd>/)
+  page.popup.close()
+  assert.equal(launch({articles,local}).opens(),0)
+  page.nodes.openUpdates.onclick()
+  assert.deepEqual(page.nodes.releaseList.children,articles)
+ }
+})
+
 test('summary expands in place, can be dismissed or reopened, and scroll resets',()=>{
  const {popup,nodes,opens}=launch()
  nodes.releaseList.scrollTop=80

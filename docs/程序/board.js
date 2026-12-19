@@ -409,9 +409,28 @@ function chartState(i){
  if(o[i]!==st)return solo?'本层空格':'下层参考'
  return m[i]?'已拼':d[i]===sel?'本色待拼':'待拼'
 }
+// A tablet may switch between touch, a pen and a mouse without changing
+// its primary pointer. Follow the last input used on the board.
+let boardInput=''
+function usesTouch(){
+ return boardInput?boardInput==='touch':window.matchMedia?.('(pointer: coarse)').matches
+}
+function pickAction(){
+ return usesTouch()?'长按取色':boardInput==='pen'?'点选色卡':'右键取色'
+}
+function beadState(i){
+ if(!guide||op?.pan||space||tool===4)return ''
+ if(m[i])return '已拼'
+ if(tool===3)return '未拼'
+ return tool===0&&d[i]!==sel?pickAction():'待拼'
+}
 function status(pointerOnly=false){
  const compact=X<440
- const colorName=c=>P[c][0]+(compact&&P[c][1].length>4?'':' '+P[c][1])
+ const colorName=c=>{
+  const [code,name]=P[c]
+  // Leave room for the action next to the code on a two-line display.
+  return compact&&(name.length>4||X<350&&code.length+name.length>4)?code:code+' '+name
+ }
  // A gap in the current layer is still a real position under the pointer.
  // Only fall back to the suggested span once the pointer leaves the grid.
  const isHover=hover>=0&&mode>=2&&(mode===2||m[hover]||guide)
@@ -424,13 +443,15 @@ function status(pointerOnly=false){
   const name=o[hover]===st?(mode===2&&!compact?colorName(d[hover]):P[d[hover]][0])+' · ':''
   text=coords+(compact?'\n':'　')+name+(mode===2?chartState(hover):aimHint())
  }else if(index!=null){
+  const row=1+Math.floor(index/w),col=1+index%w
   const end=!isHover&&target[1]!==index?'–'+(target[1]%w+1):''
+  const coords=compact&&end?row+'行 '+col+end+'列':row+' 行 · '+col+end+' 列'
   const marker=isHover?'':spotlight?'黄框 ':'绿框 '
-  text=(1+Math.floor(index/w))+' 行 · '+(index%w+1)+end+' 列'+(compact?'\n':'　')+marker+colorName(d[index])
+  const state=isHover?beadState(index):''
+  text=coords+(compact?'\n':'　')+marker+colorName(d[index])+(state?' · '+state:'')
  }else if(mode===2){
-  const pick=(window.matchMedia?.('(pointer: coarse)').matches?'长按':'右键')+'取色开拼'
   const key='绿边 '+P[sel][0]+(filled[st]?scale<9?' · 已拼淡显':' · 圆格已拼':'')
-  text=filled[st]===steps[st]?'本层已拼完 · 全部色号':key+(compact?'\n':' · ')+pick
+  text=filled[st]===steps[st]?'本层已拼完 · 全部色号':key+(compact?'\n':' · ')+pickAction()+'开拼'
  }
  const area=activeRegion()
  if(area&&compact){
@@ -465,6 +486,6 @@ function status(pointerOnly=false){
 }
 function smallBoardHint(){
  if(tool===4)return '拖动画布 · 双指或滚轮缩放'
- if(window.matchMedia?.('(pointer: coarse)').matches)return tool<=1?'轻点放大 · 长按取色':'轻点格子放大 · 双指缩放'
+ if(usesTouch())return tool<=1?'轻点放大 · 长按取色':'轻点格子放大 · 双指缩放'
  return tool===3?'拖动擦除 · 方向键微调':'拖动连拼 · 方向键微调'
 }

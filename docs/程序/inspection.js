@@ -372,6 +372,41 @@ function detailIndex(preview){
  if(target)return target[0]+Math.min(2,Math.floor((target[1]-target[0])/2))
  return Math.min(w-1,Math.max(0,Math.floor(cx)))+Math.min(h-1,Math.max(0,Math.floor(cy)))*w
 }
+function closeupHint(center,target){
+ const c=d[center],placed=m[center]
+ if(op?.picking)return hover<0?'松开取消':counts[st][c]?'松开取色':'滑动选色'
+ if(pinch)return '双指缩放或平移'
+ if(op?.sample&&hover>=0&&counts[st][c])return '松开取色'
+ if(space||op?.pan&&!op.pending)return '拖动平移'
+ const touch=usesTouch()
+ if(hover<0&&!target){
+  if(!touch)return '移入查看细节'
+  if(mode===3&&tool===2)return '按住查看范围'
+  if(mode===3&&tool===3)return '只擦已拼格'
+  return '长按查看细节'
+ }
+ if(c===255)return ''
+ if(mode===2)return counts[st][c]?pickAction()+'开拼':'本色已完成'
+ if(tool===3)return !placed?'只擦已拼格':touch&&scale<10?'轻点放大':'拖动擦除'
+ if(placed){
+  if(hover>=0&&target&&c===sel&&!op){
+   const [i,j]=target,goal=Math.floor(i/w),column=center%w
+   const dx=Math.max(0,i%w-column)-Math.max(0,column-j%w)
+   return (spotlight?'黄框 ':'绿框 ')+arrowFor(dx,goal-Math.floor(center/w))+' '+(goal+1)+' 行'
+  }
+  if(!counts[st][c])return '本色已完成'
+  return tool===2?'指向待拼格':c!==sel?pickAction():''
+ }
+ if(tool===0&&c!==sel)return pickAction()
+ // D always acts on the frame. Never suggest it over a neighbouring
+ // same-colour bead where the user expects to place just that bead.
+ if(tool===0&&!op&&!touches.size&&navigating===null&&target&&center>=target[0]&&center<=target[1]){
+  const action='拼 '+(target[1]-target[0]+1)+' 颗'
+  return touch||boardInput==='pen'?'点「'+action+'」':'按 D '+action
+ }
+ if(touch&&scale<10)return '轻点放大'
+ return tool===1?'拖动自动跟色':'拖动连拼'
+}
 function drawCloseup(preview){
  const center=detailIndex(preview),column=center%w,row=Math.floor(center/w)
  const g=$('closeup').getContext('2d'),size=44
@@ -430,19 +465,15 @@ function drawCloseup(preview){
  $('cellName').textContent=empty?'本层空格':P[c][1]
  if(mode===2){
   $('cellState').textContent=chartState(center)
-  $('pickHint').textContent=hover<0?'移入查看细节':empty?'':counts[st][c]?'右键取色开拼':'本色已完成'
+  $('pickHint').textContent=closeupHint(center,target)
   return
  }
- $('cellState').textContent=empty?'无需拼豆':placed?'已拼':tool===0&&c!==sel?'其他颜色':span?'待拼 '+(target[1]-target[0]+1)+' 颗':'待拼'
+ $('cellState').textContent=empty?'无需拼豆':placed?'已拼':tool===3?'未拼':tool===0&&c!==sel?'其他颜色':span?'待拼 '+(target[1]-target[0]+1)+' 颗':'待拼'
  if(preview){$('pickHint').textContent='预览 · '+previewLabel();return}
  if(aiming()){$('pickHint').textContent=aimHint();return}
  const area=activeRegion()
- if(area)$('cellState').textContent='相连 '+fmt(area.ids.length)+' 颗'
- $('pickHint').textContent=hover<0?'移入查看细节':empty?'':counts[st][c]?'右键取色':'本色已完成'
- if(area)$('pickHint').textContent=op?'移出范围取消':'按住可预览'
- if(hover>=0&&placed&&target&&c===sel&&!op){
-  const [i,j]=target,goal=Math.floor(i/w)
-  const dx=Math.max(0,i%w-column)-Math.max(0,column-j%w)
-  $('pickHint').textContent=(spotlight?'黄框 ':'绿框 ')+arrowFor(dx,goal-row)+' '+(goal+1)+' 行'
- }
+ if(area){
+  $('cellState').textContent='相连 '+fmt(area.ids.length)+' 颗'
+  $('pickHint').textContent=op?'移出范围取消':'按住可预览'
+ }else $('pickHint').textContent=op?.region?'松开取消填充':closeupHint(center,target)
 }

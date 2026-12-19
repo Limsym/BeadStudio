@@ -156,6 +156,12 @@ function movePinch(){
  pinch.pan=Math.hypot(p.x-pinch.x,p.y-pinch.y)>8
  positionBoard();status();draw()
 }
+function trackBoardInput(e){
+ if(e.pointerType&&e.pointerType!==boardInput){
+  boardInput=e.pointerType
+  if(hover>=0)draw()
+ }
+}
 function beginStroke(e){
  if(navigating!==null)return
  const x=e.offsetX,y=e.offsetY
@@ -165,6 +171,7 @@ function beginStroke(e){
   cvs.setPointerCapture(e.pointerId)
   if(touches.size>1){startPinch();return}
  }else if(op||touches.size)return
+ trackBoardInput(e)
  e.preventDefault()
  if(mode>=2&&document.activeElement!==cvs)cvs.focus?.({preventScroll:true})
  const i=visibleCellAt(x,y)
@@ -193,6 +200,7 @@ function moveStroke(e){
   if(!op)return
  }
  if(op&&op.id!==e.pointerId)return
+ if(!op&&!touches.size)trackBoardInput(e)
  if(op?.picking){inspectCell(visibleCellAt(x,y));return}
  if(op?.hold&&Math.hypot(x-op.x,y-op.y)>=4)stopHold()
  if(op?.pan){
@@ -281,7 +289,7 @@ function endStroke(e){
   // Free fills should continue from the actual contact, not that cache seed.
   completeStroke(a.ids,tool===3?'擦除':tool===2?'填入':'已拼',tool===2?a.i:a.ids.at(-1))
  }else if(a.i>=0&&o[a.i]!==st)boardNote('这里没有本层的格子')
- else if(a.i>=0&&tool===0&&d[a.i]!==sel&&!m[a.i])boardNote('这里需要 '+P[d[a.i]][0]+' · 可切换「跟色」')
+ else if(a.i>=0&&tool===0&&d[a.i]!==sel&&!m[a.i])boardNote('需要 '+P[d[a.i]][0]+' · '+pickAction())
 }
 cvs.onpointerdown=beginStroke
 cvs.onpointermove=moveStroke

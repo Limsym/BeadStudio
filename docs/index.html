@@ -1,6 +1,6 @@
 <!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>拼豆工坊 · BeadStudio</title><meta name="description" content="逐层拼出一幅画。拼豆与方块像素随时切换，支持本地图片制版、自动保存和蓝图导出。">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cg fill='none' stroke-width='6' stroke='%232b7878'%3E%3Ccircle cx='10' cy='10' r='6'/%3E%3Ccircle cx='30' cy='10' r='6' stroke='%23f3ac6d'/%3E%3Ccircle cx='10' cy='30' r='6' stroke='%236ec2b4'/%3E%3Ccircle cx='30' cy='30' r='6'/%3E%3C/g%3E%3C/svg%3E">
-<link rel="stylesheet" href="程序/studio.css?v=9">
+<link rel="stylesheet" href="程序/studio.css?v=10">
 <link rel="stylesheet" href="程序/focus.css?v=9">
 <link rel="stylesheet" href="程序/guide.css?v=9">
 <link rel="stylesheet" href="程序/updates.css?v=3">
@@ -22,7 +22,7 @@
   <small id="where"></small>
   <div><b id="cellCode"></b><span id="cellName"></span></div>
   <span id="cellState"></span>
-  <small id="pickHint">右键取色</small>
+  <small id="pickHint"></small>
  </div>
 </div></aside>
 <section><div id="top">
@@ -68,6 +68,19 @@
  <div id="releaseList" tabindex="0" role="region" aria-label="更新内容">
   <!-- Keep the newest release first. Use YYYYMMDDNN and mark short-form items with data-brief.
        data-brief="keep" lets an important tip survive a missed release. -->
+  <article data-release="2026122003">
+   <time datetime="2026-12-20">2026 年 12 月 20 日 · 第 3 次</time>
+   <h3>体验改进</h3>
+   <ul>
+    <li data-brief><b>全图下分清已拼和待拼</b><p>指向一格，看底栏的「已拼」「待拼」或取色提示。移到绿框或黄框里，桌面细节窗会显示按 <kbd>D</kbd> 能拼几颗。</p></li>
+    <li><b>点错颜色时就地换色</b><p>单色模式下，底栏会提示需要的色号。鼠标右键取色，手指长按取色，用笔时可直接点对应的色卡。</p></li>
+   </ul>
+   <h3>Bug 修复</h3>
+   <ul>
+    <li>修复切到「擦除」后，细节窗仍提示「右键取色」的问题。</li>
+    <li>修复窄窗口下三位数的起止列显示不全的问题。</li>
+   </ul>
+  </article>
   <article data-release="2026122002">
    <time datetime="2026-12-20">2026 年 12 月 20 日 · 第 2 次</time>
    <h3>体验改进</h3>
@@ -386,13 +399,13 @@
  <p id="pictureStatus" role="status"></p>
  <div class="line"><button id="cancelPic" type="button">返回作品库</button><button class="primary" id="createArt" disabled>保存并开始</button></div>
 </form></dialog>
-<script src="程序/board.js?v=10"></script>
+<script src="程序/board.js?v=11"></script>
 <script src="程序/targets.js?v=9"></script>
 <script src="程序/view.js?v=9"></script>
 <script src="程序/surface.js?v=9"></script>
 <script src="程序/paint.js?v=9"></script>
-<script src="程序/inspection.js?v=9"></script>
-<script src="程序/controls.js?v=9"></script>
+<script src="程序/inspection.js?v=10"></script>
+<script src="程序/controls.js?v=10"></script>
 <script src="程序/keyboard.js?v=9"></script>
 <script src="程序/guide.js?v=9"></script>
 <script src="程序/output.js?v=9"></script>
