@@ -25,7 +25,7 @@
 </div></aside>
 <section><div id="top"><div class="tabs" id="modes" role="group" aria-label="视图"><button>原画</button><button>成品</button><button>蓝图</button><button>拼板</button></div>
 <div class="tabs" id="styles" role="group" aria-label="画面风格"><button id="round" aria-pressed="true" class="on">拼豆</button><button id="square" aria-pressed="false">方块像素</button></div><div class="actions" id="history"><button id="undo" title="撤销 Ctrl+Z" aria-label="撤销"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5 3 11l6 6M3 11h11q7 0 7 8"/></svg></button><button id="redo" title="重做 Ctrl+Y" aria-label="重做"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 6 6-6 6m6-6H10q-7 0-7 8"/></svg></button></div></div>
-<div id="work"><canvas id="canvas" aria-label="拼豆画板"></canvas><canvas id="overlay" aria-hidden="true"></canvas><button id="outside" hidden title="平移到最近的待拼格，保持当前倍率"></button></div>
+<div id="work"><canvas id="canvas" aria-label="拼豆画板"></canvas><canvas id="overlay" aria-hidden="true"></canvas><button id="outside" hidden title="平移到提示位置，保持当前倍率"></button></div>
 <div id="base"><div class="readout"><span id="info"></span><span id="notify" role="status" aria-atomic="true"></span></div><div class="actions zoom"><button id="minus" aria-label="缩小">−</button><button id="fit" title="全图 / 返回细节 (0)">全图</button><button id="plus" aria-label="放大">＋</button></div></div></section>
 <aside id="right"><div class="guide"><canvas id="map" width="192" height="288" title="点按或拖动缩略图移动视野" hidden></canvas><div class="step"><div id="number"></div><h2 id="title"></h2></div><p id="lesson"></p>
 <div class="startRow"><button id="start" class="primary"></button><button id="zoomPref" aria-haspopup="dialog" title="设置开始拼和定位时的缩放倍率"></button></div>
@@ -45,6 +45,26 @@
  </div>
  <div id="releaseList" tabindex="0" role="region" aria-label="更新内容">
   <!-- Keep the newest release first. Use YYYYMMDDNN and mark short-form items with data-brief. -->
+  <article data-release="2026121903">
+   <time datetime="2026-12-19">2026 年 12 月 19 日 · 第 3 次</time>
+   <h3>体验改进</h3>
+   <ul>
+    <li data-brief class="featureFind">
+     <svg viewBox="0 0 40 40" aria-hidden="true">
+      <path d="m6 16 4 4-4 4m28-8-4 4 4 4M14 15h12v10H14z"/>
+      <circle cx="17.5" cy="20" r="1.7" fill="currentColor"/><circle cx="22.5" cy="20" r="1.7" fill="currentColor"/>
+     </svg>
+     <b>拼完绿框，顺着箭头继续</b>
+     <p>沿绿框往左或往右拖，拼完这段就会接到按钮预告的位置。想跳过这段，按 <kbd>N</kbd>。下一处在画外时，画布会等你按 <kbd>N</kbd> 再移过去。</p>
+    </li>
+    <li data-brief><b>全图下更容易瞄准</b><p>小目标两边会出现指向标记，鼠标靠近后收起。桌面的 5 × 5 细节窗里，深色四角标出鼠标位置，绿框标出推荐段。按 <kbd>Q</kbd> 找本色时，推荐段改用黄框。</p></li>
+   </ul>
+   <h3>Bug 修复</h3>
+   <ul>
+    <li data-brief>一段分几笔拼完，先前按 <kbd>N</kbd> 跳过的位置会留到本轮末尾。</li>
+    <li>修复从右向左拼完一段，撤销再重做时绿框跳到另一侧的问题。</li>
+   </ul>
+  </article>
   <article data-release="2026121902">
    <time datetime="2026-12-19">2026 年 12 月 19 日 · 第 2 次</time>
    <h3>体验改进</h3>
@@ -138,9 +158,9 @@
 <div id="how">
 <h3>01　先看构图</h3>从「作品库」切换作品，或用自己的图片生成单层拼图。先对照「原画」和「成品」，再点图层看蓝图。
 <h3>02　像 Photoshop 一样叠画</h3>分层作品可以从背景开始，一层一层增加前景。点左侧图层时只显示到这一层，点「只看本层」可单独查看。擦掉上层会露出下层。同一格可以在不同层重复使用，总进度累计各层的豆数。
-<h3>03　接着手边拼</h3>点「开始拼」，沿绿框拖动。点色卡原地换色，用「跟色」可跨色绘制。绿框会先提示这段没拼完的格子，接着找相邻行，断开后找最近的同色格。<p>想换一处，先看「定位下一处」上的箭头，再点按钮或按 N。连续按 N 会跳过本轮看过的地方。平移后再按 N，从新视野中心附近开始找。</p>
+<h3>03　接着手边拼</h3>点「开始拼」，沿绿框拖动。点色卡原地换色，用「跟色」可跨色绘制。绿框会先提示这段没拼完的格子，接着找相邻行，断开后找最近的同色格。<p>看「定位下一处」的箭头，往左或往右拼完整段，绿框就沿预告方向继续。想跳过当前段，点按钮或按 N。下一处在画外时，按 N 再移过去。手动平移后，从新视野中心附近开始找。</p>
 点「区域填充」再点一格，铺满上下左右相连的同色空格。此时按 N 每块只停一次。「填满本色」补齐本层所选颜色，「填满本层」补齐整层。每次填充可一步撤销。
-<h3>04　看全图，找细节</h3>点「视野」选择定位倍率。鼠标在全图下也能直接拼，左下角显示附近 5 × 5 格。右键点格子取色，右键拖动或按住空格拖动平移。用滚轮或双指缩放，放大后也可拖动缩略图。点「全图」查看构图，再点「返回细节」接着拼。<p>点「找本色」，亮框标出本层待拼的同色格，黄框标出当前位置。目标在画面外时，点方向提示可按原倍率移到最近一处。</p>
+<h3>04　看全图，找细节</h3>点「视野」选择定位倍率。鼠标在全图下也能直接拼。桌面左下角的 5 × 5 细节窗用深色四角标出鼠标位置，绿框标出推荐段。右键点格子取色，右键拖动或按住空格拖动平移。用滚轮或双指缩放，放大后也可拖动缩略图。点「全图」查看构图，再点「返回细节」接着拼。<p>点「找本色」，亮框标出本层待拼的同色格，黄框标出推荐段。目标在画面外时，点方向提示可按原倍率移过去。</p>
 <h3>05　检查自己的作品</h3>「拼豆」与「方块像素」共用同一份进度。点「隐藏提示」可单独看进度。「成品」展示完整示范。点总进度旁的「回看作品」，可逐层查看自己已拼的部分并导出当前画面。
 <h3>常用快捷键</h3>按 B 单色、A 跟色、F 填充、E 擦除、V 移动。按 I 取色、Q 找本色、[ 和 ] 切换待拼色。按 N 定位下一处、G 开关提示、0 在全图和细节之间切换。按 Ctrl+Z 撤销，Ctrl+Y 重做。
 <h3>06　下次接着拼</h3><span id="whereSaved">进度按作品和尺寸分别记录在「进度.json」。等到顶部显示「已写入文件」就可以复制整个文件夹。在另一台设备上打开网页后，选择复制过去的工坊文件夹。请只在一处编辑，避免两个副本进度不同。也能导入旧版 JSON，已完成层会自动补全。</span>色号为作品专用，未匹配实体拼豆品牌。
@@ -197,12 +217,12 @@
 <label>长边格数<select id="length"><option>64</option><option selected>96</option><option>144</option><option>192</option></select></label>
 <label>最多颜色<select id="limit"><option>16</option><option selected>32</option><option>48</option></select></label></div></div>
 <p id="details"></p><div class="line"><button id="cancelPic" type="button">取消</button><button class="outline" id="createArt">保存到作品库并开始</button></div></form></dialog>
-<script src="程序/board.js?v=7"></script>
-<script src="程序/targets.js?v=7"></script>
-<script src="程序/view.js?v=7"></script>
-<script src="程序/paint.js?v=7"></script>
-<script src="程序/inspection.js?v=4"></script>
-<script src="程序/controls.js?v=7"></script>
+<script src="程序/board.js?v=8"></script>
+<script src="程序/targets.js?v=8"></script>
+<script src="程序/view.js?v=8"></script>
+<script src="程序/paint.js?v=8"></script>
+<script src="程序/inspection.js?v=8"></script>
+<script src="程序/controls.js?v=8"></script>
 <script src="程序/output.js?v=6"></script>
 <script src="程序/library.js?v=6"></script>
 <script src="程序/picture.js?v=6"></script>

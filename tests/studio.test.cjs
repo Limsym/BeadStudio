@@ -258,10 +258,105 @@ test('the preview, button and N follow the connected C6 rows instead of crossing
  run('const previewTarget=nextTarget().next;$("start").onclick()')
  assert.ok(run('focus===previewTarget&&z===1'))
  assert.equal(run('rowPart()'),'21,71,73')
- assert.match(run('$("notify").textContent'),/接下一行/)
+ assert.match(run('$("notify").textContent'),/接下一行.*21 行 71 列/)
  run('nextKey()')
  assert.equal(run('rowPart()'),'22,70,73')
  assert.ok(run('!filled[st]&&!historyBack.length&&!m.some(Boolean)'))
+})
+
+test('finishing C6 row 22 in either direction follows the N preview, including after undo and redo',()=>{
+ for(const reverse of [false,true]){
+  const run=studio()
+  run(`
+   locateZoom=1;locate();cx=w/2;cy=h/2;nearCenter()
+   function traceFrame(){
+    const [a,b]=focus
+    const mouse=i=>({...pointer(1,L+(i%w+.5)*scale,T+(Math.floor(i/w)+.5)*scale),pointerType:'mouse'})
+    const start=mouse(${reverse} ? b : a),end=mouse(${reverse} ? a : b)
+    beginStroke(start);moveStroke(end);endStroke(end);updateLesson()
+   }
+   for(let i=0;i<6;i++)traceFrame()
+   const preview=nextTarget().next,view=JSON.stringify(camera())
+  `)
+  assert.ok(run('focus[0]===21*w+69&&focus[1]===21*w+72&&preview[0]===22*w+70'))
+  run('traceFrame()')
+  assert.ok(run('focus===preview&&filled[st]===24&&view===JSON.stringify(camera())'))
+  run('rewind(historyBack,forward);updateLesson();rewind(forward,historyBack)')
+  assert.ok(run('focus[0]===preview[0]&&filled[st]===24'))
+ }
+})
+
+test('a free stroke away from the suggested frame starts a new local route',()=>{
+ const run=pattern(['.#......','.#......','.#......','........','........','...####.','........','........'])
+ run('sampleColor(1);locate();updateLesson();paintCells(43);updateLesson()')
+ assert.equal(run('focus.join()'),'44,46')
+ assert.ok(run('tour.first===focus&&filled[st]===1&&m[43]'))
+})
+
+test('a predicted row just outside the view waits for N even with earlier rows in sight',()=>{
+ const run=pattern(['........','..#.....','........','........','..#.....','..#.....','........','........'])
+ run(`
+  X=240;Y=184;z=48/fit;locateZoom=0;cx=3;cy=2.75;nearCenter()
+  sampleColor(34);updateLesson()
+  const before=JSON.stringify(camera()),predicted=nextTarget().next
+ `)
+ assert.equal(run('predicted[0]'),42)
+ assert.ok(run('visiblePart([10,10])&&!visiblePart(predicted)'))
+ run('paintCells(34);updateLesson()')
+ assert.ok(run('!focus&&outsideTarget===predicted&&JSON.stringify(camera())===before'))
+ assert.match(run('$("start").textContent'),/↓/)
+ assert.match(run('$("lesson").textContent'),/第 6 行.*画面外/)
+ run('locate();nearCenter()')
+ assert.ok(run('focus===predicted&&!outsideTarget&&z*fit===48&&filled[st]===1'))
+})
+
+test('a partially visible continuation remains clickable at a manual magnification',()=>{
+ const run=pattern(['.'.repeat(32),'#'.repeat(32),...Array(6).fill('.'.repeat(32))])
+ run(`
+  locateZoom=1;z=42/fit;cx=16.25;cy=1.5;nearCenter()
+  sampleColor(48);updateLesson()
+  const promised=nextTarget().next,part=visiblePart(promised),cameraBefore=JSON.stringify(camera())
+ `)
+ assert.ok(run('part&&part!==promised'))
+ run('paintCells(...Array.from({length:focus[1]-focus[0]+1},(_,n)=>focus[0]+n));updateLesson()')
+ assert.ok(run('!outsideTarget&&focus.join()===part.join()&&JSON.stringify(camera())===cameraBefore'))
+})
+
+test('small-scale detail shows the whole suggested row and separately brackets the actual pointer',()=>{
+ const run=studio()
+ run(`
+  locateZoom=1;locate();cx=w/2;cy=h/2;nearCenter();locate()
+  const frames=[],brackets=[],noop=()=>{}
+  const g={fillRect:noop,drawImage:noop,fillText:noop,beginPath:noop,lineTo:noop,moveTo:noop,
+   strokeRect(...box){frames.push([this.strokeStyle,...box])},
+   stroke(){brackets.push(this.strokeStyle)}}
+  $('closeup').getContext=()=>g;drawCloseup()
+ `)
+ assert.equal(run('$("where").textContent'),'17 行 · 74–78 列')
+ assert.equal(run('$("cellState").textContent'),'待拼 5 颗')
+ assert.ok(run('detailIndex()===16*w+75&&frames.at(-1).join()==="#05665a,1,89,218,42"&&!brackets.length'))
+ run('hover=15*w+76;m[hover]=1;drawCloseup()')
+ assert.ok(run('frames.at(-1)[2]===133&&brackets.includes("#163143")&&detailIndex()===hover'))
+ assert.match(run('$("pickHint").textContent'),/绿框 ↓ 17 行/)
+ run('spotlight=true;drawCloseup()')
+ assert.equal(run('frames.at(-1)[0]'),'#ffcf43')
+})
+
+test('tiny target markers clear near the pointer, during a stroke, with guides off and at larger zoom',()=>{
+ const run=studio(2)
+ run(`
+  locateZoom=1;locate();cx=w/2;cy=h/2;nearCenter()
+  const ticks=[],noop=()=>{},overlay={save:noop,restore:noop,clearRect:noop,
+   strokeRect:noop,beginPath:noop,moveTo:noop,lineTo:noop,stroke(){ticks.push(this.strokeStyle)}}
+  $('overlay').getContext=()=>overlay;paintInspection()
+ `)
+ assert.ok(run('ticks.length===2&&ticks.at(-1)==="#05665a"'))
+ run('hover=focus[0];paintInspection();hover=-1;op={ids:[]};paintInspection();op=null;guide=false;paintInspection()')
+ assert.equal(run('ticks.length'),2)
+ run('guide=true;scale=8;paintInspection()')
+ assert.equal(run('ticks.length'),2)
+ run('scale=2;spotlight=true;paintInspection()')
+ assert.equal(run('ticks.at(-1)'),'#ffcf43')
 })
 
 test('sample locally, finish a partial frame and continue down without moving the camera',()=>{
@@ -279,7 +374,7 @@ test('sample locally, finish a partial frame and continue down without moving th
  assert.equal(run('focus.join()'),'18,22')
 })
 
-test('unconnected runs are visited once, wrap explicitly, and reset on a new stroke or selection',()=>{
+test('a guided stroke respects skipped runs while a new selection starts its own route',()=>{
  const run=pattern(['........','.#.#....','.#......','......#.','......#.','........','...#....','........'])
  run('sampleColor(9);const path=[focus[0]];for(let i=0;i<5;i++){locate();path.push(focus[0])};updateLesson()')
  assert.equal(run('path.join()'),'9,17,11,30,38,51')
@@ -288,12 +383,23 @@ test('unconnected runs are visited once, wrap explicitly, and reset on a new str
  assert.equal(run('focus[0]'),9)
  assert.equal(run('nextTarget().next[0]'),17)
  run('locate();paintCells(17)')
- assert.equal(run('focus[0]'),9)
- assert.equal(run('nextTarget().next[0]'),11)
+ assert.equal(run('focus[0]'),11)
+ assert.equal(run('nextTarget().next[0]'),30)
+ run('paintCells(11);paintCells(30);paintCells(38);paintCells(51)')
+ assert.ok(run('focus[0]===9&&nextTarget().only&&filled[st]===5'))
  run('const oldTour=tour;chooseColor(1);updateLesson()')
  assert.ok(run('tour!==oldTour&&d[focus[0]]===1&&d[tour.next[0]]===1'))
- run('clearTarget();cx=6.5;cy=4.5;locateZoom=0;chooseColor(0);clearTarget();locate()')
- assert.equal(run('focus[0]'),38)
+})
+
+test('finishing a run in pieces keeps deliberate N skips until the other stops are done',()=>{
+ const run=pattern(['........','.#......','.####...','........','........','........','......#.','........'])
+ run('sampleColor(9);locate();updateLesson();paintCells(17,18);updateLesson()')
+ assert.equal(run('focus.join()'),'19,20')
+ assert.equal(run('nextTarget().next[0]'),54)
+ run('paintCells(19,20);updateLesson()')
+ assert.equal(run('focus[0]'),54)
+ run('paintCells(54)')
+ assert.ok(run('focus[0]===9&&nextTarget().only&&counts[st][sel]===1'))
 })
 
 test('fill navigation skips whole four-connected regions, without marking diagonals or wrapping a row',()=>{
@@ -334,7 +440,7 @@ test('the spotlight draws one contrasting cursor at the actual full-board stop',
   const boxes=[],noop=()=>{}
   Object.assign(ctx,{clearRect:noop,save:noop,restore:noop,beginPath:noop,rect:noop,stroke:noop,fill:noop,
    strokeRect(...box){if(this.strokeStyle==='#ffcf43')boxes.push(box)}})
-  $('overlay').getContext=()=>({clearRect:noop})
+  $('overlay').getContext=()=>({clearRect:noop,save:noop,restore:noop,beginPath:noop,moveTo:noop,lineTo:noop,stroke:noop})
   function frame(){
    paint()
    const [x,y,width,height]=boxes.at(-1)
@@ -381,7 +487,7 @@ test('only one remaining location stays actionable and completion still moves to
  run('bulk(true);updateLesson()')
  assert.match(run('$("start").textContent'),/前往未完成图层/)
  run('locate()')
- assert.ok(run('st===2&&!focus&&!tour&&!outsideAnchor'))
+ assert.ok(run('st===2&&!focus&&!tour&&!outsideTarget'))
 })
 
 test('visible steps leave the picture still, while offscreen targets and a chosen zoom recenter',()=>{

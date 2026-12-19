@@ -261,6 +261,7 @@ function updateLesson(remaining=steps[st]-filled[st],done=filled.reduce((a,b)=>a
   else lesson='第 '+y+' 行，第 '+x+(j===f?' 列。点绿框放一颗':' 至 '+(j%w+1)+' 列。沿绿框拖动，放 '+(j-f+1)+' 颗')+' '+color+'。'
  }
  if(mode===3&&spotlight)lesson='亮框标出剩余的 '+fmt(counts[st][sel])+' 颗 '+color+'。'+(focus?'黄框是当前位置，按 N 找下一处。':'切换色卡可继续查找。')
+ if(mode===3&&guide&&outsideTarget)lesson='第 '+(Math.floor(outsideTarget[0]/w)+1)+' 行的 '+P[sel][0]+' 在画面外。点「'+(tool===2?'定位下一块':'定位下一处')+'」或按 N 继续。'
  if(!remaining)lesson=done===total?'全部 '+fmt(total)+' 颗已拼好。可以在「存档与导出」保存你的作品。':'本层 '+fmt(steps[st])+' 颗已拼好。点「回看作品」欣赏画面，或继续下一层。'
  $('lesson').textContent=lesson
  $('lesson').title=lesson

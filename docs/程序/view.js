@@ -72,7 +72,6 @@ function home(){
 function toggleOverview(){
  if(op)return
  clearNote()
- outsideAnchor=null
  if(z>1){
   detailView=camera()
   applyCamera(null)
@@ -155,7 +154,6 @@ function bounds(refresh=true){
  }
 }
 function zoom(f,x=X/2,y=Y/2){
- outsideAnchor=null
  const old=z
  z=Math.max(1,Math.min(Math.max(1,54/fit),z*f))
  if(z===1&&old>1)detailView={x:cx,y:cy,zoom:old,cell:old*fit}

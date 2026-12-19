@@ -40,9 +40,7 @@ function drawMatches(g,x1,y1,x2,y2){
  if(!op&&!inView){
   const target=closestTarget()
   if(target){
-   const x=target[0]%w+(target[1]-target[0]+1)/2,y=Math.floor(target[0]/w)+.5
-   const arrow=arrowFor(x-cx,y-cy)
-   $('outside').textContent='移到最近的 '+P[sel][0]+'　'+arrow
+   $('outside').textContent='移到下一处 '+P[sel][0]+'　'+directionTo(target)
    $('outside').hidden=false
   }
  }
@@ -78,6 +76,13 @@ function canvasCursor(){
  if(op?.pan)return 'grabbing'
  return mode===3&&tool!==4&&!space?'crosshair':'grab'
 }
+// The board and the 5 × 5 detail use the same colours for the active run.
+function outlineTarget(g,x,y,width,height,line=2){
+ g.strokeStyle=spotlight?'#402906':'white';g.lineWidth=line*2
+ g.strokeRect(x,y,width,height)
+ g.strokeStyle=spotlight?'#ffcf43':'#05665a';g.lineWidth=line
+ g.strokeRect(x,y,width,height)
+}
 function paint(){
  raf=0;if(!w||!X)return
  cvs.style.cursor=canvasCursor()
@@ -85,11 +90,11 @@ function paint(){
  let clamp=(v,W,n)=>W-2*a>=n*S?n/2:Math.max((W/2-a-6)/S,Math.min(n-(W/2-a-6)/S,v))
  cx=clamp(cx,X,w);cy=clamp(cy,Y,h);L=X/2-cx*S;T=Y/2-cy*S
  if(!$('outside').hidden)$('outside').hidden=true
- if(mode===3&&focus&&!op){
-  const [i,j]=focus,y=T+(Math.floor(i/w)+.5)*S
-  if(y<a||y>=Y||L+(i%w+.5)*S<a||L+(j%w+.5)*S>=X){
-   suggestTarget()
-   updateLesson()
+ if(mode===3&&!op){
+  if(focus&&visiblePart(focus)!==focus){suggestTarget();updateLesson()}
+  else if(outsideTarget){
+   const visible=visiblePart(outsideTarget)
+   if(visible){focus=visible;outsideTarget=null;updateLesson()}
   }
  }
  drawMap(a)
@@ -150,10 +155,7 @@ function paint(){
  if(mode===3&&guide&&focus&&tool<=2){
   const [i,j]=focus,u=L+i%w*S,v=T+Math.floor(i/w)*S
   const pad=S<8?2:1
-  for(const k of [4,2]){
-   g.strokeStyle=spotlight?(k===4?'#402906':'#ffcf43'):(k===4?'white':'#05665a');g.lineWidth=k
-   g.strokeRect(u-pad,v-pad,(j-i+1)*S+2*pad,S+2*pad)
-  }
+  outlineTarget(g,u-pad,v-pad,(j-i+1)*S+2*pad,S+2*pad)
  }
  if(a){
  let left=Math.max(0,L-a),top=Math.max(0,T-a)
