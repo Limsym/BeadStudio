@@ -2127,6 +2127,28 @@ test('N right after zoom skips only the part of a long row that fits the new vie
  assert.equal(Math.floor(JSON.parse(paths[0][0])[0][0]/128),120)
 })
 
+test('a fractional zoom returns to the exact clipped row with either the slider or keep-current preference',()=>{
+ for(const keep of [false,true]){
+  const run=guidedStudio()
+  run(`
+   pixel=true;ui=()=>{updateLesson();draw()}
+   $('work').getBoundingClientRect=()=>({width:375,height:403})
+   bounds();sampleColor(96*w+1);paint()
+   selectZoom(1.6);$('applyZoom').click();paint()
+  `)
+  if(keep)run('selectZoom(0);$("applyZoom").click();paint()')
+  run(`
+   const first=focus,view=JSON.stringify(camera()),next=tour.next.join()
+   press("n");paint()
+  `)
+  assert.ok(run('first.join()===[96*w+2,96*w+93].join()&&focus.join()===next'))
+  assert.ok(run('returnFrame(skippedStops.at(-1))===first'))
+  run(keep?'press("n",{shiftKey:true});paint()':'$("previousSpot").click();paint()')
+  assert.ok(run('focus===first&&tour.next.join()===next&&JSON.stringify(camera())===view&&z===1.6'))
+  assert.ok(run('!filled[1]&&!skippedStops.length'))
+ }
+})
+
 test('a quick Shift+N at the edge returns to the same row and camera as a painted jump',()=>{
  const stops=[]
  for(const wait of [false,true]){

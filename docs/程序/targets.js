@@ -481,13 +481,13 @@ $('outside').onclick=()=>{
  clearNote();viewChanged()
 }
 function startTarget(first){
- const sc=fit*locateScale()
+ const level=locateScale(),sc=fit*level
  if(first){
   // Start at the opening stroke of a new lesson, not its middle.
   const [i,j]=runsIn(0,0,w,h)[0]
   showTarget([i,Math.min(j,i+targetWidth(sc)-1)])
  }else showTarget(focus?fitTarget(focus,targetWidth(sc),focus):closestTarget(sc))
- z=Math.max(1,sc/fit)
+ z=level
 }
 function locate(){
  if(op||touches.size||navigating!==null)return
@@ -506,16 +506,19 @@ function locate(){
  if(tool>=3)tool=0
  clearNote()
  if(advance){
-  const sc=fit*locateScale()
+  // Keep the chosen zoom verbatim. Multiplying by fit and dividing it
+  // back can change 1.6 to 1.6000000000000003, making the back button
+  // mistake a stationary viewport for a resize and crop the old frame.
+  const level=locateScale()
   const plan=nextTarget()
   if(!plan.only){
    skippedStops.push({...currentStop(),tool,cx,cy,z,X,Y,anchored})
    if(skippedStops.length>300)skippedStops.shift()
   }
-  showTarget(plan.next,Math.abs(sc-z*fit)<1e-6)
+  showTarget(plan.next,Math.abs(level-z)*fit<1e-6)
   boardNote(plan.reason+' · '+(Math.floor(focus[0]/w)+1)+' 行 '+(focus[0]%w+1)+' 列')
   advanceTour(plan,false)
-  z=Math.max(1,sc/fit)
+  z=level
  }else startTarget(start)
  ui();rememberView()
 }
