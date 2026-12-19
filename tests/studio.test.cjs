@@ -2127,6 +2127,28 @@ test('N right after zoom skips only the part of a long row that fits the new vie
  assert.equal(Math.floor(JSON.parse(paths[0][0])[0][0]/128),120)
 })
 
+test('a fractional zoom returns to the exact clipped row with either the slider or keep-current preference',()=>{
+ for(const keep of [false,true]){
+  const run=guidedStudio()
+  run(`
+   pixel=true;ui=()=>{updateLesson();draw()}
+   $('work').getBoundingClientRect=()=>({width:375,height:403})
+   bounds();sampleColor(96*w+1);paint()
+   selectZoom(1.6);$('applyZoom').click();paint()
+  `)
+  if(keep)run('selectZoom(0);$("applyZoom").click();paint()')
+  run(`
+   const first=focus,view=JSON.stringify(camera()),next=tour.next.join()
+   press("n");paint()
+  `)
+  assert.ok(run('first.join()===[96*w+2,96*w+93].join()&&focus.join()===next'))
+  assert.ok(run('returnFrame(skippedStops.at(-1))===first'))
+  run(keep?'press("n",{shiftKey:true});paint()':'$("previousSpot").click();paint()')
+  assert.ok(run('focus===first&&tour.next.join()===next&&JSON.stringify(camera())===view&&z===1.6'))
+  assert.ok(run('!filled[1]&&!skippedStops.length'))
+ }
+})
+
 test('a quick Shift+N at the edge returns to the same row and camera as a painted jump',()=>{
  const stops=[]
  for(const wait of [false,true]){
@@ -2337,6 +2359,51 @@ test('normal and blue arrows leave the last nearby beads clear even outside Q',(
  assert.ok(run('check()===1&&lines[0][1][0]>L+18*scale'))
  run('m.fill(0)')
  assert.ok(run('check()===2&&check(true)===2'))
+})
+
+test('a dense row can point from its clear side or use a small opening without covering a bead',()=>{
+ const run=pattern(Array(32).fill('#'.repeat(32)))
+ run(`
+  L=T=24;X=Y=176;scale=4;spotlight=false;hover=-1
+  const here=16*w+16
+  focus=[here,here]
+  const paths=[],g={save(){},restore(){},beginPath(){paths.length=0},stroke(){},
+   moveTo(x,y){paths.push([[x,y]])},lineTo(x,y){paths.at(-1).push([x,y])}}
+  function inspect(){
+   recalc();drawTargetTicks(g,[here+w,here+w])
+   return paths.length===1&&paths[0][1][0]>L+17*scale
+  }
+  for(let row=0;row<h;row++)m.fill(1,row*w+17,(row+1)*w)
+ `)
+ assert.ok(run('inspect()&&!fewMatches()&&g.lineWidth===2'))
+ // The last hand-placed bead sits on the only clear side. Find a
+ // second opening beyond the pointer without covering the left side.
+ run('hover=here+3;const tip=L+(hover%w+1)*scale')
+ assert.ok(run('inspect()&&paths[0][1][0]-g.lineWidth>tip'))
+ run('hover=-1;m.fill(0);scale=3;for(let y=15;y<=17;y++)m.fill(1,y*w+17,y*w+20)')
+ assert.ok(run('inspect()&&g.lineWidth===1.5'))
+ assert.ok(run('paths[0].every(([x,y])=>x-1.5>=L+17*scale&&x+1.5<=L+20*scale&&y-1.5>=T+15*scale&&y+1.5<=T+18*scale)'))
+})
+
+test('a blue arrow never points through the green frame to reach an adjacent row',()=>{
+ const run=pattern(Array(32).fill('#'.repeat(32)))
+ run(`
+  L=T=24;X=Y=176;scale=4;hover=-1
+  const here=16*w+16,below=here+w,lines=[]
+  focus=[here,here]
+  const g={save(){},restore(){},beginPath(){lines.length=0},stroke(){},
+   moveTo(x,y){lines.push([[x,y]])},lineTo(x,y){lines.at(-1).push([x,y])}}
+  m.fill(1,0,16*w);recalc()
+  function peek(){
+   drawTargetTicks(g,focus,[below,below])
+   return lines.map(a=>a[1])
+  }
+ `)
+ assert.ok(run('peek().length>0&&peek().every(([,y])=>y>=T+17*scale)&&g.strokeStyle===previewBlue'))
+ run('spotlight=true')
+ assert.ok(run('peek().every(([,y])=>y>=T+17*scale)'))
+ run('m.fill(1,18*w);recalc()')
+ assert.ok(run('peek().length===1&&peek()[0][1]>T+18*scale'))
 })
 
 test('Q arrows avoid all unfinished cells, leave room for the mint edge, and return when a gap opens',()=>{

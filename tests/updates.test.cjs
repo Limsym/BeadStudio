@@ -72,7 +72,8 @@ function articleTree(start){
    for(const [,attrs,body] of rows.matchAll(/<li data-brief([^>]*)>([\s\S]*?)<\/li>/g)){
     const keep=attrs.startsWith('="keep"')
     const topic=attrs.match(/data-topic="([^"]+)"/)?.[1]
-    items.push({keep,dataset:{brief:keep?'keep':'',topic},parentElement,closest:()=>article,
+    const priority=attrs.match(/data-priority="([^"]+)"/)?.[1]
+    items.push({keep,dataset:{brief:keep?'keep':'',topic,priority},parentElement,closest:()=>article,
      cloneNode:()=>({body,practice:body.includes('id="tryPractice"')?{}:null,fish:body.includes('id="tryFish"')?{}:null})})
    }
   }
@@ -375,6 +376,35 @@ test('after-stroke cues lead into the edge shortcut, without repeating an older 
   n.allUpdates.onclick()
   assert.deepEqual(n.releaseList.children,articles)
   assert.match(releases.find(([,id])=>id==='2026122008')[2],/体验改进[\s\S]*两格[\s\S]*高光.*PNG[\s\S]*Bug 修复[\s\S]*换色后/)
+  page.popup.close()
+  assert.equal(launch({articles,local}).opens(),0)
+ }
+})
+
+test('the scale fix keeps the most useful unread controls first and never repeats a read tutorial',()=>{
+ const articles=articleTree('2026122009')
+ for(const [seen,extra] of [
+  [null,[/小鱼练习取色和查漏/,/一键拼好绿框/]],
+  ['2026122001',[/小鱼练习取色和查漏/,/落豆后/]],
+  ['2026122007',[/落豆后/,/把贴边的框/]],
+  ['2026122008',[]]
+ ]){
+  const local=storage()
+  if(seen)local.setItem(key,seen)
+  const page=launch({articles,local}),n=page.nodes
+  const groups=n.releaseList.children[0].children
+  const headings=groups.filter(e=>e.tag==='h3').map(e=>e.textContent)
+  assert.deepEqual(headings,[...(extra.length?['新功能']:[]),'体验改进','Bug 修复'])
+  const tips=groups.filter(e=>e.tag==='ul').flatMap(e=>e.children.map(li=>li.body))
+  assert.equal(tips.length,extra.length+2)
+  extra.forEach((match,i)=>assert.match(tips[i],match))
+  assert.match(tips.at(-2),/绿框或黄框.*蓝线.*箭头/)
+  assert.match(tips.at(-1),/1\.6×.*Shift.*原来的视野和框选范围/)
+  assert.equal(!!n.tryFish,!seen||seen<'2026122007')
+  assert.equal(!!n.tryPractice,!seen)
+  n.allUpdates.onclick()
+  assert.deepEqual(n.releaseList.children,articles)
+  assert.ok(n.tryFish&&n.tryPractice)
   page.popup.close()
   assert.equal(launch({articles,local}).opens(),0)
  }

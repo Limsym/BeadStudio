@@ -316,18 +316,36 @@ function clearTick(x,y,rx,ry,avoid){
  }
  return true
 }
-function tickLayout(left,right,y,near,avoid,allowSingle){
- // Keep the pair close together. When checking a colour or finishing
- // its last few beads, a single clear arrow beats covering a stray bead.
- let one
- for(const gap of spotlight?[near,12,18]:[near,9,12,15])for(const vertical of [false,true]){
-  const sides=[-1,1].map(sign=>vertical?
-   clearTick((left+right)/2,y+sign*(scale/2+gap+2),6,4,avoid):
-   clearTick((sign===1?right:left)+sign*(gap+2),y,4,6,avoid))
-  if(sides[0]&&sides[1])return {sides,vertical,gap}
-  if(allowSingle&&!one&&sides.some(Boolean))one={sides,vertical,gap}
+// A blue arrow should point straight at the preview, without the green
+// frame between the tip and the new row. Both axes include its outline.
+function crossesFrame(x,y,toX,toY){
+ const [a,b]=focus,s=scale,top=T+Math.floor(a/w)*s,edge=Math.min(1,s*.45)
+ return Math.min(x,toX)<=L+(b%w+1)*s+edge&&Math.max(x,toX)>=L+a%w*s-edge&&
+  Math.min(y,toY)<=top+s+edge&&Math.max(y,toY)>=top-edge
+}
+function tickLayout(left,right,y,near,avoid,preview,underPointer){
+ // Prefer a pair. If only one side is clear, point from that side
+ // instead of hiding nearby beads under the second arrow.
+ const mid=(left+right)/2
+ const fits=(x,v,rx,ry)=>(!preview||!crossesFrame(x,v,mid,y))&&clearTick(x,v,rx,ry,avoid)
+ // Only try a smaller chevron if neither side has room at full size.
+ for(const size of [4,3]){
+  const gaps=size===3?[4,7,10,14,18]:spotlight?[near,12,18]:[near,9,12,15]
+  let one
+  for(const gap of gaps)for(const vertical of [false,true]){
+   const offset=gap+size/2
+   const sides=[-1,1].map(sign=>vertical?
+    fits(mid,y+sign*(scale/2+offset),size*1.5,size):
+    fits((sign===1?right:left)+sign*offset,y,size,size*1.5))
+   if(sides[0]&&sides[1])return {sides,vertical,gap,size}
+   // A pair can drop the obstructed side without moving. A lone arrow
+   // needs a different opening if the last stroke ended on top of it.
+   if(!one&&sides.some(Boolean)&&!underPointer(sides[0]?-1:1,vertical,gap,size)){
+    one={sides,vertical,gap,size}
+   }
+  }
+  if(one)return one
  }
- return one
 }
 // Only one pair of chevrons. While previewing, point at the blue line
 // and leave the current frame clear. No pointer is drawn in a preview.
@@ -335,9 +353,16 @@ function drawTargetTicks(g,next,preview){
  const [i,j]=preview||focus,s=scale,row=Math.floor(i/w),pointer=preview?-1:hover
  if((j-i+1)*s>44||pointer>=i&&pointer<=j)return
  const left=L+i%w*s,right=L+(j%w+1)*s,y=T+(row+.5)*s
+ const mx=L+(pointer%w+.5)*s,my=T+(Math.floor(pointer/w)+.5)*s,margin=s/2+2
+ function underPointer(sign,vertical,gap,size){
+  if(pointer<0)return false
+  const offset=gap+size/2
+  if(vertical)return Math.abs(mx-(left+right)/2)<size*1.5+margin&&Math.abs(my-y-sign*(s/2+offset))<size+margin
+  return Math.abs(mx-(sign===1?right:left)-sign*offset)<size+margin&&Math.abs(my-y)<size*1.5+margin
+ }
  let gap=Math.max(5,s+2.5),vertical=false,sides
  const sparse=spotlight||tool===0&&fewMatches()
- const layout=spotlight||tool===0?tickLayout(left,right,y,gap,next,sparse):null
+ const layout=spotlight||tool===0?tickLayout(left,right,y,gap,next,preview,underPointer):null
  if(layout){
   ;({gap,vertical,sides}=layout)
  }else if(sparse)return
@@ -345,7 +370,8 @@ function drawTargetTicks(g,next,preview){
   const [a,b]=next,dy=Math.abs(Math.floor(a/w)-row)*s
   const distance=Math.max(a%w-j%w-1,i%w-b%w-1)*s
   const overhang=Math.max(i%w-a%w,b%w-j%w)*s
-  if(dy<6+s/2&&distance<gap+6&&overhang>gap-2){
+  if(preview&&!dy&&distance<=gap+1)vertical=true
+  else if(dy<6+s/2&&distance<gap+6&&overhang>gap-2){
    // Widen the pair slightly. For a longer neighbouring run, point from
    // above and below instead of pulling both arrows far from the frame.
    vertical=overhang>10
@@ -354,7 +380,7 @@ function drawTargetTicks(g,next,preview){
  }
  // A finished stroke leaves the pointer very close to the next row.
  // Keep guiding until it reaches that row, clearing only the obstructed side.
- const mx=L+(pointer%w+.5)*s,my=T+(Math.floor(pointer/w)+.5)*s,margin=s/2+2
+ const size=layout?.size||(tool===0?3:4)
  g.save();g.beginPath()
  if(pointer>=0){
   const distance=Math.hypot(Math.max(0,left-mx,mx-right),my-y)
@@ -363,19 +389,20 @@ function drawTargetTicks(g,next,preview){
  }
  for(const sign of [-1,1]){
   if(sides&&!sides[sign<0?0:1])continue
+  if(underPointer(sign,vertical,gap,size))continue
   if(vertical){
    const x=(left+right)/2,v=y+sign*(s/2+gap)
-   if(pointer>=0&&Math.abs(mx-x)<6+margin&&Math.abs(my-v-sign*2)<4+margin)continue
-   g.moveTo(x-4,v+sign*4);g.lineTo(x,v);g.lineTo(x+4,v+sign*4)
+   if(!layout&&preview&&crossesFrame(x,v,x,y))continue
+   g.moveTo(x-size,v+sign*size);g.lineTo(x,v);g.lineTo(x+size,v+sign*size)
   }else{
    const x=(sign===1?right:left)+sign*gap
-   if(pointer>=0&&Math.abs(mx-x-sign*2)<4+margin&&Math.abs(my-y)<6+margin)continue
-   g.moveTo(x+sign*4,y-4);g.lineTo(x,y);g.lineTo(x+sign*4,y+4)
+   if(!layout&&preview&&crossesFrame(x,y,(left+right)/2,y))continue
+   g.moveTo(x+sign*size,y-size);g.lineTo(x,y);g.lineTo(x+sign*size,y+size)
   }
  }
  g.lineJoin=g.lineCap='round'
- g.strokeStyle=spotlight&&!preview?'#402906':'white';g.lineWidth=4;g.stroke()
- g.strokeStyle=preview?previewBlue:spotlight?'#ffcf43':'#05665a';g.lineWidth=2;g.stroke()
+ g.strokeStyle=spotlight&&!preview?'#402906':'white';g.lineWidth=size;g.stroke()
+ g.strokeStyle=preview?previewBlue:spotlight?'#ffcf43':'#05665a';g.lineWidth=size/2;g.stroke()
  g.restore()
 }
 
