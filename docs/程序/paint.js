@@ -105,11 +105,9 @@ function paint(){
  paintedTarget=paintedRegion=null
  raf=0;if(!w||!X)return
  cvs.style.cursor=canvasCursor()
- scale=z*fit;let S=scale,a=mode>=2&&S>=16?30:0
- let clamp=(v,W,n)=>W-2*a>=n*S?n/2:Math.max((W/2-a-6)/S,Math.min(n-(W/2-a-6)/S,v))
- cx=clamp(cx,X,w);cy=clamp(cy,Y,h);L=X/2-cx*S;T=Y/2-cy*S
+ const a=positionBoard(),S=scale
  if(!$('outside').hidden)$('outside').hidden=true
- if(mode===3&&!op)syncVisibleTarget()
+ if(mode===3&&!op&&!pinch)syncVisibleTarget()
  drawMap(a)
  paintInspection()
  const guiding=mode===3&&guide&&steps[st]!==filled[st]

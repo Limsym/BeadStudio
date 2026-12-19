@@ -128,16 +128,20 @@ function touchPair(){
 function startPinch(){
  rollback()
  const p=touchPair(),s=z*fit
- pinch={...p,s,xCell:cx+(p.x-X/2)/s,yCell:cy+(p.y-Y/2)/s}
+ if(pinch?.pan)clearTarget()
+ pinch={...p,s,from:camera(),xCell:cx+(p.x-X/2)/s,yCell:cy+(p.y-Y/2)/s}
  hover=-1
 }
 function movePinch(){
  const p=touchPair()
- z=Math.max(1,Math.min(54,pinch.s*p.distance/pinch.distance)/fit)
+ z=boundedZoom(pinch.s/fit*p.distance/pinch.distance)
+ anchored=z>1
  cx=pinch.xCell-(p.x-X/2)/(z*fit)
  cy=pinch.yCell-(p.y-Y/2)/(z*fit)
- clearTarget()
- status();draw()
+ // Pointer events arrive one finger at a time. Only the final midpoint
+ // distinguishes a deliberate pan from a zoom about the same bead.
+ pinch.pan=Math.hypot(p.x-pinch.x,p.y-pinch.y)>8
+ positionBoard();status();draw()
 }
 function beginStroke(e){
  if(navigating!==null)return
@@ -210,7 +214,11 @@ function moveStroke(e){
 function endStroke(e){
  if(touches.delete(e.pointerId)&&pinch){
   if(touches.size>=2)startPinch()
-  else if(!touches.size){pinch=null;viewChanged()}
+  else if(!touches.size){
+   if(pinch.pan)clearTarget()
+   if(z===1&&pinch.from.zoom>1)detailView=pinch.from
+   pinch=null;viewChanged()
+  }
   return
  }
  if(!op||op.id!==e.pointerId)return
@@ -247,6 +255,7 @@ function endStroke(e){
   if(a.moved||Math.hypot(e.offsetX-a.x,e.offsetY-a.y)>12||visibleCellAt(e.offsetX,e.offsetY)<0){
    hover=-1;draw();return
   }
+  anchored=false
   z=30/fit;cx=a.i%w+.5;cy=Math.floor(a.i/w)+.5
   clearTarget();viewChanged();return
  }
@@ -325,6 +334,7 @@ let navigating=null
 function moveMap(e){
  if(navigating!==e.pointerId||op||touches.size)return
  const rect=$('map').getBoundingClientRect()
+ anchored=false
  cx=w*Math.max(0,Math.min(1,(e.clientX-rect.left)/rect.width))
  cy=h*Math.max(0,Math.min(1,(e.clientY-rect.top)/rect.height))
  clearTarget();viewChanged()

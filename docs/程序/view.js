@@ -1,5 +1,5 @@
 // Keep the drawing camera independent of the full-size reference and demo.
-let drawingView=null, detailView=null, viewTimer=0
+let drawingView=null,detailView=null,viewTimer=0,anchored=false
 let expanded=false
 // Move the real save indicator, including its warning state and click action.
 // Focus mode is temporary and never changes a work's saved preferences.
@@ -63,6 +63,7 @@ $('applyZoom').onclick=()=>{
  if(mode>=2&&locateZoom){
   if(z>1&&locateZoom===1)detailView=camera()
   z=locateScale()
+  anchored=false
   if(focus){
    cx=focus[0]%w+(focus[1]-focus[0]+1)/2
    cy=Math.floor(focus[0]/w)+.5
@@ -74,7 +75,7 @@ $('applyZoom').onclick=()=>{
 }
 zoomLabel()
 function camera(){
- return {x:cx,y:cy,zoom:z,cell:z>1?z*fit:0}
+ return {x:cx,y:cy,zoom:z,cell:z>1?z*fit:0,anchored:anchored&&z>1||undefined}
 }
 function applyCamera(view){
  const valid=view&&Number.isFinite(view.x)&&Number.isFinite(view.y)&&
@@ -83,6 +84,7 @@ function applyCamera(view){
  // Existing snapshots stored only the cell size in CSS pixels.
  const ratio=valid&&Number.isFinite(view.zoom)?view.zoom:view?.cell/fit
  z=valid?Math.max(1,Math.min(54/fit,ratio)):1
+ anchored=z>1&&view.anchored===true
  cx=z===1?w/2:view.x
  cy=z===1?h/2:view.y
  hover=-1
@@ -154,8 +156,8 @@ function commitView(){
 }
 window.addEventListener('pagehide',commitView)
 document.addEventListener('visibilitychange',()=>{if(document.hidden)commitView()})
-function viewChanged(){
- hover=-1
+function viewChanged(index=-1){
+ hover=index
  updateLesson()
  draw()
  status()
@@ -177,13 +179,35 @@ function bounds(refresh=true){
   revealInList($('colors'),$('colors').querySelector('.on'))
  }
 }
-function zoom(f,x=X/2,y=Y/2){
- const old=z
- z=Math.max(1,Math.min(Math.max(1,54/fit),z*f))
- if(z===1&&old>1)detailView={x:cx,y:cy,zoom:old,cell:old*fit}
+// Wheel and pinch zoom should keep one bead under the pointer, even when
+// one axis of the picture still fits. Allow at most the original full-view
+// margin on either side. Guided jumps still centre the shorter axis.
+function positionBoard(){
+ scale=z*fit
+ const inset=mode>=2&&scale>=16?30:0
+ function limit(v,span,n){
+  if(z===1||!anchored&&span-2*inset>=n*scale)return n/2
+  const half=Math.max(0,(span/2-inset-6)/scale)
+  const low=anchored?Math.min(half,n/(2*z)):half
+  return Math.max(low,Math.min(n-low,v))
+ }
+ cx=limit(cx,X,w);cy=limit(cy,Y,h)
+ L=X/2-cx*scale;T=Y/2-cy*scale
+ return inset
+}
+function boundedZoom(value){
+ return value<=1+1e-8?1:Math.min(Math.max(1,54/fit),value)
+}
+function zoom(f,x,y){
+ const old=z,atPointer=x!=null&&y!=null
+ const next=boundedZoom(z*f)
+ if(next===1&&old>1)detailView=camera()
+ z=next
+ anchored=z>1&&(anchored||atPointer)
  const q=(1/old-1/z)/fit
- cx+=(x-X/2)*q;cy+=(y-Y/2)*q
- viewChanged()
+ if(atPointer){cx+=(x-X/2)*q;cy+=(y-Y/2)*q}
+ positionBoard()
+ viewChanged(atPointer&&mode>=2?cell(x,y):-1)
 }
 function cell(x,y){
  let u=Math.floor((x-L)/scale),v=Math.floor((y-T)/scale)

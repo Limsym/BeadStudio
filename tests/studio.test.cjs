@@ -527,6 +527,51 @@ test('locate accepts fit, presets, custom magnification and the current scale',(
  assert.ok(run('Math.abs(z-previousZoom)<.0001'))
 })
 
+test('a wheel zoom holds the left eyelash through letterboxing, immediate pick, overview and reload',()=>{
+ const run=studio()
+ run(`
+  $('work').getBoundingClientRect=()=>({width:740,height:604});bounds()
+  stage(5);setMode(3);chooseTool(1);home();positionBoard()
+  const eye=51*w+31,x=L+31.5*scale,y=T+51.5*scale
+ `)
+ for(let n=0;n<10;n++){
+  run('zoom(1.19,x,y);positionBoard()')
+  assert.ok(run('cell(x,y)===eye&&hover===eye&&Math.abs(L+31.5*scale-x)<1e-6&&Math.abs(T+51.5*scale-y)<1e-6'))
+ }
+ run('window.onkeydown({key:"i",target:{matches:()=>false},preventDefault(){}})')
+ assert.ok(run('P[sel][0]==="A1"&&tool===0&&!m.some(Boolean)'))
+ run('toggleOverview();positionBoard()')
+ assert.ok(run('z===1&&cx===w/2&&cy===h/2'))
+ run('toggleOverview();positionBoard();const state=snapshot();load(1,state);positionBoard()')
+ assert.ok(run('anchored&&cell(x,y)===eye'))
+ run('for(let n=0;n<10;n++)zoom(1/1.19,x,y)')
+ assert.ok(run('!anchored&&z===1&&cx===w/2&&cy===h/2'))
+})
+
+test('a centred pinch retains the visited route, while two-finger pan starts a new search',()=>{
+ const run=studio()
+ run(`
+  $('work').getBoundingClientRect=()=>({width:740,height:604});bounds()
+  locateZoom=1;locate();positionBoard();locate();positionBoard()
+  const first=focus[0],x=L+(first%w+.5)*scale,y=T+(Math.floor(first/w)+.5)*scale
+  function gesture(before,after,move=0){
+   beginStroke(pointer(1,x-before,y));beginStroke(pointer(2,x+before,y))
+   moveStroke(pointer(1,x-after+move,y));positionBoard()
+   moveStroke(pointer(2,x+after+move,y));positionBoard()
+   endStroke(pointer(1,x-after+move,y));endStroke(pointer(2,x+after+move,y))
+   positionBoard()
+  }
+  gesture(20,36);syncVisibleTarget()
+ `)
+ assert.ok(run('focus[0]===first&&cell(x,y)===first&&skippedStops.length===1&&Math.abs(z-1.8)<1e-6'))
+ run('gesture(36,20)')
+ assert.ok(run('z===1&&cx===w/2&&cy===h/2&&Math.abs(detailView.zoom-1.8)<1e-6'))
+ run('toggleOverview();positionBoard()')
+ assert.ok(run('cell(x,y)===first&&skippedStops.length===1'))
+ run('gesture(36,36,36)')
+ assert.ok(run('!focus&&!skippedStops.length&&!touches.size&&!op&&!m.some(Boolean)'))
+})
+
 test('pointer inspection coalesces events without redrawing the artwork',()=>{
  const run=studio()
  run(`

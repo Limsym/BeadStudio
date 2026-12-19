@@ -117,7 +117,7 @@ function regionAt(i){
  return fillCache={layer:o,mask,ids,left,right,top,bottom,color:d[i]}
 }
 function activeRegion(){
- if(mode!==3||tool!==2||space||op?.pan)return null
+ if(mode!==3||tool!==2||space||op?.pan||pinch)return null
  if(op)return op.region?.mask[hover]?op.region:null
  return guide?regionAt(hover>=0?hover:focus?.[0]):null
 }
@@ -361,6 +361,7 @@ function showTarget(target,keepView=false){
   const x1=X/2+(i%w-cx)*s,x2=X/2+(j%w+1-cx)*s,top=Y/2+(y-cy)*s
   if(x1>=pad&&x2<=X-pad&&top>=pad&&top+s<=Y-pad)return
  }
+ anchored=false
  cx=i%w+(j-i+1)/2
  cy=y+.5
 }
@@ -379,7 +380,7 @@ function previousSpot(){
  const target=returnFrame(stop)
  tour=outsideTarget=splitFrame=null
  if(sameViewport(stop)){
-  cx=stop.cx;cy=stop.cy;focus=target;hover=-1
+  cx=stop.cx;cy=stop.cy;anchored=stop.anchored;focus=target;hover=-1
  }else showTarget(target,true)
  restoreSequence(stop)
  if(tour&&target!==stop.focus)tour.seen.fill(0,stop.focus[0],stop.focus[1]+1)
@@ -421,7 +422,7 @@ function locate(){
   const sc=fit*locateScale()
   const plan=nextTarget()
   if(!plan.only){
-   skippedStops.push({...currentStop(),tool,cx,cy,z,X,Y})
+   skippedStops.push({...currentStop(),tool,cx,cy,z,X,Y,anchored})
    if(skippedStops.length>300)skippedStops.shift()
   }
   showTarget(plan.next,Math.abs(sc-z*fit)<1e-6)
