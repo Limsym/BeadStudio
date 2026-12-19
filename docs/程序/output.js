@@ -21,11 +21,36 @@ function chart(s){
  label(x+51,y,P[c][0]+'  '+P[c][1]+'  × '+(s?nums[s][c]:d.reduce((n,v)=>n+(v===c),0)),21)})
  return a
 }
-function result(which,through=N){
- let S=16,a=make(w*S,h*S),g=a.getContext('2d')
- g.fillStyle=which?'#f7f4ea':'#776461';g.fillRect(0,0,a.width,a.height)
- finalGrid.forEach((c,i)=>{if(which)c=topAt(i,through,true);if(c===255)return;let u=i%w*S,v=Math.floor(i/w)*S;if(pixel){g.fillStyle=css[c];g.fillRect(u,v,S,S)}else g.drawImage(beads[c],u,v,S,S)})
- return a
+let exportSprites
+function result(placed,through=N){
+ const s=16,canvas=make(w*s,h*s),g=canvas.getContext('2d')
+ const grid=placed?finalGrid.map((_,i)=>topAt(i,through,true)):finalGrid
+ g.fillStyle='#f7f4ea';g.fillRect(0,0,canvas.width,canvas.height)
+ if(pixel){
+  const small=make(w,h),layer=small.getContext('2d'),data=layer.createImageData(w,h)
+  grid.forEach((c,i)=>{
+   if(c===255)return
+   const k=i*4,rgb=paletteRGB[c]
+   data.data[k]=rgb[0];data.data[k+1]=rgb[1];data.data[k+2]=rgb[2];data.data[k+3]=255
+  })
+  layer.putImageData(data,0,0)
+  g.imageSmoothingEnabled=false
+  g.drawImage(small,0,0,canvas.width,canvas.height)
+ }else{
+  if(exportSprites?.beads!==beads){
+   const stamps=P.map((_,c)=>{
+    const a=make(s,s)
+    drawBead(a.getContext('2d'),c,0,0,s)
+    return a
+   })
+   exportSprites={beads,stamps}
+  }
+  drawGaps(g,grid,0,0,s)
+  grid.forEach((c,i)=>{
+   if(c!==255)g.drawImage(exportSprites.stamps[c],i%w*s,Math.floor(i/w)*s)
+  })
+ }
+ return canvas
 }
 function download(url,file){let el=document.createElement('a');el.href=url;el.download=file;el.click();$('modal').close()}
 function savePng(canvas,name){
@@ -44,25 +69,40 @@ function output(s){
 
 // Use exactly the same composite for viewing and exporting. The timeline is
 // independent of the drawing layer, camera, tools and undo history.
-function updateReview(){
- const layer=+$('through').value
- const count=filled.slice(1,layer+1).reduce((a,b)=>a+b,0)
- $('earlier').disabled=layer<=1
- $('later').disabled=layer>=N
- $('viewStats').textContent=w+' × '+h+'　·　'+fmt(count)+' 颗　·　'+(pixel?'方块像素':'拼豆')
- $('viewLayer').textContent='叠加至 '+pad(layer)+' / '+pad(N)+'　'+lessons[layer][0]
- $('through').setAttribute('aria-valuetext',$('viewLayer').textContent)
+let reviewStops=[],reviewFrame=0,displayedLayer=0
+function reviewLayer(){return reviewStops[+$('through').value-1]}
+function paintReview(){
+ reviewFrame=0
+ const layer=reviewLayer()
+ if(!layer||displayedLayer===layer)return
  const canvas=result(true,layer)
  canvas.setAttribute('aria-label',base+'，已拼至第 '+layer+' 层')
  canvas.classList.toggle('pixel',pixel)
  $('frame').replaceChildren(canvas)
- $('exportView').disabled=!count
+ displayedLayer=layer
+}
+function updateReview(){
+ const layer=reviewLayer(),count=filled.slice(1,layer+1).reduce((a,b)=>a+b,0)
+ const name='第 '+pad(layer)+' 层 · '+lessons[layer][0]
+ $('earlier').disabled=layer===reviewStops[0]
+ $('later').disabled=layer===reviewStops.at(-1)
+ $('viewStats').textContent=w+' × '+h+'　·　共 '+fmt(count)+' 颗　·　'+(pixel?'方块像素':'拼豆')
+ $('viewLayer').textContent=name
+ $('viewLayer').title=name
+ $('viewAdded').textContent='+'+fmt(filled[layer])+' 颗'
+ $('through').setAttribute('aria-valuetext',name+'，叠加后共 '+fmt(count)+' 颗')
+ if(!reviewFrame)reviewFrame=requestAnimationFrame(paintReview)
 }
 function openReview(){
  if(op||!filled.some(Boolean))return
- $('through').max=N
- $('through').value=filled.findLastIndex(n=>n>0)
+ // A layer with no placed beads would repeat the previous image.
+ reviewStops=filled.map((count,i)=>count?i:0).filter(Boolean)
+ displayedLayer=0
+ const single=reviewStops.length===1
+ $('through').max=reviewStops.length
+ $('through').value=reviewStops.length
  $('timeline').hidden=N===1
+ for(const id of ['earlier','later','through','viewAdded'])$(id).hidden=single
  $('viewTitle').textContent=base
  updateReview()
  $('viewer').showModal()
@@ -71,12 +111,24 @@ $('review').onclick=openReview
 $('earlier').onclick=()=>{$('through').stepDown();updateReview()}
 $('later').onclick=()=>{$('through').stepUp();updateReview()}
 $('through').oninput=updateReview
+$('viewer').onkeydown=e=>{
+ if(e.target===$('through')||e.altKey||e.ctrlKey||e.metaKey)return
+ if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight')return
+ e.preventDefault();$(e.key==='ArrowLeft'?'earlier':'later').click()
+}
 $('exportView').onclick=()=>{
- const layer=+$('through').value
+ // A scrub and a click can arrive within the same animation frame.
+ const layer=reviewLayer()
+ if(reviewFrame){cancelAnimationFrame(reviewFrame);paintReview()}
  savePng($('frame').firstChild,base+'-'+w+'-我的作品'+(layer<N?'-至第'+pad(layer)+'层':'')+styleSuffix())
 }
 $('resume').onclick=$('closeView').onclick=()=>$('viewer').close()
-$('viewer').onclose=()=>$('frame').replaceChildren()
+$('viewer').onclose=()=>{
+ if($('viewer').open)return
+ if(reviewFrame)cancelAnimationFrame(reviewFrame)
+ reviewFrame=displayedLayer=0;reviewStops=[]
+ $('frame').replaceChildren()
+}
 $('demo').onclick=()=>output(-2)
 $('packArt').onclick=()=>{
  if(online&&deferredArt.has(ART)){

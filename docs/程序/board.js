@@ -14,7 +14,7 @@ function styleChange(value,initial=false){
 $('round').onclick=()=>styleChange(false)
 $('square').onclick=()=>styleChange(true)
 styleChange(pixel,true)
-let ART,P,lessons,css,ink,hintInk,base,beads,N,workID
+let ART,P,lessons,css,paletteRGB,ink,hintInk,base,beads,N,workID
 const sizeID=b=>b.w+'x'+b.h, identity=a=>a.id+'@'+a.revision
 function selectWork(a){
  if(ART)commitView()
@@ -24,11 +24,12 @@ function selectWork(a){
  $('size').replaceChildren(...a.boards.map((b,j)=>new Option(b.w+' × '+b.h+'　'+(b.name||''),j)))
  ref.src=a.reference
  css=P.map(q=>'#'+q[2])
+ paletteRGB=css.map(c=>c.slice(1).match(/../g).map(v=>parseInt(v,16)))
  function labelInk(alpha){
   // Contrast against the actual composited hint, including its paper backing.
-  return P.map(q=>{
-   const rgb=q[2].match(/../g).map((v,i)=>{
-    let c=(parseInt(v,16)*alpha+[251,251,247][i]*(1-alpha))/255
+  return paletteRGB.map(q=>{
+   const rgb=q.map((v,i)=>{
+    let c=(v*alpha+[251,251,247][i]*(1-alpha))/255
     return c<=.04045?c/12.92:((c+.055)/1.055)**2.4
    })
    return .2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2]>.19?'#171e21':'#fff'
@@ -42,13 +43,35 @@ function selectWork(a){
  let index=ART.boards.findIndex(b=>sizeID(b)===entry.current)
  load(index<0?a.defaultSize:index);bounds()
 }
-function bead(c){
- const a=make(72,72),g=a.getContext('2d');if(pixel){g.fillStyle=c;g.fillRect(0,0,72,72);return a}g.translate(36,36)
- function ring(r,s,f){g.fillStyle=f;g.beginPath();g.arc(0,0,r,0,Math.PI*2);g.arc(0,0,s,0,Math.PI*2,true);g.fill('evenodd')}
- function shade(x,y,u,v,list){let z=g.createLinearGradient(x,y,u,v);list.forEach(([i,f])=>z.addColorStop(i,f));return z}
- ring(35,9,c);ring(35,10,shade(-20,-29,19,31,[[0,'#ffffff94'],[.12,'#ffffff19'],[.46,'#ffffff00'],[.82,'#0000000c'],[1,'#1f111380']]))
- ring(13,8,shade(-7,-10,9,11,[[0,'#1a101486'],[.58,'#31202044'],[1,'#ffffff85']]))
- ring(9,0,'#342c2cc2');return a
+const shadowRGB=[31,26,35]
+function drawBead(g,c,x,y,size){
+ // Draw once at the target sprite size so small beads keep a readable rim.
+ g.save()
+ g.translate(x+size/2,y+size/2);g.scale(size/72,size/72)
+ function disk(r,fill){g.fillStyle=fill;g.beginPath();g.arc(0,0,r,0,Math.PI*2);g.fill()}
+ function shade(x,y,u,v,stops){
+  const gradient=g.createLinearGradient(x,y,u,v)
+  for(const [pos,color] of stops)gradient.addColorStop(pos,color)
+  return gradient
+ }
+ function tone(amount){
+  return 'rgb('+paletteRGB[c].map((v,i)=>Math.round(v*amount+shadowRGB[i]*(1-amount))).join(',')+')'
+ }
+ disk(35.3,tone(.49))
+ disk(34,css[c])
+ disk(34,shade(-18,-29,18,30,[[0,'#ffffff8f'],[.2,'#ffffff19'],[.53,'#ffffff00'],[.78,'#2d101710'],[1,'#230e237f']]))
+ g.beginPath();g.arc(0,0,30,3.6,4.7)
+ g.lineCap='round';g.lineWidth=2;g.strokeStyle='#ffffff42';g.stroke()
+ disk(12,shade(-3,-10,3,11,[[0,'#20172f7a'],[.6,'#2c182623'],[1,'#ffffff8f']]))
+ disk(9,tone(.25))
+ disk(8,shade(0,-7,0,8,[[0,'#1717235f'],[1,'#ffffff10']]))
+ g.restore()
+}
+function bead(color,c){
+ const a=make(72,72),g=a.getContext('2d')
+ if(pixel){g.fillStyle=color;g.fillRect(0,0,72,72)}
+ else drawBead(g,c,0,0,72)
+ return a
 }
 
 let w,h,d,o,m,counts,nums,steps,filled,st,sel,mode=1,tool=0,solo=false,guide=true,historyBack=[],forward=[],key,snapshots={},X,Y,z,cx,cy,scale,L,T,fit,raf=0,hover=-1,focus=null,op=null,space=false,timer

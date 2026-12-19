@@ -110,9 +110,13 @@ section{flex:1;min-width:0}
 }
 #frame canvas{width:100%;height:100%;object-fit:contain}
 #frame .pixel{image-rendering:pixelated}
-#timeline label{display:grid;gap:4px;flex:1;min-width:0;text-align:center}
+#timeline label{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;flex:1;min-width:0;text-align:center}
+.viewStep{display:flex;align-items:baseline;justify-content:center;gap:10px}
+#viewAdded{white-space:nowrap;color:#a5e5d0;font-size:12px}
 #viewLayer{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-#through{width:100%;margin:0;cursor:pointer;accent-color:#83d3bc}
+#through{width:100%;height:26px;margin:0;cursor:pointer;accent-color:#83d3bc}
+#viewer :focus-visible{outline-color:#c3f5e5}
+#viewer #exportView:focus-visible{outline-color:#0b524c}
 #timeline button{font:25px/1 Arial;min-width:42px}
 #viewer #exportView{width:auto;flex:1;background:#a5e5d0;color:#103936}
 #viewer #exportView:hover{background:#c7f5e6}

@@ -7,7 +7,7 @@ const path=require('node:path')
 const {gunzipSync}=require('node:zlib')
 const preview=require('../docs/preview.json')
 const art=JSON.parse(gunzipSync(Buffer.from(Object.values(preview)[0],'base64')))
-const scripts=['board','targets','view','surface','paint','inspection','controls','library','web','backups','session'].map(name=>
+const scripts=['board','targets','view','surface','paint','inspection','controls','output','library','web','backups','session'].map(name=>
  fs.readFileSync(path.join(__dirname,'../docs/程序',name+'.js'),'utf8').replace(/\nbegin\(\)\s*$/,'')
 ).join('\n;\n')
 
@@ -19,9 +19,11 @@ function studio(index=1){
  function element(){
   const pixels=(w,h)=>({data:new Uint8ClampedArray(4*w*h)})
   const context={fillRect:noop,strokeRect:noop,clearRect:noop,setTransform:noop,drawImage:noop,fillText:noop,
-   save:noop,restore:noop,createImageData:pixels,getImageData:(x,y,w,h)=>pixels(w,h),putImageData:noop}
+   save:noop,restore:noop,beginPath:noop,rect:noop,clip:noop,createImageData:pixels,getImageData:(x,y,w,h)=>pixels(w,h),putImageData:noop}
   return {children:[],dataset:{},style:{setProperty:noop},classList:{toggle:noop},addEventListener:noop,setPointerCapture:noop,
-   append(...nodes){this.children.push(...nodes);this.lastChild=nodes.at(-1)},replaceChildren(){this.children=[]},
+   append(...nodes){this.children.push(...nodes);this.lastChild=nodes.at(-1);this.firstChild=this.children[0]},
+   replaceChildren(...nodes){this.children=[];this.append(...nodes)},
+   stepDown(){this.value=Math.max(1,+this.value-1)},stepUp(){this.value=Math.min(+this.max,+this.value+1)},
    setAttribute:noop,removeAttribute:noop,click(){if(!this.disabled)this.onclick?.()},before(node){this.previousSibling=node},
    showModal(){this.open=true},close(){this.open=false;this.onclose?.()},
    getBoundingClientRect:()=>({width:375,height:340}),querySelector:element,
@@ -39,7 +41,7 @@ function studio(index=1){
    }
    return nodes.get(id)
   }},
-  window:{addEventListener:noop},requestAnimationFrame:()=>1,setTimeout:()=>1,clearTimeout:noop,
+  window:{addEventListener:noop},requestAnimationFrame:()=>1,cancelAnimationFrame:noop,setTimeout:()=>1,clearTimeout:noop,
   localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)}
  })
  const run=code=>vm.runInContext(code,context)
@@ -119,7 +121,7 @@ test('small-scale and detailed drawing share the same visible layers, hints and 
  run('setMode(2)')
  assert.ok(run('tileAt(empty,false)===tile.ghost+layers[1][empty]&&tileAt(target,false)===tile.chart+sel'))
  run('setMode(1)')
- assert.ok(run('tileAt(target,false)===tile.demo+finalGrid[target]'))
+ assert.ok(run('tileAt(target,false)===tile.placed+finalGrid[target]'))
 })
 
 test('detail repaints snap adjacent cell borders to the very same device pixel',()=>{
@@ -128,13 +130,74 @@ test('detail repaints snap adjacent cell borders to the very same device pixel',
   devicePixelRatio=1.25;setMode(3);scale=17.35;L=.25;T=.35
   paintDetail(ctx,true,0,0,8,1)
   const boxes=[]
-  surface.g.fillRect=function(...args){if(this.fillStyle==='#fbfbf7')boxes.push(args)}
+  surface.g.clearRect=(...args)=>boxes.push(args)
   chooseTool(1);op={ids:[]}
   for(let i=0;i<8;i++)dab(i)
   paintDetail(ctx,true,0,0,8,1)
  `)
  assert.ok(run('boxes.length===8&&boxes.every((r,i)=>!i||Math.abs(r[0]-boxes[i-1][0]-boxes[i-1][2])<1e-8)'))
  assert.ok(run('boxes.every(r=>r.every(v=>Math.abs(v*devicePixelRatio-Math.round(v*devicePixelRatio))<1e-8))'))
+})
+
+test('shared shadows appear only between placed beads and clear on undo',()=>{
+ const run=studio()
+ run(`
+  const cells=new Int16Array(w*h).fill(tile.paper),cache={}
+  cells[0]=0;cells[1]=1;cells[w]=2;cells[w+1]=tile.hint+3
+  const alpha=(x,y)=>cache.gaps.data.data[4*(y*(w+1)+x)+3]
+  drawGaps(ctx,cells,0,0,16,cache)
+ `)
+ assert.ok(run('alpha(1,1)===0&&alpha(0,0)===255'))
+ for(const id of [3,255,128,3,-1]){
+  run('cells[w+1]='+id+';drawGaps(ctx,cells,0,0,16,cache,1,1,1,1)')
+  assert.equal(run('alpha(1,1)'),id===3?255:0)
+  assert.ok(run('alpha(0,0)===255&&alpha(2,2)===0'))
+ }
+})
+
+test('exports use the requested composite, excluding hints and future layers',()=>{
+ const run=studio(0)
+ run(`
+  drawBead=()=>{}
+  let seen
+  drawGaps=(_,cells)=>{seen=cells}
+  bulk(true);stage(3);bulk(true)
+  const changed=layers[3].findIndex((c,i)=>c!==255&&c!==layers[1][i])
+  const page=result(true,2)
+ `)
+ assert.ok(run('changed>=0&&seen[changed]===layers[1][changed]&&page.width===w*16&&page.height===h*16'))
+ assert.ok(run('result(true,3);seen[changed]===layers[3][changed]'))
+ assert.ok(run('result(false);seen.every((c,i)=>c===finalGrid[i])'))
+ run('rewind(historyBack,forward);rewind(historyBack,forward);result(true)')
+ assert.ok(run('seen.every(c=>c===255)'))
+})
+
+test('review skips blank layers and exports the newest step even before the next repaint',()=>{
+ const run=studio()
+ run(`
+  bulk(true);stage(3);bulk(true);stage(5);bulk(false)
+  const before=JSON.stringify(snapshot()),renders=[],frames=new Map()
+  let file,number=0
+  result=(placed,through)=>{renders.push(through);return Object.assign(make(5,5),{through})}
+  savePng=(canvas,name)=>{file={canvas,name}}
+  requestAnimationFrame=fn=>{frames.set(++number,fn);return number}
+  cancelAnimationFrame=id=>frames.delete(id)
+  openReview()
+ `)
+ assert.ok(run('reviewStops.join()==="1,3,5"&&reviewLayer()===5&&$("later").disabled'))
+ run('$("earlier").click();$("earlier").click();$("later").click()')
+ assert.ok(run('frames.size===1&&reviewLayer()===3&&$("viewLayer").textContent.includes(lessons[3][0])'))
+ run('$("exportView").click()')
+ assert.ok(run('frames.size===0&&renders.join()==="3"&&file.canvas.through===3&&file.name.includes("至第03层")'))
+ assert.ok(run('$("earlier").click();$("resume").click();!frames.size&&!$("frame").firstChild'))
+ assert.ok(run('before===JSON.stringify(snapshot())'))
+})
+
+test('reviewing only one non-empty layer shows the real layer name without a dead slider',()=>{
+ const run=studio(0)
+ run('stage(6);bulk(false);openReview()')
+ assert.ok(run('reviewLayer()===6&&$("through").hidden&&$("later").hidden&&$("earlier").hidden'))
+ assert.ok(run('$("viewLayer").textContent.includes(lessons[6][0])'))
 })
 
 test('first tap, drag, flood fill and undo match the standard board',()=>{

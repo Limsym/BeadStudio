@@ -1,8 +1,8 @@
 // The artwork format reserves at most 128 colours. Use the upper bits for
 // appearance, so a paint pass can compare the composite, not just this layer.
-const tile={placed:0,lower:128,hint:256,muted:384,chart:512,ghost:640,demo:768,paper:896}
+const tile={placed:0,lower:128,hint:256,muted:384,chart:512,ghost:640,paper:768}
 function tileAt(i,guiding){
- if(mode===1)return tile.demo+finalGrid[i]
+ if(mode===1)return tile.placed+finalGrid[i]
  const c=d[i]
  if(mode===2){
   if(c!==255)return tile.chart+c
@@ -25,18 +25,16 @@ function paintTile(g,id,x,y,s,labels,height=s){
   return
  }
  const tiny=s<5
- if(kind===tile.placed||kind===tile.lower||kind===tile.demo){
+ if(kind===tile.placed||kind===tile.lower){
   if(kind===tile.lower)g.globalAlpha=.38
-  if(pixel||tiny||kind===tile.lower&&!labels){
+  if(tiny&&!pixel&&kind===tile.placed){
+   // At four pixels keep one glint, a hole and translucent corners.
+   g.fillStyle=css[c];g.globalAlpha=.58;g.fillRect(x,y,4,4);g.globalAlpha=1
+   g.fillRect(x+1,y,2,4);g.fillRect(x,y+1,4,2)
+   g.fillStyle='#ffffff3d';g.fillRect(x+1,y,2,.65)
+   g.fillStyle='#160d2540';g.fillRect(x+1,y+1,2,2)
+  }else if(pixel||tiny||kind===tile.lower&&!labels){
    g.fillStyle=css[c];g.fillRect(x,y,s,height)
-   if(tiny&&!pixel&&kind!==tile.lower){
-    // A literal reduction of a bead to four pixels loses either its hole
-    // or the rim. Soften the corners and keep one glint above the hole.
-    g.fillStyle=kind===tile.demo?'#615256':'#fbfbf7';g.globalAlpha=.42
-    for(const dx of [0,3])for(const dy of [0,3])g.fillRect(x+dx,y+dy,1,1)
-    g.globalAlpha=1;g.fillStyle='#ffffff3d';g.fillRect(x+1,y,2,.65)
-    g.fillStyle='#160d2540';g.fillRect(x+1,y+1,2,2)
-   }
   }else g.drawImage(beads[c],x,y,s,height)
   g.globalAlpha=1
   return
@@ -58,16 +56,46 @@ function paintTile(g,id,x,y,s,labels,height=s){
  }
 }
 
+// One shadow sample per intersection, shared by the four surrounding beads.
+// Hints, empty cells and faded layers always leave the paper visible.
+function drawGaps(g,cells,x,y,s,cache={},left=0,top=0,right=w-1,bottom=h-1){
+ if(!cache.gaps){
+  const canvas=make(w+1,h+1),layer=canvas.getContext('2d')
+  cache.gaps={canvas,layer,data:layer.createImageData(w+1,h+1)}
+ }
+ const {canvas,layer,data}=cache.gaps,p=data.data
+ if(right>=left){
+  for(let row=top;row<=bottom+1;row++){
+   const a=Math.max(0,row-1)*w,b=Math.min(row,h-1)*w
+   for(let col=left;col<=right+1;col++){
+    const l=Math.max(0,col-1),r=Math.min(col,w-1),u=4*(row*(w+1)+col)
+    const A=paletteRGB[cells[a+l]],B=paletteRGB[cells[a+r]],C=paletteRGB[cells[b+l]],D=paletteRGB[cells[b+r]]
+    if(!A||!B||!C||!D){p[u+3]=0;continue}
+    for(let k=0;k<3;k++)p[u+k]=(A[k]+B[k]+C[k]+D[k])*.62/4+shadowRGB[k]*.38
+    p[u+3]=255
+   }
+  }
+  layer.putImageData(data,0,0,left,top,right-left+2,bottom-top+2)
+ }
+ g.save();g.imageSmoothingEnabled=false
+ g.beginPath();g.rect(x,y,w*s,h*s);g.clip()
+ g.drawImage(canvas,x-s/2,y-s/2,(w+1)*s,(h+1)*s)
+ g.restore()
+}
+
 // For a full board, draw each type of bead once, then copy its pixels.
 // All sprites come from the local palette. No artwork pixels are read back.
 let sheet=null
 function makeSheet(s){
  const stride=P.length*s
- const canvas=make(stride,8*s),g=canvas.getContext('2d',{willReadFrequently:true})
+ const canvas=make(stride,Object.keys(tile).length*s),g=canvas.getContext('2d',{willReadFrequently:true})
  for(const kind of Object.values(tile)){
   const y=kind/128*s
-  g.fillStyle=kind===tile.demo?'#615256':'#fbfbf7';g.fillRect(0,y,stride,s)
-  for(let c=0;c<P.length;c++)paintTile(g,kind+c,c*s,y,s,false)
+  if(kind!==tile.placed){g.fillStyle='#fbfbf7';g.fillRect(0,y,stride,s)}
+  for(let c=0;c<P.length;c++){
+   if(kind===tile.placed&&s>=5&&!pixel)drawBead(g,c,c*s,y,s)
+   else paintTile(g,kind+c,c*s,y,s,false)
+  }
  }
  const data=g.getImageData(0,0,stride,canvas.height).data
  return {beads,s,stride,pixels:new Uint32Array(data.buffer,data.byteOffset,data.length/4)}
@@ -102,6 +130,7 @@ function paintOverview(g,guiding){
   }
  }
  if(right>=0)surface.g.putImageData(surface.data,0,0,left*s,top*s,(right-left+1)*s,(bottom-top+1)*s)
+ if(!pixel&&mode!==2)drawGaps(g,cells,L,T,scale,surface,left,top,right,bottom)
  g.save()
  g.imageSmoothingEnabled=!pixel
  g.drawImage(surface.canvas,L,T,w*scale,h*scale)
@@ -124,17 +153,22 @@ function paintDetail(g,guiding,x1,y1,x2,y2){
   cells.fill(-1)
  }
  layer.font=g.font;layer.textAlign='center';layer.textBaseline='middle'
+ // Include neighbours just outside the viewport for the edge shadows.
+ x1=Math.max(0,x1-1);y1=Math.max(0,y1-1);x2=Math.min(w,x2+1);y2=Math.min(h,y2+1)
+ let left=w,top=h,right=-1,bottom=-1
  for(let y=y1;y<y2;y++)for(let x=x1;x<x2;x++){
   const i=y*w+x,id=tileAt(i,guiding)
   if(cells[i]===id)continue
   cells[i]=id
+  left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=y
   // Give both sides of a shared edge the same physical pixel, including
   // fractional display scaling. A repaint must not touch neighbouring cells.
   const l=Math.round((L+x*scale)*dpi)/dpi,t=Math.round((T+y*scale)*dpi)/dpi
   const width=Math.round((L+(x+1)*scale)*dpi)/dpi-l,height=Math.round((T+(y+1)*scale)*dpi)/dpi-t
-  layer.fillStyle=mode===1?'#615256':'#fbfbf7'
-  layer.fillRect(l,t,width,height)
+  if(id<tile.lower)layer.clearRect(l,t,width,height)
+  else{layer.fillStyle='#fbfbf7';layer.fillRect(l,t,width,height)}
   paintTile(layer,id,l,t,width,mode>=2,height)
  }
+ if(!pixel&&mode!==2)drawGaps(g,cells,L,T,scale,surface,left,top,right,bottom)
  g.save();g.setTransform(1,0,0,1,0,0);g.drawImage(canvas,0,0);g.restore()
 }
