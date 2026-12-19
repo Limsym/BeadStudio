@@ -45,6 +45,11 @@ function selectZoom(value){
 function locateScale(){
  return locateZoom?Math.max(1,Math.min(locateZoom,54/fit)):z
 }
+// A jump between full view and detail can crop a long row. Wait for
+// paint to confirm the visible portion before accepting shortcuts again.
+function invalidatePaintedView(){
+ paintedTarget=paintedRegion=shownAim=null
+}
 $('zoomPref').onclick=()=>{
  if(op)return
  const max=Math.max(1,Math.min(20,Math.floor(540/fit)/10))
@@ -68,6 +73,7 @@ $('applyZoom').onclick=()=>{
    cx=focus[0]%w+(focus[1]-focus[0]+1)/2
    cy=Math.floor(focus[0]/w)+.5
   }
+  invalidatePaintedView()
   viewChanged()
  }else if(mode===3)updateLesson()
  try{localStorage.setItem(zoomKey,String(locateZoom))}
@@ -103,7 +109,8 @@ function toggleOverview(){
  }else if(detailView){
   applyCamera(detailView)
   detailView=null
- }
+ }else return
+ invalidatePaintedView()
  ui();rememberView()
 }
 function setMode(next){
@@ -173,7 +180,7 @@ function bounds(refresh=true){
  X=r.width;Y=r.height
  let dpi=Math.min(2,devicePixelRatio||1)
  // Assigning canvas dimensions clears the pixels immediately, before RAF.
- paintedTarget=paintedRegion=shownAim=null
+ invalidatePaintedView()
  for(const surface of [cvs,$('overlay')]){
   surface.width=Math.round(X*dpi);surface.height=Math.round(Y*dpi)
   surface.getContext('2d').setTransform(dpi,0,0,dpi,0,0)
@@ -242,6 +249,7 @@ function zoom(f,x,y){
  anchored=z>1&&(anchored||atPointer)
  const q=(1/old-1/z)/fit
  if(atPointer){cx+=(x-X/2)*q;cy+=(y-Y/2)*q}
+ if(next!==old)invalidatePaintedView()
  positionBoard()
  viewChanged(atPointer&&mode>=2?cell(x,y):-1)
 }
