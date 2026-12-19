@@ -92,10 +92,36 @@ function restorePlan(value){
  verifyEntry(art,book.works[id])
  return {id,art,entry,before:{...before}}
 }
-function beadCount(saved){
+function bitCount(v){
  let count=0
- for(let v of decode(saved.placed))while(v){v&=v-1;count++}
+ while(v){v&=v-1;count++}
  return count
+}
+function beadCount(saved){
+ return decode(saved.placed).reduce((n,v)=>n+bitCount(v),0)
+}
+// Equal totals can hide different beads, including different layers at
+// the same position. Both snapshots have already passed verifyEntry.
+function compareProgress(local,saved){
+ const here=local&&decode(local.placed),incoming=decode(saved.placed)
+ let kept=0,lost=0,added=0
+ for(let i=0;i<incoming.length;i++){
+  const a=here?.[i]||0,b=incoming[i]
+  kept+=bitCount(a&b)
+  lost+=bitCount(a&~b)
+  added+=bitCount(b&~a)
+ }
+ return {local:kept+lost,saved:kept+added,lost,added}
+}
+function combineProgress(local,saved){
+ if(!local)return saved
+ const bits=decode(local.placed)
+ if(!bits.some(Boolean))return saved
+ const extra=decode(saved.placed)
+ for(let i=0;i<bits.length;i++)bits[i]|=extra[i]
+ // Keep the local layer and camera. Loading validates its suggested row
+ // against the new marks, so a filled target cannot be placed again.
+ return {...local,placed:encode(bits)}
 }
 function previewRestore(value){
  const plan=restorePlan(value)
@@ -105,42 +131,73 @@ function previewRestore(value){
  $('importMeta').textContent=(catalog.has(id)?'作品库已有此图':'将加入作品库')+' · '+art.lessons.length+' 层 · '+art.palette.length+' 色'
  $('importSizes').replaceChildren()
  $('importError').textContent=''
+ const choices=[]
+ function updateSelection(){
+  let lost=0,added=0,count=0
+  for(const item of choices)if(item.box.checked){
+   lost+=item.lost;added+=item.added;count++
+  }
+  const replace=$('confirmImport'),merge=$('mergeImport'),tip=$('importTip')
+  replace.disabled=!count
+  replace.textContent=lost?'用备份替换':'恢复所选进度'
+  replace.classList.toggle('replace',!!lost)
+  merge.hidden=!lost||!added
+  tip.classList.toggle('caution',!!lost)
+  if(lost)tip.textContent='替换会移除本地独有的 '+fmt(lost)+' 颗。'+
+   (added?'合并会保留它们，再补入备份中的 '+fmt(added)+' 颗。':'请先确认已备份当前进度。')
+  else if(choices.some(item=>item.lost))tip.textContent='有些拼豆只在本地，相关尺寸默认不勾选。'+
+   (choices.some(item=>item.lost&&item.added)?'勾选后可合并两边的进度。':'勾选后可用备份替换。')
+  else tip.textContent=count?'只替换勾选的尺寸，其他尺寸和作品保持不变。':'请选择要恢复的尺寸。'
+ }
  for(const [size,saved] of Object.entries(entry.boards)){
   const row=document.createElement('label'),title=document.createElement('span'),box=document.createElement('input')
   const old=document.createElement('span'),next=document.createElement('b')
+  const diff=compareProgress(before[size],saved)
+  choices.push({box,...diff})
   row.className='importLine'
-  box.type='checkbox';box.value=size;box.checked=true
-  box.onchange=()=>{$('confirmImport').disabled=!selectedSizes().length}
-  title.append(box,size.replace('x',' × '))
-  old.textContent=before[size]?fmt(beadCount(before[size])):'未开始'
-  next.textContent=fmt(beadCount(saved))
+  box.type='checkbox';box.value=size
+  box.checked=!diff.lost&&(diff.added>0||size===entry.current)
+  box.onchange=updateSelection
+  const name=size.replace('x',' × ')
+  title.append(box,name)
+  old.textContent=before[size]?fmt(diff.local):'未开始'
+  next.textContent=fmt(diff.saved)
+  box.setAttribute('aria-label',name+'，当前 '+fmt(diff.local)+' 颗，备份 '+fmt(diff.saved)+' 颗'+
+   (diff.lost?'，本地独有 '+fmt(diff.lost)+' 颗，备份独有 '+fmt(diff.added)+' 颗':''))
   row.append(title,old,next)
+  if(diff.lost){
+   const detail=document.createElement('small')
+   detail.textContent='本地独有 '+fmt(diff.lost)+' 颗 · 备份独有 '+fmt(diff.added)+' 颗'
+   row.append(detail)
+  }
   $('importSizes').append(row)
  }
  reviewing=plan
- $('confirmImport').disabled=false
+ updateSelection()
  $('importReview').showModal()
 }
 function selectedSizes(){
  return [...$('importSizes').querySelectorAll('input:checked')].map(box=>box.value)
 }
-function checkRestore(plan){
- if(online&&webBlocked)throw Error('本页已暂停保存，请先备份当前进度并重新打开。')
+function restoreBlocked(){return online?webBlocked:fileBlocked}
+const pausedRestore='已暂停保存，请先备份当前进度并重新打开工坊。'
+function checkRestore(plan,sizes){
+ if(restoreBlocked())throw Error(pausedRestore)
  const latest=book.works[plan.id]?.boards||{}
- for(const size of Object.keys(plan.entry.boards)){
+ for(const size of sizes){
   if(latest[size]?.placed!==plan.before[size]?.placed)throw Error('当前进度有变化，请重新核对备份。')
  }
 }
-function replaceBoards(plan,sizes){
+function replaceBoards(plan,sizes,combine=false){
  const {art,id,entry}=plan
  if(!sizes.length||sizes.some(size=>!Object.hasOwn(entry.boards,size)))throw Error('请选择有效尺寸。')
- checkRestore(plan)
  commitView()
+ checkRestore(plan,sizes)
  const current=sizes.includes(entry.current)?entry.current:sizes[0]
  const boards={...book.works[id]?.boards},saved={}
  for(const size of sizes){
   if(boards[size])saved[size]=boards[size]
-  boards[size]=entry.boards[size]
+  boards[size]=combine?combineProgress(boards[size],entry.boards[size]):entry.boards[size]
  }
  // A one-step restore point exists only in this page and only for sizes
  // that were actually overwritten. Restoring it uses the same review dialog.
@@ -165,32 +222,35 @@ $('input').onchange=async e=>{
 $('recover').onclick=()=>previewRestore({format:backupFormat,art:ART,entry:recovery.get(workID)})
 $('cancelImport').onclick=$('backImport').onclick=()=>$('importReview').close()
 $('importReview').onclose=()=>{reviewing=null;$('importCover').removeAttribute('src')}
-$('confirmImport').onclick=async()=>{
+async function applyRestore(combine){
  const plan=reviewing,sizes=selectedSizes()
  if(!plan||!sizes.length||restoring)return
  const dialog=$('importReview')
  restoring=true
  for(const box of $('importSizes').querySelectorAll('input'))box.disabled=true
- $('confirmImport').disabled=true
+ $('confirmImport').disabled=$('mergeImport').disabled=true
  $('cancelImport').disabled=$('backImport').disabled=true
  dialog.oncancel=e=>e.preventDefault()
  try{
-  checkRestore(plan)
+  checkRestore(plan,sizes)
   if(!catalog.has(plan.id))await storeArtwork(plan.art)
-  replaceBoards(plan,sizes)
+  replaceBoards(plan,sizes,combine)
   dialog.close();$('modal').close();$('shelf').close()
-  note('已恢复 '+sizes.length+' 个尺寸的进度')
+  if($('disk').dataset.state==='bad')note('仅本页已更新，请先备份')
+  else note(combine?'已合并 '+sizes.length+' 个尺寸 · 可在存档中撤回':'已恢复 '+sizes.length+' 个尺寸的进度')
  }catch(e){
   $('importError').textContent=/[\u4e00-\u9fff]/.test(e.message)?e.message:'未能恢复，请检查文件、存储空间和权限。'
  }finally{
   restoring=false
   for(const box of $('importSizes').querySelectorAll('input'))box.disabled=false
   dialog.oncancel=null
-  $('confirmImport').disabled=$('cancelImport').disabled=$('backImport').disabled=false
+  $('confirmImport').disabled=$('mergeImport').disabled=$('cancelImport').disabled=$('backImport').disabled=false
  }
 }
+$('confirmImport').onclick=()=>applyRestore(false)
+$('mergeImport').onclick=()=>applyRestore(true)
 $('reset').onclick=()=>{
- if(online&&webBlocked){$('fileMessage').textContent='本页已暂停保存，请先备份并重新打开。';return}
+ if(restoreBlocked()){$('fileMessage').textContent=pausedRestore;return}
  if(!confirm('清空 '+w+' × '+h+' 已拼的 '+fmt(filled.reduce((a,b)=>a+b,0))+' 颗？其他尺寸不变。关闭网页前可在这里撤回。'))return
  const empty={project:workID,size:key,stage:1,placed:encode(new Uint8Array(m.length*Math.ceil(N/8)))}
  replaceBoards(restorePlan(empty),[key])

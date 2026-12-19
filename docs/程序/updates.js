@@ -35,6 +35,9 @@
    .filter(item=>item.closest('article').dataset.release>since)
    .slice(0,Math.max(0,4-items.length))
   items.push(...extra)
+  // Put the essential controls first within each category, while still
+  // reserving space for the release that triggered the notice.
+  items.sort((a,b)=>Number(b.dataset.brief==='keep')-Number(a.dataset.brief==='keep'))
   const digest=document.createElement('article'),date=current.querySelector('time').cloneNode(true)
   if(extra.length)date.textContent='截至 '+date.textContent.split(' · ')[0]
   digest.append(date)

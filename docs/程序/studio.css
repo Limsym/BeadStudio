@@ -280,10 +280,19 @@ dialog h3{font-size:14px;color:var(--green);margin:15px 0 2px}
 .importLine input{margin:0 7px 0 0;vertical-align:middle;width:16px;height:16px;accent-color:var(--green)}
 label.importLine{cursor:pointer}
 label.importLine:hover{background:var(--soft)}
-#confirmImport{width:auto;padding:10px 20px}
+.importLine>small:last-child{grid-column:1/-1;text-align:left;color:#8a451e;padding-left:23px}
+#importTip{line-height:1.65;color:#446361}
+#importTip.caution{background:#fff4e8;color:#843e1b;border-radius:8px;padding:9px 12px}
+#importActions{gap:8px;flex-wrap:wrap}
+#backImport{margin-right:auto}
+#importActions .primary{width:auto;padding:10px 14px}
+#confirmImport.replace{color:#903c23;background:#fff4eb;border-color:#e5c6b5}
+#confirmImport.replace:enabled:hover{background:#ffe5d4}
 @media(max-width:480px){
  #modal,#importReview{padding:16px}
  .importLine{font-size:12px;padding-inline:2px}
+ #importActions{gap:5px}
+ #importActions button,#importActions .primary{padding-inline:8px;font-size:13px}
  .fileGrid{gap:6px}
 }
 #disk{border:1px solid #e4ceb1;background:#fff3e1;color:#875220;font-weight:600}#disk[data-state=ok],.accent{color:#116a65;background:#e1f5ec;border-color:#bedacf}#disk[data-state=bad],#message{color:#a03a29;background:#fff0e8}#linker{width:396px;padding:27px}#linker .tag{color:var(--green);font-size:12px;letter-spacing:1px;font-weight:bold}#linker .folder{padding:12px;background:#f3f5f0;border-radius:10px;line-height:2.2;margin-bottom:18px}#linker .folder div{padding-inline:8px;border-radius:6px}.accent{font-weight:bold}#linker .fine{color:#647774;font-size:12px;margin:14px 0 0}#message:empty{display:none}#message{padding:8px}#choose{width:100%;margin-top:6px;background:#f2f6f2}

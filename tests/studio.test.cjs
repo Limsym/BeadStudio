@@ -2812,27 +2812,178 @@ test('single-size progress and single-layer custom art remain portable',()=>{
  assert.ok(run('book.works[original].boards[one.entry.current].placed===old&&one.id===original'))
 })
 
-test('the restore form previews, cancels, restores and rolls back the selected dimensions',async()=>{
+function restoreForm(offline=false){
+ const run=studio(1,offline)
+ run(`
+  loading=false
+  const form=$('importSizes')
+  form.querySelectorAll=selector=>form.children.map(label=>label.children[0].children[0])
+   .filter(box=>selector==='input'||box.checked)
+  function selectSize(size,checked=true){
+   const box=form.querySelectorAll('input').find(b=>b.value===size)
+   box.checked=checked;box.onchange()
+  }
+ `)
+ return run
+}
+
+test('restoring a fine board leaves 6,057 local beads on the empty default size untouched',async()=>{
+ const run=restoreForm()
+ run(`
+  const blank=snapshot(),standard=key
+  load(2);locate();paint();placeTarget()
+  const fine=key,placed=pack(),backup=JSON.stringify(portableData(ART))
+  load(1,blank);delete snapshots[fine];bulk(false)
+  const original=pack()
+  previewRestore(JSON.parse(backup))
+ `)
+ assert.ok(run('filled[1]===6057&&beadCount(reviewing.entry.boards[standard])===0&&!reviewing.before[fine]'))
+ assert.ok(run('selectedSizes().join()===fine&&$("mergeImport").hidden&&!$("confirmImport").disabled'))
+ assert.match(run('form.children[0].children[3].textContent'),/本地独有 6,057 颗/)
+ await run('$("confirmImport").onclick()')
+ assert.ok(run('key===fine&&pack()===placed&&filled[1]>0&&snapshots[standard].placed===original'))
+ assert.ok(run('decodeBook(lastWebText).works[workID].boards[standard].placed===original'))
+})
+
+test('a tie across layers requires a choice and can be combined without moving the local view',async()=>{
+ const run=restoreForm()
+ run(`
+  const i=layers[2].findIndex(v=>v!==255),other=(i+1)%d.length
+  const a=decode(pack()),b=a.slice()
+  a[i]=1;b[i]=2;a[other]=b[other]=1
+  const first={...snapshot(),placed:encode(a),stage:2}
+  const second={...snapshot(),placed:encode(b),stage:1}
+  load(1,first);zoom(2);commitView()
+  const view=JSON.stringify(camera())
+  previewRestore(second)
+ `)
+ assert.ok(run('!selectedSizes().length&&$("confirmImport").disabled&&$("mergeImport").hidden'))
+ assert.match(run('form.children[0].children[3].textContent'),/本地独有 1 颗 · 备份独有 1 颗/)
+ run('selectSize(key)')
+ assert.ok(run('!$("mergeImport").hidden&&!$("confirmImport").disabled'))
+ assert.match(run('$("importTip").textContent'),/移除.*1 颗.*补入.*1 颗/)
+ await run('$("mergeImport").onclick()')
+ assert.ok(run('decode(pack())[i]===3&&beadCount(snapshot())===3&&st===2&&JSON.stringify(camera())===view'))
+ assert.ok(run('recovery.get(workID).boards[key].placed===first.placed&&decode(second.placed)[i]===2'))
+ run('dialog(false);$("recover").click();selectSize(key)')
+ await run('$("confirmImport").onclick()')
+ assert.ok(run('pack()===first.placed&&st===2&&JSON.stringify(camera())===view'))
+})
+
+test('a larger backup can still remove a local bead, a strict superset is safe',()=>{
+ const run=restoreForm()
+ run(`
+  const here=decode(pack()),incoming=here.slice()
+  here[3]=1;incoming[4]=incoming[5]=1
+  load(1,{...snapshot(),placed:encode(here)})
+  const upload=()=>previewRestore({...snapshot(),placed:encode(incoming)})
+  upload()
+ `)
+ assert.ok(run('!selectedSizes().length&&$("confirmImport").disabled'))
+ run('selectSize(key)')
+ assert.ok(run('!$("mergeImport").hidden'))
+ assert.match(run('$("importTip").textContent'),/移除.*1 颗.*补入.*2 颗/)
+ run('$("cancelImport").click();incoming[3]=1;upload()')
+ assert.ok(run('selectedSizes().join()===key&&$("mergeImport").hidden&&!$("confirmImport").disabled'))
+ assert.equal(run('$("confirmImport").textContent'),'恢复所选进度')
+ assert.ok(run('pack()===encode(here)&&!recovery.size'))
+})
+
+test('a pending merge aborts if the reviewed board changes, but keeps newer unchecked sizes',async()=>{
+ const run=restoreForm()
+ run(`
+  const incoming=snapshot(),standard=key
+  bulk(false)
+  load(2);bulk(false)
+  const fine=key
+  const packed=JSON.stringify(portableData(ART))
+  load(1);bulk(true)
+  const value=JSON.parse(packed)
+  value.entry.boards[standard]=incoming
+  previewRestore(value)
+  const empty=decode(pack()).fill(0)
+  const revised={...snapshot(),placed:encode(empty)}
+  snapshots[standard]=revised
+ `)
+ assert.ok(run('selectedSizes().join()===fine'))
+ await run('$("confirmImport").onclick()')
+ assert.ok(run('snapshots[standard].placed===revised.placed&&key===fine'))
+ run(`
+  const bits=decode(pack())
+  const a=bits.indexOf(1),b=bits.indexOf(0)
+  bits[a]=0;bits[b]=1
+  previewRestore({...snapshot(),placed:encode(bits)})
+  selectSize(key)
+  bulk(true)
+  const change=pack()
+ `)
+ assert.ok(run('!$("mergeImport").hidden'))
+ await run('$("mergeImport").onclick()')
+ assert.ok(run('pack()===change&&$("importReview").open&&!restoring'))
+ assert.match(run('$("importError").textContent'),/进度有变化/)
+})
+
+test('a storage conflict stops both replacement and merging without blocking backup',async()=>{
+ for(const offline of [false,true]){
+  const run=restoreForm(offline)
+  run(`
+   bulk(false)
+   const bits=decode(pack()),initial=pack()
+   bits[bits.indexOf(1)]=0
+   bits[bits.lastIndexOf(0)]=1
+   dialog(false);previewRestore({...snapshot(),placed:encode(bits)})
+   selectSize(key)
+   if(online)webBlocked=true
+   else fileBlocked=true
+  `)
+  assert.ok(run('!$("mergeImport").hidden'))
+  for(const button of ['mergeImport','confirmImport']){
+   await run('$("'+button+'").onclick()')
+   assert.ok(run('pack()===initial&&!recovery.size&&$("importReview").open&&!restoring'))
+   assert.match(run('$("importError").textContent'),/暂停保存.*先备份/)
+  }
+  run('$("backImport").click();$("reset").click()')
+  assert.match(run('$("fileMessage").textContent'),/暂停保存.*先备份/)
+  assert.ok(run('pack()===initial&&portableData(ART).entry.boards[key].placed===initial'))
+ }
+})
+
+test('combining progress handles upper layers and preserves the input masks',()=>{
  const run=studio()
  run(`
-  loading=false;bulk(false)
+  const left=Uint8Array.from({length:65536},(_,i)=>i>>>8)
+  const right=Uint8Array.from(left,(_,i)=>i&255)
+  const mine={placed:encode(left)},theirs={placed:encode(right)}
+  const combined=combineProgress(mine,theirs),delta=compareProgress(mine,theirs)
+ `)
+ assert.ok(run('decode(combined.placed).every((v,i)=>v===(left[i]|right[i]))'))
+ assert.ok(run('mine.placed===encode(left)&&theirs.placed===encode(right)'))
+ assert.ok(run('delta.local===262144&&delta.saved===262144&&delta.lost===131072&&delta.added===131072'))
+})
+
+test('the restore form previews, cancels, restores and rolls back the selected dimensions',async()=>{
+ const run=restoreForm()
+ run(`
+  bulk(false)
   const original=pack(),json=JSON.stringify(portableData(ART))
   bulk(true)
   const full=pack()
-  const form=$('importSizes')
   dialog(false)
-  form.querySelectorAll=selector=>form.children.map(label=>label.children[0].children[0])
-   .filter(box=>selector==='input'||box.checked)
   const chooseFile=()=>$('input').onchange({target:{files:[{size:json.length,text:async()=>json}]}})
  `)
  await run('chooseFile()')
- assert.ok(run('reviewing&&$("importReview").open&&pack()===full&&selectedSizes().length===1'))
+ assert.ok(run('reviewing&&$("importReview").open&&pack()===full&&!selectedSizes().length'))
  assert.ok(run('form.children[0].children[1].textContent==="13,824"&&form.children[0].children[2].textContent==="6,057"'))
- run('const box=form.querySelectorAll("input")[0];box.checked=false;box.onchange()')
+ assert.ok(run('$("confirmImport").disabled'))
+ run('selectSize(key)')
+ assert.ok(run('!$("confirmImport").disabled&&$("mergeImport").hidden'))
+ assert.match(run('$("importTip").textContent'),/移除.*7,767 颗/)
+ run('selectSize(key,false)')
  assert.ok(run('$("confirmImport").disabled'))
  run('$("backImport").onclick()')
  assert.ok(run('!reviewing&&pack()===full&&!recovery.size'))
  await run('chooseFile()')
+ run('selectSize(key)')
  await run('$("confirmImport").onclick()')
  assert.ok(run('pack()===original&&!reviewing&&recovery.size===1'))
  run('dialog(false);$("recover").onclick()')

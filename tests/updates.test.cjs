@@ -70,7 +70,8 @@ function articleTree(start){
   for(const [,textContent,rows] of content.matchAll(/<h3>([^<]+)<\/h3>\s*<ul>([\s\S]*?)<\/ul>/g)){
    const parentElement={previousElementSibling:{textContent}}
    for(const [,attrs,body] of rows.matchAll(/<li data-brief([^>]*)>([\s\S]*?)<\/li>/g)){
-    items.push({keep:attrs.startsWith('="keep"'),parentElement,closest:()=>article,
+    const keep=attrs.startsWith('="keep"')
+    items.push({keep,dataset:{brief:keep?'keep':''},parentElement,closest:()=>article,
      cloneNode:()=>({body,practice:body.includes('id="tryPractice"')?{}:null})})
    }
   }
@@ -242,6 +243,28 @@ test('a second follow-up gives returning players one tip and keeps the practice 
   page.nodes.openUpdates.onclick()
   assert.deepEqual(page.nodes.releaseList.children,articles)
  }
+})
+
+test('the restore update keeps the drawing shortcuts first and distinguishes a fix from a choice',()=>{
+ const articles=articleTree('2026122004')
+ for(const since of ['2026121903','2026122001','2026122002','2026122003']){
+  const local=storage()
+  local.setItem(key,since)
+  const page=launch({articles,local})
+  const groups=page.nodes.releaseList.children[0].children.filter(n=>n.tag==='ul')
+  const tips=groups.flatMap(n=>n.children.map(li=>li.body))
+  assert.equal(tips.length,since==='2026121903'?4:since==='2026122003'?1:2)
+  if(tips.length===4){
+   assert.match(tips[0],/一键拼好/)
+   assert.match(tips[1],/蓝图取色/)
+  }
+  assert.match(groups[0].children.at(-1).body,/导入备份.*合并进度/)
+  if(tips.length>1)assert.match(tips.at(-1),/下一处.*蓝线/)
+  page.popup.close()
+  assert.equal(launch({articles,local}).opens(),0)
+ }
+ const [,fixes]=releases.find(([,id])=>id==='2026122004')[2].split('<h3>Bug 修复</h3>')
+ assert.match(fixes,/默认勾选空白尺寸.*不自动勾选/)
 })
 
 test('summary expands in place, can be dismissed or reopened, and scroll resets',()=>{
