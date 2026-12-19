@@ -81,13 +81,13 @@ function bead(color,c){
 let w,h,d,o,m,counts,nums,steps,filled,st,sel,mode=1,tool=0,solo=false,guide=true,historyBack=[],forward=[],key,snapshots={},X,Y,z,cx,cy,scale,L,T,fit,raf=0,hover=-1,focus=null,op=null,space=false,timer
 function clearNote(){
  clearTimeout(timer)
- $('notify').textContent=''
+ $('notify').textContent=$('notify').title=''
 }
 function note(text){
  const el=$('notify')
- el.textContent=text
+ el.textContent=el.title=text
  clearTimeout(timer)
- timer=setTimeout(()=>el.textContent='',2400)
+ timer=setTimeout(clearNote,2400)
 }
 let layers,marks,total,finalGrid,colorCount
 function pack(){
@@ -326,6 +326,8 @@ function updateLesson(remaining=steps[st]-filled[st],color=P[sel][0]+' '+P[sel][
  updateStart(remaining,color)
 }
 function status(pointerOnly=false){
+ const compact=X<440
+ const colorName=c=>P[c][0]+(compact&&P[c][1].length>4?'':' '+P[c][1])
  const isHover=hover>=0&&mode>=2&&o[hover]===st&&(mode===2||m[hover]||guide)
  const target=mode===3&&tool<=2&&guide&&focus?focus:null
  const index=isHover?hover:target?.[0]
@@ -333,15 +335,17 @@ function status(pointerOnly=false){
   steps[st]===filled[st]?'本层已完成 · '+fmt(steps[st])+' 颗':guide?(z*fit<10&&tool!==2?smallBoardHint():pixel?'实色为已拼 · 色号为提示':'方格为提示 · 圆豆已拼'):'已拼至本层 · 提示关闭'][mode]
  if(index!=null){
   const end=!isHover&&target[1]!==index?'–'+(target[1]%w+1):''
-  text=(1+Math.floor(index/w))+' 行 · '+(index%w+1)+end+' 列　'+P[d[index]][0]+' '+P[d[index]][1]
+  text=(1+Math.floor(index/w))+' 行 · '+(index%w+1)+end+' 列　'+colorName(d[index])
  }
  const area=activeRegion()
- if(area)text=P[area.color][0]+' '+P[area.color][1]+' · '+(op?'松开填入 ':'将填 ')+regionCount(area)
+ if(area&&compact){
+  text=P[area.color][0]+' · '+fmt(area.ids.length)+' 颗\n'+(op?'松开填入':'填充预览')+(regionClipped(area)?' · 含画外':'')
+ }else if(area)text=colorName(area.color)+' · '+(op?'松开填入 ':'将填 ')+regionCount(area)
  else if(op?.region)text='已移出范围 · 松开取消'
  if(op?.picking){
   const c=d[hover]
   text=hover<0?'已移出画布 · 松开取消':c===255?'本层空格 · 滑动选色':
-   P[c][0]+' '+P[c][1]+' · '+(counts[st][c]?'松开取色':'本色已完成')
+   colorName(c)+' · '+(counts[st][c]?'松开取色':'本色已完成')
  }
  const preview=previewStop()
  if(preview){
@@ -349,9 +353,11 @@ function status(pointerOnly=false){
   text=previewLabel()+' · '+(Math.floor(a/w)+1)+' 行 '+cols+' 列'+(visiblePart(preview)?'':' · 画外')
  }
  $('info').classList.toggle('preview',!!preview)
- if($('info').textContent!==text)$('info').textContent=text
+ $('info').classList.toggle('inspecting',!!(preview||op?.picking||op?.region||area&&hover>=0))
+ if($('info').textContent!==text)$('info').textContent=$('info').title=text
  if(pointerOnly)return
- $('fit').textContent=z>1?Math.round(z*100)+'% · 全图':detailView?'返回细节':'全图'
+ $('viewZoom').textContent=z>1?Math.round(z*100)+'%':''
+ $('fitLabel').textContent=z===1&&detailView?'返回细节':'全图'
  $('fit').disabled=z===1&&!detailView
  $('minus').disabled=z<=1
  $('plus').disabled=z*fit>=53.99

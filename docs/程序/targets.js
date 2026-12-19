@@ -121,10 +121,12 @@ function activeRegion(){
  if(op)return op.region?.mask[hover]?op.region:null
  return guide?regionAt(hover>=0?hover:focus?.[0]):null
 }
-function regionCount(area){
+function regionClipped(area){
  const [l,t,r,b]=visibleGrid()
- const clipped=area.left<l||area.right>=r||area.top<t||area.bottom>=b
- return fmt(area.ids.length)+' 颗'+(clipped?'（含画外）':'')
+ return area.left<l||area.right>=r||area.top<t||area.bottom>=b
+}
+function regionCount(area){
+ return fmt(area.ids.length)+' 颗'+(regionClipped(area)?'（含画外）':'')
 }
 
 // Measure edge to edge, so the row directly below a long run is one cell

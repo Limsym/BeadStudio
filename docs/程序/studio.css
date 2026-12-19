@@ -48,10 +48,15 @@ section{flex:1;min-width:0}
 #history,.zoom{gap:1px;flex:none}
 #history svg{display:block;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
 #history button,.zoom button{font:20px/1 Arial;padding:7px 9px}
-#base{padding-block:5px;font-size:12px;color:#496463;border-top:1px solid var(--edge)}
-.zoom #fit{font:600 12px "Microsoft YaHei UI",sans-serif;min-width:62px;padding:8px 6px;color:var(--green)}
+#base{container:controls / inline-size;flex:none;padding-block:5px;font-size:12px;color:#496463;border-top:1px solid var(--edge)}
+.zoom{flex:none}
+.zoom #fit{font:600 12px/1.25 "Microsoft YaHei UI",sans-serif;min-width:62px;padding:8px 6px;color:var(--green)}
+#viewZoom:not(:empty):after{content:" · "}
 .zoom #fit:enabled{background:var(--soft)}
-.readout{min-width:0;overflow-wrap:anywhere}
+/* Reserve two lines even between notices. A change in the canvas height
+   would resize every bead and move the pointer relative to the drawing. */
+.readout{min-width:0;flex:1;display:flex;align-items:center;gap:16px;line-height:1.4;height:2.8em;overflow-wrap:anywhere}
+.readout>span{min-width:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;max-height:2.8em}
 #previousSpot{
  display:inline-flex;align-items:center;justify-content:center;gap:4px;flex:none;
  min-width:32px;min-height:32px;margin-right:8px;padding:4px 8px;
@@ -59,17 +64,27 @@ section{flex:1;min-width:0}
 }
 #previousSpot svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #previousSpot:hover{background:#d4eae0}
-#previousSpot:not([hidden])+.readout{flex:1}
-@media(max-width:440px),(min-width:816px) and (max-width:985px){
+@container controls (max-width:475px){
  #previousSpot{padding-inline:4px;margin-right:5px}
  #previousSpot span{display:none}
+ #base .zoom{gap:2px}
+ #base .zoom button:not(#fit){width:32px;height:33px;padding:0}
+ #base .zoom #fit{padding-inline:4px;font-size:11px}
+ #base #expandName{display:none}
+}
+@container controls (max-width:365px){
+ #base .zoom #fit{width:56px;min-width:0;height:33px;padding:0}
+ #viewZoom:not(:empty){display:block;font-size:10px}
+ #viewZoom:not(:empty):after{content:none}
 }
 #notify{color:var(--green);font-weight:bold}
-#base #info.preview,#detail.preview #pickHint{display:inline;color:#264caa;font-weight:bold}
-#info.preview+#notify{display:none}
-@media(max-width:1259px){.readout:has(#notify:not(:empty)) #info:not(.preview){display:none}}
-@media(min-width:1260px){
- .readout{display:flex;align-items:center;gap:16px}
+#info{white-space:pre-line}
+#info.preview,#detail.preview #pickHint{color:#264caa;font-weight:bold}
+#info.inspecting+#notify,#notify:empty{display:none}
+@container controls (max-width:620px){
+ .readout:has(#notify:not(:empty)) #info:not(.inspecting){display:none}
+}
+@container controls (min-width:621px){
  #notify:not(:empty){padding-left:16px;border-left:1px solid var(--edge)}
 }
 #work{
@@ -175,6 +190,9 @@ progress::-moz-progress-bar{background:#229c8b}
 h2{font-size:21px;margin:5px 0}
 p{font-size:13px;line-height:1.75;color:#4d6466;margin:7px 0 14px}
 #lesson{min-height:69px;max-height:9em;overflow:auto}
+@media(min-width:816px){
+ .painting #lesson{height:3lh;min-height:0}
+}
 #title{overflow-wrap:anywhere}
 .primary{background:var(--green);color:white;font-weight:bold;padding:11px 8px;width:100%;font-size:14px}
 .primary:hover:enabled,.outline:hover:enabled{background:#164949;color:white}

@@ -415,6 +415,21 @@ test('ordinary touch drags preempt sampling, and a swipe at overview never zooms
  assert.ok(run('!op&&filled[1]===6&&historyBack.length===2'))
 })
 
+test('narrow readouts put the exact quantity and offscreen warning ahead of a transient notice',()=>{
+ const run=pattern(Array(8).fill('########'))
+ run(`
+  X=320;Y=164;z=48/fit;nearCenter();chooseTool(2)
+  let priority=false
+  $('info').classList.toggle=(name,on)=>{if(name==='inspecting')priority=on}
+  note('已拼 1 颗');inspectCell(cell(86,94));status(true)
+ `)
+ assert.ok(run('priority&&$("info").textContent.endsWith("64 颗\\n填充预览 · 含画外")'))
+ run('beginStroke(pointer(1,86,94));status(true)')
+ assert.ok(run('priority&&$("info").textContent.endsWith("64 颗\\n松开填入 · 含画外")'))
+ run('endStroke(pointer(1,86,94));status(true)')
+ assert.ok(run('!priority&&$("notify").textContent.includes("填入 64 颗")'))
+})
+
 test('a captured fill released outside the viewport cancels even over the same offscreen region',()=>{
  const run=pattern(Array(8).fill('########'))
  run(`
