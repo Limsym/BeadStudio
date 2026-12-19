@@ -688,6 +688,52 @@ test('finding three rare cells, cycling colours and returning from another layer
  assert.ok(run('st===1&&sel===rare&&counts[1][rare]===3&&view===JSON.stringify(camera())'))
 })
 
+test('cycling swatches stays by the sampled eye, until a new sample, N or manual pan',()=>{
+ const run=studio(1)
+ run(`
+  locateZoom=1;locate();stage(5);positionBoard()
+  const eye=51*w+31,view=JSON.stringify(camera()),code=name=>P.findIndex(c=>c[0]===name)
+  sampleColor(eye);const first=focus.join()
+  chooseColor(code("E3"))
+ `)
+ assert.ok(run('focus[0]===52*w+32&&palettePoint()===eye'))
+ run('cycleColor(1);chooseColor(code("D7"));chooseColor(code("A1"))')
+ assert.ok(run('focus.join()===first&&palettePoint()===eye&&JSON.stringify(camera())===view'))
+ run('sampleColor(49*w+44);chooseColor(code("D7"))')
+ assert.ok(run('palettePoint()===49*w+44&&focus[0]===49*w+45'))
+ run('chooseColor(code("A1"));locate();positionBoard()')
+ assert.ok(run('palettePoint()===Math.floor((focus[0]+focus[1])/2)'))
+ run('clearTarget();chooseColor(code("E3"))')
+ assert.ok(run('focus.join()===nearbyRun().join()&&!filled[5]'))
+})
+
+test('a freehand stroke and its undo pass their location to the next colour without retaining it after a pan',()=>{
+ const run=studio()
+ run(`
+  locateZoom=1;locate();stage(5);positionBoard();chooseTool(1)
+  const eye=51*w+31,c=P.findIndex(q=>q[0]==='E3')
+  const p={...pointer(1,L+31.5*scale,T+51.5*scale),pointerType:'mouse'}
+  beginStroke(p);endStroke(p)
+ `)
+ assert.ok(run('!focus&&filled[5]===1&&palettePoint()===eye'))
+ run('rewind(historyBack,forward);chooseColor(c)')
+ assert.ok(run('focus[0]===52*w+32&&palettePoint()===eye&&!filled[5]'))
+ run('chooseTool(1);beginStroke(p);endStroke(p);clearTarget()')
+ assert.equal(run('palettePoint()'),undefined)
+})
+
+test('reselecting the current swatch and active tool keeps both skip routes intact',()=>{
+ const run=guidedStudio()
+ for(const key of ['b','f']){
+  run(`press('${key}');press('n');press('n');updateLesson();paint()`)
+  const route=run('JSON.stringify([focus,nextTarget().next,skippedStops.length,workspace()])')
+  assert.ok(run('skippedStops.length>=2'))
+  if(key==='b')run('chooseColor(sel)')
+  run(`press('${key}');updateLesson();paint()`)
+  assert.equal(run('JSON.stringify([focus,nextTarget().next,skippedStops.length,workspace()])'),route)
+ }
+})
+
 test('navigator dragging is confined to its pointer and never changes a bead',()=>{
  const run=studio()
  run(`

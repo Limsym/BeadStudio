@@ -25,6 +25,7 @@ function completeStroke(ids,action,anchor=tool===2?ids[0]:ids.at(-1)){
  const complete=steps[st]===filled[st]
  if(!counts[st][sel])pick()
  afterStroke(ids,anchor,before)
+ if(anchor!=null)rememberColorPoint(anchor)
  let text=action+' '+fmt(ids.length)+' 颗'
  if(complete)text='本层完成 · '+text
  else if(before!==sel&&(tool===0||tool===2))text+=' · 已换到 '+P[sel][0]
@@ -78,6 +79,7 @@ function rewind(src,dest){
    suggestTarget(entry.tool===2&&entry.anchor!=null?entry.anchor:entry.ids[0])
   }
  }else clearTarget()
+ if(!changedLayer&&tool===entry.tool&&entry.anchor!=null)rememberColorPoint(entry.anchor)
  save();ui()
  if(changedLayer)revealInList($('layers'),$('layers').children[st-1])
  note((src===historyBack?'已撤销':'已重做')+' · '+fmt(entry.ids.length)+' 颗')
@@ -280,8 +282,9 @@ cvs.addEventListener('wheel',e=>{
 
 function chooseTool(i){
  if(op||touches.size)return
+ if(mode===3&&tool===i&&guide&&(focus||outsideTarget))return
  clearNote()
- const anchor=mode===3&&guide&&focus?Math.floor((focus[0]+focus[1])/2):null
+ const anchor=mode===3&&guide&&focus?Math.floor((focus[0]+focus[1])/2):palettePoint()
  const away=mode===3&&guide&&outsideTarget
  setMode(3);tool=i
  if(i===2)guide=true

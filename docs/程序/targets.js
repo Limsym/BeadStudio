@@ -3,7 +3,7 @@
 let tour=null,outsideTarget=null,splitFrame=null
 const skippedStops=[]
 function clearTarget(){
- focus=tour=outsideTarget=splitFrame=null
+ focus=tour=outsideTarget=splitFrame=paletteOrigin=null
  skippedStops.length=0
 }
 function containsRun(frame,run){

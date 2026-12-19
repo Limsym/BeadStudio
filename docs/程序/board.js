@@ -277,11 +277,33 @@ function updatePalette(){
   lastSelection=sel
  }
 }
+// Keep a run of swatch changes centred on the hand. A suggested colour
+// can be far away. Its proposed stop is not a new starting point until
+// the user goes there. A new frame, pan or layer invalidates this anchor.
+let paletteOrigin=null
+function palettePoint(){
+ const target=focus||outsideTarget
+ if(mode!==3||!guide)return
+ if(paletteOrigin&&paletteOrigin.target===target){
+  const i=paletteOrigin.index
+  if(i==null||visiblePart([i,i]))return i
+ }
+ if(focus)return Math.floor((focus[0]+focus[1])/2)
+}
+function rememberColorPoint(index){
+ paletteOrigin={target:focus||outsideTarget,index}
+}
 function chooseColor(c,anchor){
- if(op||!counts[st][c])return
+ if(op||touches.size||!counts[st][c])return
+ if(mode===3&&guide&&c===sel&&anchor==null&&(focus||outsideTarget)){
+  if(tool!==0)chooseTool(0)
+  return
+ }
+ const point=anchor??palettePoint()
  sel=c;tool=0;guide=true
  if(mode!==3){clearTarget();locate();return}
- suggestTarget(anchor)
+ suggestTarget(point)
+ rememberColorPoint(point)
  ui();rememberView()
  if(!focus&&z>1)note(P[c][0]+' 在画面外，点「定位下一处」')
 }
