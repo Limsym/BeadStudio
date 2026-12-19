@@ -1,8 +1,10 @@
 // A target is an inclusive horizontal interval of bead indices. Skips belong
 // to the current suggestion, and are always separate from placed beads.
 let tour=null,outsideTarget=null,splitFrame=null
+const skippedStops=[]
 function clearTarget(){
  focus=tour=outsideTarget=splitFrame=null
+ skippedStops.length=0
 }
 function containsRun(frame,run){
  return frame&&run&&run[0]>=frame[0]&&run[1]<=frame[1]
@@ -60,8 +62,9 @@ function matchesTarget(ids){
 // A guided undo restores the previous frame and any deliberate skips. Never
 // move a camera the user has since panned, or interfere with a free stroke.
 function strokeTarget(ids,anchor){
- if(tool===0&&guide&&anchor!=null&&matchesTarget(ids))return {focus,split:splitFrame,route:savedRoute()}
+ if(tool===0&&guide&&anchor!=null&&matchesTarget(ids))return currentStop()
 }
+function currentStop(){return {focus,split:splitFrame,route:savedRoute()}}
 function restoreStrokeTarget(target){
  if(!target||!guide||!validTarget(target.focus)||visiblePart(target.focus)!==target.focus)return false
  clearTarget()
@@ -156,6 +159,24 @@ function visiblePart(run){
  if(a>b)return null
  return a===run[0]&&b===run[1]?run:[a,b]
 }
+function syncVisibleTarget(){
+ const current=focus||outsideTarget
+ if(!current)return
+ const visible=visiblePart(current)
+ if(visible===focus)return
+ if(visible){
+  // A narrower window can crop a long suggestion. Release the clipped ends
+  // for later, keeping the same row and the rest of the user's N route.
+  if(visible!==current&&tour?.current===current){
+   tour.seen.fill(0,current[0],current[1]+1)
+   tour={first:tour.first===current?visible:tour.first,current:visible,tool,seen:tour.seen}
+  }
+  focus=visible;outsideTarget=null
+ }else if(skippedStops.length||splitFrame||tour&&tour.first!==current){
+  outsideTarget=current;focus=null
+ }else suggestTarget()
+ updateLesson()
+}
 function nearbyRun(anchor,unfinished){
  if(!scale||!counts[st][sel])return null
  const visible=runsIn(...visibleGrid()),from=anchor==null?null:[anchor,anchor]
@@ -178,6 +199,7 @@ function suggestTarget(anchor,unfinished){
  }
 }
 function afterStroke(ids,anchor,before){
+ skippedStops.length=0
  if(!guide||tool!==0&&tool!==2){clearTarget();return}
  if(focus&&anchor!=null&&before===sel&&counts[st][sel]){
   const [i,j]=focus
@@ -280,6 +302,12 @@ function advanceTour(plan,placed){
 function updateStart(remaining,done,color){
  const button=$('start'),place=$('place')
  const text=$('startLabel'),direction=$('startDirection')
+ const back=$('previousSpot'),last=skippedStops.at(-1)
+ back.hidden=!last||mode!==3||!guide||!remaining
+ if(!back.hidden){
+  const i=last.focus[0]
+  back.title='回到第 '+(Math.floor(i/w)+1)+' 行，第 '+(i%w+1)+' 列 (Shift+N)'
+ }
  place.hidden=mode!==3||!remaining||tool!==0||!guide
  place.disabled=!focus
  if(!place.hidden){
@@ -323,6 +351,23 @@ function showTarget(target,keepView=false){
  cx=i%w+(j-i+1)/2
  cy=y+.5
 }
+// Backtrack N independently of Ctrl+Z. A drawing action, a new colour or a
+// manual search starts a new route. Older visits need no copy of the artwork.
+function previousSpot(){
+ if(!ready||mode!==3||!guide||op||touches.size||navigating!==null)return
+ const stop=skippedStops.pop()
+ if(!stop)return
+ const target=validTarget(stop.focus)
+ if(!target||tool!==stop.tool){skippedStops.length=0;updateLesson();return}
+ tour=outsideTarget=splitFrame=null
+ if(stop.X===X&&stop.Y===Y&&stop.z===z){
+  cx=stop.cx;cy=stop.cy;focus=target;hover=-1
+ }else showTarget(fitTarget(target,targetWidth(z*fit),target),true)
+ restoreSequence(stop)
+ if(tour&&focus!==target)tour.seen.fill(0,target[0],target[1]+1)
+ note('已返回 · '+(Math.floor(focus[0]/w)+1)+' 行 '+(focus[0]%w+1)+' 列')
+ ui();rememberView()
+}
 $('outside').onclick=()=>{
  if(op||!spotlight||mode!==3)return
  const target=closestTarget()
@@ -347,6 +392,10 @@ function locate(){
  clearNote()
  if(advance){
   const plan=nextTarget()
+  if(!plan.only){
+   skippedStops.push({...currentStop(),tool,cx,cy,z,X,Y})
+   if(skippedStops.length>300)skippedStops.shift()
+  }
   showTarget(plan.next,Math.abs(sc-z*fit)<1e-6)
   note(plan.reason+' · '+(Math.floor(focus[0]/w)+1)+' 行 '+(focus[0]%w+1)+' 列')
   advanceTour(plan,false)

@@ -103,13 +103,7 @@ function paint(){
  let clamp=(v,W,n)=>W-2*a>=n*S?n/2:Math.max((W/2-a-6)/S,Math.min(n-(W/2-a-6)/S,v))
  cx=clamp(cx,X,w);cy=clamp(cy,Y,h);L=X/2-cx*S;T=Y/2-cy*S
  if(!$('outside').hidden)$('outside').hidden=true
- if(mode===3&&!op){
-  if(focus&&visiblePart(focus)!==focus){suggestTarget();updateLesson()}
-  else if(outsideTarget){
-   const visible=visiblePart(outsideTarget)
-   if(visible){focus=visible;outsideTarget=null;updateLesson()}
-  }
- }
+ if(mode===3&&!op)syncVisibleTarget()
  drawMap(a)
  paintInspection()
  const guiding=mode===3&&guide&&steps[st]!==filled[st]

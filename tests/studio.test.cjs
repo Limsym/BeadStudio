@@ -487,6 +487,48 @@ test('the preview, button and N follow the connected C6 rows instead of crossing
  assert.ok(run('!filled[st]&&!historyBack.length&&!m.some(Boolean)'))
 })
 
+test('Shift+N and the back button reverse a tour including wrap without undoing a bead',()=>{
+ const run=pattern(['........','.#.#....','.#......','......#.','......#.','........','...#....','........'])
+ run(`
+  sampleColor(9);updateLesson()
+  document.querySelector=()=>null
+  const path=[],initial=pack()
+  const summary=()=>JSON.stringify([focus,nextTarget().next,tour.arrow,tour.reason])
+  for(let k=0;k<9;k++){path.push(summary());locate();updateLesson()}
+ `)
+ assert.ok(run('!$("previousSpot").hidden&&skippedStops.length===9'))
+ for(let i=8;i>=0;i--){
+  run(i%2?'$("previousSpot").click()':'window.onkeydown({key:"N",shiftKey:true,target:{matches:()=>false},preventDefault(){}})')
+  run('updateLesson()')
+  assert.ok(run('summary()===path['+i+']'))
+ }
+ assert.ok(run('$("previousSpot").hidden&&initial===pack()&&!historyBack.length&&!forward.length'))
+})
+
+test('returning to a skipped fill region restores its next block and a new stroke clears the back button',()=>{
+ const run=pattern(['........','.##...##','.##...##','........','........','.###....','........','........'])
+ run(`
+  sampleColor(9);chooseTool(2);updateLesson()
+  const a=focus.join(),b=nextTarget().next.join()
+  locate();updateLesson();locate();updateLesson();previousSpot();updateLesson()
+ `)
+ assert.ok(run('focus.join()===b&&skippedStops.length===1&&tool===2&&!filled[1]'))
+ run('previousSpot();updateLesson()')
+ assert.ok(run('focus.join()===a&&nextTarget().next.join()===b&&!filled[1]'))
+ run('locate();updateLesson();paintCells(focus[0]);updateLesson()')
+ assert.ok(run('!skippedStops.length&&$("previousSpot").hidden&&historyBack.length===1'))
+})
+
+test('backtracking retains current zoom and clears when changing colour or layer',()=>{
+ const run=guidedStudio()
+ run('press("n");updateLesson();z=1.5;nearCenter();press("N",{shiftKey:true});updateLesson()')
+ assert.ok(run('z===1.5&&focus[0]===15*w+76&&filled[1]===0'))
+ run('press("n");updateLesson();chooseColor(order()[1]);updateLesson()')
+ assert.ok(run('!skippedStops.length&&$("previousSpot").hidden'))
+ run('press("n");updateLesson();stage(2);updateLesson()')
+ assert.ok(run('!skippedStops.length&&$("previousSpot").hidden&&st===2'))
+})
+
 function guidedStudio(index=1){
  const run=studio(index)
  run(`
@@ -881,6 +923,21 @@ test('a clipped long run continues at its visible edge with no overlaps, even wh
  assert.ok(run('widths.every(n=>n<=targetWidth(scale))&&Math.abs(z*fit-42)<1e-9'))
  run('locate()')
  assert.equal(run('focus.join()===first'),true)
+})
+
+test('a narrow resize clips the current row without losing skipped stops or its unseen ends',()=>{
+ const run=pattern(['.'.repeat(15)+'#'+'.'.repeat(16),'#'.repeat(32),'#'.repeat(32),...Array(5).fill('.'.repeat(32))])
+ run(`
+  X=520;Y=320;locateZoom=0;z=12/fit;cx=16;cy=4;nearCenter()
+  sampleColor(15);updateLesson();locate();nearCenter();updateLesson()
+ `)
+ assert.ok(run('focus.join()==="32,63"&&skippedStops.length===1'))
+ run('X=192;nearCenter();syncVisibleTarget()')
+ assert.ok(run('focus.join()==="40,55"&&tour.first[0]===15&&skippedStops.length===1'))
+ assert.ok(run('tour.seen[15]&&tour.seen[40]&&!tour.seen[39]&&!tour.seen[56]'))
+ assert.ok(run('Math.floor(nextTarget().next[0]/w)===1'))
+ run('previousSpot();nearCenter();updateLesson()')
+ assert.ok(run('focus[0]===15&&Math.abs(z*fit-12)<1e-9&&!skippedStops.length&&!filled[1]'))
 })
 
 test('the spotlight draws one contrasting cursor at the actual full-board stop',()=>{

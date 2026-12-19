@@ -52,6 +52,18 @@ section{flex:1;min-width:0}
 .zoom #fit{font:600 12px "Microsoft YaHei UI",sans-serif;min-width:62px;padding:8px 6px;color:var(--green)}
 .zoom #fit:enabled{background:var(--soft)}
 .readout{min-width:0;overflow-wrap:anywhere}
+#previousSpot{
+ display:inline-flex;align-items:center;justify-content:center;gap:4px;flex:none;
+ min-width:32px;min-height:32px;margin-right:8px;padding:4px 8px;
+ color:var(--green);background:var(--soft);font-size:12px;font-weight:600
+}
+#previousSpot svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#previousSpot:hover{background:#d4eae0}
+#previousSpot:not([hidden])+.readout{flex:1}
+@media(max-width:440px),(min-width:816px) and (max-width:985px){
+ #previousSpot{padding-inline:4px;margin-right:5px}
+ #previousSpot span{display:none}
+}
 #notify{color:var(--green);font-weight:bold}
 @media(max-width:1259px){.readout:has(#notify:not(:empty)) #info{display:none}}
 @media(min-width:1260px){

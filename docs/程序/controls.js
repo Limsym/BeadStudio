@@ -257,6 +257,7 @@ $('size').onchange=e=>{
  commitView();load(+e.target.value)
 }
 $('start').onclick=locate
+$('previousSpot').onclick=previousSpot
 $('place').onclick=placeTarget
 $('prev').onclick=()=>stage(st-1)
 $('next').onclick=()=>stage(st+1)
@@ -273,6 +274,7 @@ $('pendingOnly').onclick=()=>{
 }
 $('spot').onclick=()=>{
  if(op||mode!==3||filled[st]===steps[st])return
+ if(tool!==0)skippedStops.length=0
  spotlight=!spotlight
  guide=true;tool=0
  if(!focus&&!outsideTarget)suggestTarget()
@@ -327,7 +329,7 @@ window.onkeydown=e=>{
  else if(k==='i'&&mode===3&&hover>=0)sampleColor(hover)
  else if(k==='q'&&mode===3)$('spot').click()
  else if((k==='['||k===']')&&mode===3)cycleColor(k==='['?-1:1)
- else if(k==='n')locate()
+ else if(k==='n')e.shiftKey?previousSpot():locate()
  else if(k==='d'&&mode===3&&tool===0&&guide)placeTarget()
  else if(k==='x'&&mode===3||k==='escape'&&expanded)toggleExpanded()
  else if(k==='g'&&mode===3)$('hide').click()
