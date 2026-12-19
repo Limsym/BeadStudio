@@ -123,7 +123,7 @@ function setMode(next){
 function workspace(){
  const view=drawingView?.camera||camera()
  return {view,painting:mode===3,detail:drawingView?drawingView.detail:detailView,sel,tool,guide,solo,
-  focus,outside:outsideTarget||undefined,spotlight:spotlight||undefined,route:savedRoute()}
+  focus,outside:outsideTarget||undefined,split:splitFrame||undefined,spotlight:spotlight||undefined,route:savedRoute()}
 }
 function restoreWorkspace(state){
  drawingView=detailView=null
@@ -139,7 +139,7 @@ function restoreWorkspace(state){
  spotlight=state.spotlight===true&&guide&&tool===0&&sel===state.sel
  focus=validTarget(state.focus)
  if(!focus)outsideTarget=validTarget(state.outside)
- if(sel===state.sel&&tool===state.tool)restoreRoute(state.route)
+ if(sel===state.sel&&tool===state.tool)restoreSequence(state)
 }
 function rememberView(){
  if(mode!==3||loading||!ready)return

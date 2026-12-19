@@ -1,15 +1,18 @@
 // A target is an inclusive horizontal interval of bead indices. Skips belong
 // to the current suggestion, and are always separate from placed beads.
-let tour=null,outsideTarget=null
+let tour=null,outsideTarget=null,splitFrame=null
 function clearTarget(){
- focus=tour=outsideTarget=null
+ focus=tour=outsideTarget=splitFrame=null
 }
-function validTarget(value){
+function containsRun(frame,run){
+ return frame&&run&&run[0]>=frame[0]&&run[1]<=frame[1]
+}
+function validTarget(value,allowPlaced=false){
  if(!Array.isArray(value)||value.length!==2)return null
  const [i,j]=value
  if(!Number.isInteger(i)||!Number.isInteger(j)||i<0||j<i||j>=d.length||
     Math.floor(i/w)!==Math.floor(j/w)||tool===2&&i!==j)return null
- for(let k=i;k<=j;k++)if(d[k]!==sel||m[k])return null
+ for(let k=i;k<=j;k++)if(d[k]!==sel||!allowPlaced&&m[k])return null
  return [i,j]
 }
 // Save only unfinished skips. Trim empty bytes from both ends so skipping a
@@ -43,6 +46,28 @@ function restoreRoute(route){
  }
  for(let i=first[0];i<=first[1];i++)if(!seen[i])return
  tour={first,current,tool,seen}
+}
+function restoreSequence(state){
+ const frame=tool===0&&validTarget(state.split,true)
+ if(containsRun(frame,focus||outsideTarget))splitFrame=frame
+ restoreRoute(state.route)
+}
+function matchesTarget(ids){
+ if(!focus)return false
+ const [i,j]=focus
+ return tool===0?ids.every(k=>k>=i&&k<=j):tool===2&&ids.includes(i)
+}
+// A guided undo restores the previous frame and any deliberate skips. Never
+// move a camera the user has since panned, or interfere with a free stroke.
+function strokeTarget(ids,anchor){
+ if(tool===0&&guide&&anchor!=null&&matchesTarget(ids))return {focus,split:splitFrame,route:savedRoute()}
+}
+function restoreStrokeTarget(target){
+ if(!target||!guide||!validTarget(target.focus)||visiblePart(target.focus)!==target.focus)return false
+ clearTarget()
+ focus=target.focus
+ restoreSequence(target)
+ return true
 }
 function runsIn(left,top,right,bottom,skip){
  const runs=[]
@@ -156,10 +181,12 @@ function afterStroke(ids,anchor,before){
  if(!guide||tool!==0&&tool!==2){clearTarget();return}
  if(focus&&anchor!=null&&before===sel&&counts[st][sel]){
   const [i,j]=focus
-  const inside=tool===0&&ids.every(k=>k>=i&&k<=j)
-  if(inside&&ids.length<j-i+1){
+  const inside=matchesTarget(ids)
+  if(tool===0&&inside&&ids.length<j-i+1){
+   const original=splitFrame||focus
    const previous=tour?.current===focus?tour:null
    suggestTarget(anchor,focus)
+   if(containsRun(original,focus))splitFrame=original
    // A run can take several strokes. Keep deliberate N skips, but release
    // the unfinished pieces of the old frame so they remain reachable.
    if(focus&&previous&&previous.first!==previous.current){
@@ -170,7 +197,7 @@ function afterStroke(ids,anchor,before){
   }
   // Completing the suggested run in either direction should give the same
   // result as N. Freehand strokes still start a fresh search at the pointer.
-  if(inside||tool===2&&ids.includes(i)){
+  if(inside){
    const plan=nextTarget()
    if(!plan.only){
     // Never pull the camera away from the pointer. Keep an offscreen stop
@@ -217,7 +244,14 @@ function nextTarget(){
  const [i,j]=focus
  if(tool===2)fillRegion(i,tour.seen)
  else tour.seen.fill(1,i,j+1)
- const next=nearestRun(runsIn(0,0,w,h,tour.seen),focus)
+ // Starting in the middle can leave two or more pieces. Finish the frame
+ // the user actually saw, without dragging in distant parts of a long row.
+ let rest=null
+ if(tool===0&&containsRun(splitFrame,focus)){
+  const [a,b]=splitFrame,y=Math.floor(a/w)
+  rest=nearestRun(runsIn(a%w,y,b%w+1,y+1,tour.seen),focus)
+ }
+ const next=rest||nearestRun(runsIn(0,0,w,h,tour.seen),focus)
  if(!next){
   tour.only=tour.first===focus
   tour.next=fitTarget(tour.first,limit,tour.first)
@@ -229,13 +263,15 @@ function nextTarget(){
   const [a,b]=tour.next
   const dx=Math.max(0,a%w-j%w)-Math.max(0,i%w-b%w),dy=Math.floor(a/w)-Math.floor(i/w)
   tour.arrow=arrowFor(dx,dy)
-  if(tool===2)tour.reason='最近一块'
+  if(rest)tour.reason='接完这一段'
+  else if(tool===2)tour.reason='最近一块'
   else if(Math.abs(dx)+Math.abs(dy)!==1)tour.reason='最近同色'
   else tour.reason=!dy?'接着这一行':dy>0?'接下一行':'接上一行'
  }
  return tour
 }
 function advanceTour(plan,placed){
+ if(!containsRun(splitFrame,focus||outsideTarget))splitFrame=null
  // A completed first stop cannot be the next wrap destination. If the user
  // skipped earlier stops, keep them skipped until this pass is finished.
  if(plan.wrap||placed&&plan.first===plan.current)tour=null

@@ -18,7 +18,7 @@ function countChanges(ids){
 }
 function completeStroke(ids,action,anchor=tool===2?ids[0]:ids.at(-1)){
  const before=sel
- historyBack.push({ids,st,before,anchor,tool})
+ historyBack.push({ids,st,before,anchor,tool,target:strokeTarget(ids,anchor)})
  if(historyBack.length>300)historyBack.shift()
  forward=[]
  countChanges(ids)
@@ -73,8 +73,9 @@ function rewind(src,dest){
  sel=entry.before
  if(!counts[st][sel])pick()
  if(src===forward&&!changedLayer&&tool===entry.tool)afterStroke(entry.ids,entry.anchor,entry.before)
- else if(tool===0||tool===2)suggestTarget(entry.ids[0])
- else clearTarget()
+ else if(tool===0||tool===2){
+  if(changedLayer||tool!==entry.tool||!restoreStrokeTarget(entry.target))suggestTarget(entry.ids[0])
+ }else clearTarget()
  save();ui()
  if(changedLayer)revealInList($('layers'),$('layers').children[st-1])
  note((src===historyBack?'已撤销':'已重做')+' · '+fmt(entry.ids.length)+' 颗')

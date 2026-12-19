@@ -698,6 +698,45 @@ test('finishing a run in pieces keeps deliberate N skips until the other stops a
  assert.ok(run('focus[0]===9&&nextTarget().only&&counts[st][sel]===1'))
 })
 
+test('a middle dab finishes both ends before the following row, across undo, redo and reload',()=>{
+ const run=pattern(['...#....','..#####.','..#####.','........','........','........','........','........'])
+ run('sampleColor(3);updateLesson();locate();updateLesson();paintCells(12);updateLesson()')
+ assert.ok(run('focus.join()==="13,14"&&nextTarget().next.join()==="10,11"&&tour.first[0]===3'))
+ assert.equal(run('tour.reason'),'接完这一段')
+ run('const saved=snapshot(),view=JSON.stringify(camera());paintCells(13,14);updateLesson()')
+ assert.equal(run('focus.join()'),'10,11')
+ run('rewind(historyBack,forward);updateLesson()')
+ assert.ok(run('focus.join()==="13,14"&&nextTarget().next.join()==="10,11"&&tour.first[0]===3'))
+ run('rewind(forward,historyBack);updateLesson()')
+ assert.ok(run('focus.join()==="10,11"&&nextTarget().next.join()==="18,22"&&view===JSON.stringify(camera())'))
+ run('load(0,saved);nearCenter();updateLesson()')
+ assert.ok(run('focus.join()==="13,14"&&nextTarget().next.join()==="10,11"&&tour.first[0]===3'))
+ run('locate();updateLesson();paintCells(10,11);updateLesson()')
+ assert.ok(run('focus.join()==="18,22"&&!m[3]&&!m[13]&&!m[14]&&!splitFrame'))
+})
+
+test('freehand work and unrelated or malformed saved spans cannot redirect the green frame',()=>{
+ const run=pattern(['........','..#####.','..#####.','........','........','..#####.','........','........'])
+ run('sampleColor(11);updateLesson();paintCells(12);updateLesson();const saved=snapshot()')
+ for(const bad of [[10,18],[0,10000],[42,46],[9,14],['10',14],[-1,14],null]){
+  run('saved.workspace.split='+JSON.stringify(bad)+';load(0,saved);nearCenter();updateLesson()')
+  assert.ok(run('!splitFrame&&pack()===saved.placed'))
+ }
+ run('saved.workspace.split=[10,14];load(0,saved);nearCenter();updateLesson();paintCells(42);updateLesson()')
+ assert.ok(run('!splitFrame&&focus.join()==="43,46"'))
+})
+
+test('undoing a guided stroke after a pan never moves the camera back to a distant frame',()=>{
+ const run=pattern(['.###....','........','........','........','........','........','........','...###..'])
+ run(`
+  sampleColor(2);updateLesson();paintCells(1,2,3)
+  X=230;Y=164;z=52/fit;cx=4;cy=7;nearCenter()
+  const view=JSON.stringify(camera())
+  rewind(historyBack,forward);updateLesson()
+ `)
+ assert.ok(run('view===JSON.stringify(camera())&&focus[0]>=56&&!m[1]'))
+})
+
 test('fill preview counts unplaced cells, shows offscreen coverage and matches the committed stroke',()=>{
  const run=guidedStudio()
  run(`
