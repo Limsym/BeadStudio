@@ -20,6 +20,9 @@ test('release IDs increase with publication date and each notice has a summary',
   const date=content.match(/<time datetime="([0-9-]+)"/)[1]
   assert.equal(date.replaceAll('-',''),id.slice(0,8))
   assert.match(content,/<li data-brief/)
+  const groups=[...content.matchAll(/<h3>(新功能|体验改进|Bug 修复)<\/h3>\s*<ul>([\s\S]*?)<\/ul>/g)]
+  assert.equal(groups.reduce((n,g)=>n+(g[2].match(/<li data-brief/g)||[]).length,0),
+   content.match(/<li data-brief/g).length,'Every summary needs a recognized category')
  }
 })
 
@@ -55,9 +58,29 @@ function storage(){
  return {data,getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v)}
 }
 
+// Keep the real headings, dates, order and opt-in flags in a small DOM
+// fixture. A copied "try it" button must be wired up independently.
+function articleTree(start){
+ const entries=releases.slice(releases.findIndex(([,id])=>id===start))
+ return entries.map(([,release,content])=>{
+  const items=[],article={dataset:{release},items}
+  const date=content.match(/<time [^>]+>([^<]+)/)[1]
+  article.querySelector=()=>({cloneNode:()=>({textContent:date})})
+  article.querySelectorAll=selector=>items.filter(i=>selector==='li[data-brief]'||i.keep)
+  for(const [,textContent,rows] of content.matchAll(/<h3>([^<]+)<\/h3>\s*<ul>([\s\S]*?)<\/ul>/g)){
+   const parentElement={previousElementSibling:{textContent}}
+   for(const [,attrs,body] of rows.matchAll(/<li data-brief([^>]*)>([\s\S]*?)<\/li>/g)){
+    items.push({keep:attrs.startsWith('="keep"'),parentElement,closest:()=>article,
+     cloneNode:()=>({body,practice:body.includes('id="tryPractice"')?{}:null})})
+   }
+  }
+  return article
+ })
+}
+
 // Simulate successful and interrupted launches, including capture of native
 // dialog close events before the target's own close handler runs.
-function launch({release=current,local=storage(),session=storage(),ready=true,hash='',hidden=false,bad=false}={}){
+function launch({release=current,local=storage(),session=storage(),ready=true,hash='',hidden=false,bad=false,articles=[]}={}){
  const events=()=>({
   listeners:{},
   addEventListener(type,fn,capture){this.listeners[type]={fn,capture}},
@@ -70,11 +93,21 @@ function launch({release=current,local=storage(),session=storage(),ready=true,ha
    classList:{add:c=>classes.add(c),remove:c=>classes.delete(c),
     toggle:(c,on)=>on?classes.add(c):classes.delete(c),contains:c=>classes.has(c)}}
  }
- nodes.releaseList.querySelector=()=>({dataset:{release}})
+ const list=nodes.releaseList,original=nodes.tryPractice
+ list.children=articles
+ list.querySelector=()=>articles[0]||{dataset:{release},querySelectorAll:()=>[]}
+ list.querySelectorAll=selector=>selector==='article+article li[data-brief="keep"]'?
+  articles.slice(1).flatMap(a=>a.items.filter(i=>i.keep)):[]
+ list.replaceChildren=(...children)=>{
+  list.children=children
+  nodes.tryPractice=children[0].dataset?original:
+   children[0].children.flatMap(c=>c.children||[]).find(i=>i.practice)?.practice
+ }
  nodes.disk.dataset.state=bad?'bad':'ok'
  const popup=nodes.updates,location={hash,pathname:'/BeadStudio/',search:'?keep=1'}
  const history={replaceState(state,title,url){this.replaced=url;location.hash=''}}
- const document={...events(),hidden,other:!ready,querySelector:()=>document.other||popup.open}
+ const document={...events(),hidden,other:!ready,querySelector:()=>document.other||popup.open,
+  createElement:tag=>({tag,children:[],append(...children){this.children.push(...children)}})}
  const window={...events(),localStorage:local,sessionStorage:session}
  let opens=0
  popup.open=false
@@ -130,6 +163,66 @@ test('a new release notifies once, even after skipping updates or reopening a st
  old.nodes.openUpdates.onclick()
  assert.equal(old.nodes.updatesTitle.textContent,'更新日志')
  assert.equal(local.getItem(key),'2099123102')
+})
+
+test('a missed feature update and its follow-up share one short, ordered, actionable summary',()=>{
+ const articles=articleTree('2026122002'),local=storage()
+ local.setItem(key,'2026121903')
+ const p=launch({articles,local}),n=p.nodes
+ assert.equal(n.updatesTitle.textContent,'近期更新')
+ assert.equal(p.opens(),1)
+ assert.equal(n.releaseList.children.length,1)
+ const [date,...groups]=n.releaseList.children[0].children
+ assert.equal(date.textContent,'截至 2026 年 12 月 20 日')
+ assert.deepEqual(groups.filter(c=>c.tag==='h3').map(c=>c.textContent),['新功能','体验改进','Bug 修复'])
+ const items=groups.flatMap(c=>c.children).map(i=>i.body)
+ assert.equal(items.length,4)
+ assert.match(items[0],/一键拼好绿框/)
+ assert.match(items[1],/从蓝图取色/)
+ assert.match(items[2],/全图下看清下一处/)
+ assert.match(items[3],/本层空格/)
+ const copied=n.tryPractice
+ let practice=0
+ n.help.click=()=>{practice++}
+ copied.onclick()
+ assert.equal(practice,1)
+ assert.ok(!p.popup.open)
+ assert.deepEqual(n.releaseList.children,articles)
+ n.openUpdates.onclick()
+ assert.notEqual(n.tryPractice,copied)
+ n.tryPractice.onclick()
+ assert.equal(practice,2)
+ assert.equal(local.getItem(key),'2026122002')
+ assert.equal(launch({articles,local}).opens(),0)
+})
+
+test('expanding a catch-up restores dated articles and never repeats a read highlight',()=>{
+ const articles=articleTree('2026122002'),p=launch({articles}),n=p.nodes
+ assert.notEqual(n.releaseList.children[0],articles[0])
+ n.allUpdates.onclick()
+ assert.equal(p.opens(),1)
+ assert.equal(n.updatesTitle.textContent,'更新日志')
+ assert.deepEqual(n.releaseList.children,articles)
+ for(const name of ['local','session']){
+  const options={articles,local:storage(),session:storage()}
+  options.local.setItem(key,'2026121903')
+  options[name].setItem(key,'2026122001')
+  const page=launch(options)
+  assert.equal(page.nodes.updatesTitle.textContent,'本次更新')
+  assert.ok(page.popup.classList.contains('brief'))
+  const [stamp,heading,list]=page.nodes.releaseList.children[0].children
+  assert.equal(stamp.textContent,'2026 年 12 月 20 日 · 第 2 次')
+  assert.equal(heading.textContent,'Bug 修复')
+  assert.equal(list.children.length,1)
+  assert.match(list.children[0].body,/本层空格/)
+  assert.ok(!page.nodes.tryPractice)
+  page.nodes.allUpdates.onclick()
+  assert.deepEqual(page.nodes.releaseList.children,articles)
+  assert.equal(typeof page.nodes.tryPractice.onclick,'function')
+ }
+ const direct=launch({articles,hash:'#updates'})
+ assert.equal(direct.nodes.updatesTitle.textContent,'更新日志')
+ assert.equal(direct.nodes.releaseList.children[0],articles[0])
 })
 
 test('summary expands in place, can be dismissed or reopened, and scroll resets',()=>{

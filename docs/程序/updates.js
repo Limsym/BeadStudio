@@ -2,35 +2,69 @@
 // from the artwork, browser progress, and portable/offline saves.
 ;(()=>{
  const dialog=$('updates'),list=$('releaseList'),button=$('openUpdates')
- const latest=list.querySelector('article[data-release]')?.dataset.release
+ const current=list.querySelector('article[data-release]'),latest=current?.dataset.release
  if(!latest){button.hidden=true;return}
  const key='BeadStudio:lastSeenRelease'
  const stores=['localStorage','sessionStorage']
- let shown=false,direct=location.hash==='#updates'
+ let shown=false,direct=location.hash==='#updates',archive=null
 
- function seen(){
+ function lastSeen(){
+  let newest=''
   for(const name of stores){
    try{
     const id=window[name].getItem(key)
     // A stale tab or an older offline copy must not roll this marker back.
-    if(/^\d{10}$/.test(id)&&id>=latest)return true
+    if(/^\d{10}$/.test(id)&&id>newest)newest=id
    }catch{} // Some browsers disallow storage on file URLs.
   }
-  return false
+  return newest
  }
  function markSeen(){
-  if(seen())return
+  if(lastSeen()>=latest)return
   for(const name of stores){
    try{window[name].setItem(key,latest);return}catch{}
   }
  }
 
+ // A small follow-up fix shouldn't hide the main release from a returning
+ // user. Reserve the current notes, then add only unread, hand-picked tips.
+ function buildSummary(since){
+  const items=[...current.querySelectorAll('li[data-brief]')]
+  if(!items.length)return false
+  const extra=[...list.querySelectorAll('article+article li[data-brief="keep"]')]
+   .filter(item=>item.closest('article').dataset.release>since)
+   .slice(0,Math.max(0,4-items.length))
+  items.push(...extra)
+  const digest=document.createElement('article'),date=current.querySelector('time').cloneNode(true)
+  if(extra.length)date.textContent='截至 '+date.textContent.split(' · ')[0]
+  digest.append(date)
+  for(const title of ['新功能','体验改进','Bug 修复']){
+   const group=items.filter(item=>item.parentElement.previousElementSibling.textContent.trim()===title)
+   if(!group.length)continue
+   const heading=document.createElement('h3'),ul=document.createElement('ul')
+   heading.textContent=title
+   for(const item of group)ul.append(item.cloneNode(true))
+   digest.append(heading,ul)
+  }
+  // Keep only one live copy of each button and restore the dated articles
+  // intact when the user expands or dismisses the summary.
+  archive=[...list.children]
+  list.replaceChildren(digest)
+  return extra.length>0
+ }
+ function restoreList(){
+  if(archive){list.replaceChildren(...archive);archive=null}
+ }
  function show(brief){
   if(!ready||!ART||op||touches.size||navigating!==null)return
   if(!dialog.open&&document.querySelector('dialog[open]'))return
+  restoreList()
+  const combined=brief&&buildSummary(lastSeen())
   dialog.classList.toggle('brief',brief)
-  $('updatesTitle').textContent=brief?'本次更新':'更新日志'
+  $('updatesTitle').textContent=combined?'近期更新':brief?'本次更新':'更新日志'
   $('allUpdates').hidden=!brief
+  const practice=$('tryPractice')
+  if(practice)practice.onclick=()=>{dialog.close();$('help').click()}
   if(!dialog.open)dialog.showModal()
   list.scrollTop=0
   $('updatesTitle').focus({preventScroll:true})
@@ -39,13 +73,9 @@
   markSeen()
  }
  button.onclick=$('allUpdates').onclick=()=>show(false)
- const practice=$('tryPractice')
- if(practice)practice.onclick=()=>{
-  dialog.close()
-  $('help').click()
- }
  $('closeUpdates').onclick=$('dismissUpdates').onclick=()=>dialog.close()
  dialog.addEventListener('close',()=>{
+  if(!dialog.open)restoreList()
   if(location.hash==='#updates'){
    try{history.replaceState(history.state,'',location.pathname+location.search)}catch{}
   }
@@ -57,7 +87,7 @@
   if((shown&&!direct)||!ready||!ART||document.hidden)return
   if(document.querySelector('dialog[open]')&&!dialog.open)return
   if(direct){show(false);return}
-  if(seen()){shown=true;return}
+  if(lastSeen()>=latest){shown=true;return}
   if($('disk').dataset.state==='bad'){
    // Don't cover a warning about unsaved work.
    button.classList.add('unread')

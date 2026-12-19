@@ -49,10 +49,6 @@
  border-radius:50%;background:#69968b
 }
 #releaseList li+li:not(:has(b)){margin-top:6px}
-#updates.brief article+article,
-#updates.brief li:not([data-brief]),
-#updates.brief h3:not(:has(+ul [data-brief])),
-#updates.brief ul:not(:has([data-brief])){display:none}
 .updatesFoot{border-top:1px solid var(--edge);background:#f6f8f4}
 #allUpdates{font-weight:600;color:var(--green);margin-left:-9px;padding-inline:8px}
 #allUpdates:after{content:" →"}

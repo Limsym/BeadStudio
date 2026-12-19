@@ -412,18 +412,21 @@ function chartState(i){
 function status(pointerOnly=false){
  const compact=X<440
  const colorName=c=>P[c][0]+(compact&&P[c][1].length>4?'':' '+P[c][1])
- const isHover=hover>=0&&mode>=2&&o[hover]===st&&(mode===2||m[hover]||guide)
+ // A gap in the current layer is still a real position under the pointer.
+ // Only fall back to the suggested span once the pointer leaves the grid.
+ const isHover=hover>=0&&mode>=2&&(mode===2||m[hover]||guide)
  const target=mode===3&&tool<=2&&guide&&focus?focus:null
  const index=isHover?hover:target?.[0]
  let text=['作品参考','成品示范 · '+colorCount+' 色',solo?'仅本层 · 放大看色号':'本层蓝图 · 下层淡显',
   steps[st]===filled[st]?'本层已完成 · '+fmt(steps[st])+' 颗':guide?(z*fit<10&&tool!==2?smallBoardHint():pixel?'实色为已拼 · 色号为提示':'方格为提示 · 圆豆已拼'):'已拼至本层 · 提示关闭'][mode]
- if(aiming()||mode===2&&hover>=0){
+ if(aiming()||isHover&&(mode===2||o[hover]!==st)){
   const coords=(1+Math.floor(hover/w))+' 行 · '+(1+hover%w)+' 列'
   const name=o[hover]===st?(mode===2&&!compact?colorName(d[hover]):P[d[hover]][0])+' · ':''
   text=coords+(compact?'\n':'　')+name+(mode===2?chartState(hover):aimHint())
  }else if(index!=null){
   const end=!isHover&&target[1]!==index?'–'+(target[1]%w+1):''
-  text=(1+Math.floor(index/w))+' 行 · '+(index%w+1)+end+' 列　'+colorName(d[index])
+  const marker=isHover?'':spotlight?'黄框 ':'绿框 '
+  text=(1+Math.floor(index/w))+' 行 · '+(index%w+1)+end+' 列'+(compact?'\n':'　')+marker+colorName(d[index])
  }else if(mode===2){
   const pick=(window.matchMedia?.('(pointer: coarse)').matches?'长按':'右键')+'取色开拼'
   const key='绿边 '+P[sel][0]+(filled[st]?scale<9?' · 已拼淡显':' · 圆格已拼':'')
@@ -448,7 +451,7 @@ function status(pointerOnly=false){
  }
  $('info').classList.toggle('preview',!!preview)
  $('info').classList.toggle('inspecting',!!(aiming()||preview||op?.picking||op?.region||area&&hover>=0))
- if(noticeCell!=null&&hover!==noticeCell&&(isHover||mode===2&&hover>=0)){
+ if(noticeCell!=null&&hover!==noticeCell&&isHover){
   $('notify').classList.toggle('past',true)
   noticeCell=null
  }
