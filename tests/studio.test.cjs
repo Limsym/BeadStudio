@@ -1322,6 +1322,33 @@ test('cycling swatches stays by the sampled eye, until a new sample, N or manual
  assert.ok(run('focus.join()===nearbyRun().join()&&!filled[5]'))
 })
 
+test('switching swatches on the same frame as a zoom uses the new view and the sampled bead',()=>{
+ for(const when of ['early','painted']){
+  const run=guidedStudio(2)
+  run(`
+   pixel=true
+   ui=()=>{updateLesson();draw()}
+   $('work').getBoundingClientRect=()=>({width:393,height:600})
+   bounds();stage(5);paint()
+   function magnify(i){
+    sampleColor(i);paint()
+    zoom(5,L+(i%w+.5)*scale,T+(Math.floor(i/w)+.5)*scale)
+   }
+   const eye=45*w+47,sky=19*w+25
+   magnify(eye);paint()
+   press('0')
+  `)
+  if(when==='painted')run('paint()')
+  run('press("[");paint()')
+  assert.ok(run('z===1&&P[sel][0]==="E2"&&focus[0]===39*w+34&&palettePoint()===eye'),when)
+  run('stage(1);paint();magnify(sky)')
+  if(when==='painted')run('paint()')
+  run('press("]");paint()')
+  assert.ok(run('palettePoint()===sky&&P[sel][0]==="B1"&&outsideTarget[0]===144*w'),when)
+  assert.ok(run('z===5&&!filled.some(Boolean)&&!historyBack.length'))
+ }
+})
+
 test('a freehand stroke and its undo pass their location to the next colour without retaining it after a pan',()=>{
  const run=studio()
  run(`
@@ -1812,6 +1839,27 @@ test('returning to detail or applying a zoom cannot place the old full-width row
   run('press("z",{ctrlKey:true});updateLesson();paint()')
   assert.ok(run('!filled[1]&&!historyBack.length&&focus.join()===clipped.join()'))
  }
+})
+
+test('N right after zoom skips only the part of a long row that fits the new view',()=>{
+ const paths=[]
+ for(const wait of [false,true]){
+  const run=guidedStudio(2)
+  run(`
+   pixel=true;ui=()=>{updateLesson();draw()}
+   $('work').getBoundingClientRect=()=>({width:342,height:599})
+   bounds();sampleColor(120*w+63);paint()
+   selectZoom(5);$('applyZoom').click()
+  `)
+  if(wait)run('paint()')
+  run('press("n");paint()')
+  const visit=run('JSON.stringify([focus,tour.first,tour.next,skippedStops.at(-1).focus,camera()])')
+  run('press("n",{shiftKey:true});paint()')
+  paths.push([visit,run('JSON.stringify([focus,tour.next,camera()])')])
+  assert.ok(run('Math.floor(focus[0]/w)===120&&!filled.some(Boolean)'))
+ }
+ assert.deepEqual(paths[0],paths[1])
+ assert.equal(Math.floor(JSON.parse(paths[0][0])[0][0]/128),120)
 })
 
 test('finishing C6 row 22 in either direction follows the N preview, including after undo and redo',()=>{

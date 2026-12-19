@@ -327,6 +327,7 @@ function chooseColor(c,anchor){
   chooseTool(0);return
  }
  setMode(3)
+ if(anchor==null)syncPendingTarget()
  const point=anchor??palettePoint()
  sel=c;tool=0;guide=true
  suggestTarget(point)

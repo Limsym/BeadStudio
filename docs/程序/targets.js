@@ -219,11 +219,22 @@ function syncVisibleTarget(){
  if(!current)return
  const visible=visiblePart(current)
  if(visible===focus)return
- if(visible)focusTarget(visible)
- else if(skippedStops.length||splitFrame||tour&&tour.first!==current){
+ if(visible){
+  // A clipped frame is still the same suggestion. Keep the sampled
+  // bead as the swatch anchor for as long as it is visible.
+  if(paletteOrigin?.target===current)paletteOrigin.target=visible
+  focusTarget(visible)
+ }else if(skippedStops.length||splitFrame||tour&&tour.first!==current){
   outsideTarget=current;focus=null
  }else suggestTarget()
  updateLesson()
+}
+// The next input can arrive before a zoom, N or overview is painted.
+// Work from the same visible cells as a click one frame later.
+function syncPendingTarget(){
+ if(!raf)return
+ if(scale!==z*fit||L!==X/2-cx*scale||T!==Y/2-cy*scale)positionBoard()
+ syncVisibleTarget()
 }
 function nearbyRun(anchor,unfinished){
  if(!scale||!counts[st][sel])return null
@@ -461,6 +472,7 @@ function locate(){
   return
  }
  if(!counts[st][sel]){pick();clearTarget()}
+ if(mode===3&&guide&&(focus||outsideTarget))syncPendingTarget()
  const start=mode===1&&!filled[st]&&!focus
  const advance=mode===3&&guide&&focus&&tool<=2
  setMode(3);guide=true

@@ -310,6 +310,7 @@ function chooseTool(i){
   return
  }
  clearNote()
+ if(i===0||i===2)syncPendingTarget()
  const anchor=guide&&focus?Math.floor((focus[0]+focus[1])/2):palettePoint()
  const away=guide&&outsideTarget
  tool=i
