@@ -1961,6 +1961,32 @@ test('small target chevrons avoid the planned or previewed row including their w
  }
 })
 
+test('normal and blue arrows leave the last nearby beads clear even outside Q',()=>{
+ const run=pattern(Array(32).fill('#'.repeat(32)))
+ run(`
+  L=T=24;X=Y=176;scale=4;spotlight=false;hover=-1
+  const here=16*w+16,other=here+1
+  focus=[here,here]
+  const lines=[],g={save(){},restore(){},beginPath(){},stroke(){},
+   moveTo(x,y){lines.push([[x,y]])},lineTo(x,y){lines.at(-1).push([x,y])}}
+  function check(peek=false){
+   recalc();lines.length=0
+   if(peek)drawTargetTicks(g,focus,[other,other])
+   else drawTargetTicks(g,[other,other])
+   return lines.length
+  }
+  m.fill(1);m.fill(0,here-6,here+7)
+ `)
+ assert.ok(run('check()===2&&lines.every(([a,,b])=>a[1]===b[1])'))
+ assert.ok(run('check(true)===2&&lines.every(([a,,b])=>a[1]===b[1])&&g.strokeStyle===previewBlue'))
+ run('for(let i=1;i<=6;i++)m[here-i*w]=m[here+i*w]=0')
+ assert.ok(run('check()===0&&focus[0]===here&&!spotlight'))
+ run('m.fill(1,here+2,here+7)')
+ assert.ok(run('check()===1&&lines[0][1][0]>L+18*scale'))
+ run('m.fill(0)')
+ assert.ok(run('check()===2&&check(true)===2'))
+})
+
 test('Q arrows avoid all unfinished cells, leave room for the mint edge, and return when a gap opens',()=>{
  const run=pattern(Array(32).fill('#'.repeat(32)))
  run(`
@@ -2868,6 +2894,124 @@ test('a tie across layers requires a choice and can be combined without moving t
  run('dialog(false);$("recover").click();selectSize(key)')
  await run('$("confirmImport").onclick()')
  assert.ok(run('pack()===first.placed&&st===2&&JSON.stringify(camera())===view'))
+})
+
+test('merging into a green frame keeps both pending ends ahead of another row',async()=>{
+ const run=restoreForm()
+ run(`
+  locateZoom=1;locate();paint()
+  for(let j=0;j<4;j++){locate();updateLesson();paint()}
+  const [a,b]=focus,old=focus.join()
+  const bits=decode(pack()),mine=bits.slice()
+  mine[0]=1;bits[a+1]=1
+  load(index,{...snapshot(),placed:encode(mine)})
+  spotlight=true;save()
+  const original=pack(),view=JSON.stringify(camera())
+  previewRestore({...snapshot(),placed:encode(bits)});selectSize(key)
+ `)
+ assert.ok(run('b-a===3&&!$("mergeImport").hidden'))
+ await run('$("mergeImport").onclick()')
+ run('updateLesson();paint()')
+ assert.ok(run('spotlight&&focus&&validTarget(focus)&&filled[st]===2&&JSON.stringify(camera())===view'))
+ assert.ok(run('splitFrame.join()===old&&tour.reason==="接完这一段"'))
+ run('const first=focus.join(),other=tour.next.join(),joined=pack();placeTarget();updateLesson();paint()')
+ assert.ok(run('focus.join()===other&&focus.join()!==first'))
+ run('placeTarget();updateLesson();paint()')
+ assert.ok(run('filled[st]===5&&m.subarray(a,b+1).every(Boolean)'))
+ run('rewind(historyBack,forward);rewind(historyBack,forward)')
+ assert.ok(run('pack()===joined&&focus.join()===first&&JSON.stringify(camera())===view'))
+ run('dialog(false);$("recover").click();selectSize(key)')
+ await run('$("confirmImport").onclick()')
+ assert.ok(run('pack()===original&&focus.join()===old&&spotlight'))
+})
+
+test('merging a completed suggestion follows its preview and honours earlier N skips',()=>{
+ const run=pattern(['........','.#......','.####...','........','........','........','......#.','........'])
+ run(`
+  sampleColor(9);locate();updateLesson();paint()
+  const here=snapshot(),last=focus.join(),next=tour.next.join()
+  const mine=decode(here.placed),incoming=mine.slice()
+  mine[0]=1;incoming.fill(1,17,21)
+  const joined=combineProgress({...here,placed:encode(mine)},{...here,placed:encode(incoming)})
+  load(0,joined);updateLesson();paint()
+ `)
+ assert.ok(run('last==="17,20"&&next==="54,54"&&focus?.join()===next'))
+ assert.ok(run('tour.wrap&&tour.next.join()==="9,9"&&pack()===joined.placed'))
+ run('const saved=snapshot();load(0,saved);updateLesson();paint()')
+ assert.ok(run('focus.join()===next&&tour.wrap&&tour.next.join()==="9,9"'))
+ run('placeTarget();paint()')
+ assert.ok(run('focus[0]===9&&!m[9]&&filled[st]===6'))
+})
+
+test('finishing the first skip on another device does not bring later skips forward',()=>{
+ const run=pattern(['.###....','.#......','.####...','........','........','........','......#.','........'])
+ run(`
+  sampleColor(1);locate();locate();updateLesson();paint()
+  const local=snapshot(),mine=decode(pack()),other=mine.slice()
+  mine[0]=1
+  function unite(){
+   load(0,combineProgress({...local,placed:encode(mine)},{...local,placed:encode(other)}))
+   updateLesson();paint()
+  }
+  other.fill(1,1,4);unite()
+ `)
+ assert.ok(run('focus.join()==="17,20"&&tour.next.join()==="54,54"&&tour.first.join()==="9,9"'))
+ run('other.fill(1,17,21);unite()')
+ assert.ok(run('focus.join()==="54,54"&&tour.wrap&&tour.next.join()==="9,9"'))
+ run('other[2]=other[3]=0;unite()')
+ assert.ok(run('focus.join()==="54,54"&&tour.wrap&&tour.next.join()==="2,3"'))
+ run('const saved=snapshot();load(0,saved);updateLesson();paint();locate()')
+ assert.ok(run('focus.join()==="2,3"&&!m[2]&&!m[3]&&filled[st]===6'))
+})
+
+test('a merge that splits the current fill patch keeps its remaining pieces on this pass',()=>{
+ const run=pattern(['.#......','........','.####...','........','........','........','......#.','........'])
+ run(`
+  sampleColor(1);chooseTool(2);locate();updateLesson();paint()
+  const local=snapshot(),mine=decode(pack()),other=mine.slice()
+  mine[0]=1;other[17]=other[19]=1
+  const joined=combineProgress({...local,placed:encode(mine)},{...local,placed:encode(other)})
+  load(0,joined);updateLesson();paint()
+ `)
+ assert.ok(run('local.workspace.focus.join()==="17,17"&&local.workspace.route.first[0]===1'))
+ assert.ok(run('focus?.join()==="18,18"&&tour.next.join()==="20,20"&&pack()===joined.placed'))
+ run('paintCells(18);updateLesson();paint()')
+ assert.ok(run('focus[0]===20&&tour.next[0]===54&&!m[1]&&filled[1]===4'))
+})
+
+test('a completed offscreen suggestion stays near its old row without pulling the camera',()=>{
+ const run=pattern(Array(2).fill('........#.............#....#....').concat(Array(6).fill('.'.repeat(32))))
+ run(`
+  locateZoom=0;z=42/fit;cx=11;cy=.5;nearCenter();positionBoard()
+  const view=JSON.stringify(camera()),before=snapshot(),left=decode(pack()),right=left.slice()
+  before.workspace.focus=null;before.workspace.outside=[22,22]
+  left[0]=1;right[22]=1
+  load(0,combineProgress({...before,placed:encode(left)},{...before,placed:encode(right)}))
+  updateLesson();paint()
+ `)
+ assert.ok(run('!focus&&outsideTarget?.join()==="54,54"&&JSON.stringify(camera())===view'))
+ run('placeTarget();locate();paint()')
+ assert.ok(run('focus[0]===54&&filled[st]===2&&Math.abs(z*fit-42)<1e-7'))
+})
+
+test('a merge can finish a colour or layer, but never turns on a hidden guide',()=>{
+ const run=pattern(['........','.#......','........','........','........','........','........','........'])
+ run(`
+  sampleColor(9);updateLesson()
+  const before=snapshot(),mine=decode(pack()),theirs=mine.slice()
+  mine[0]=1;theirs[9]=1
+  function restore(visible){
+   const state={...before,workspace:{...before.workspace,guide:visible}}
+   load(0,combineProgress({...state,placed:encode(mine)},{...state,placed:encode(theirs)}))
+   updateLesson();paint()
+  }
+  restore(false)
+ `)
+ assert.ok(run('!focus&&!outsideTarget&&!guide&&filled[1]===2'))
+ run('restore(true)')
+ assert.ok(run('sel===1&&!!focus&&!!validTarget(focus)&&filled[1]===2'))
+ run('theirs.fill(1,1);restore(true)')
+ assert.ok(run('!focus&&!outsideTarget&&filled[1]===steps[1]'))
 })
 
 test('a larger backup can still remove a local bead, a strict superset is safe',()=>{

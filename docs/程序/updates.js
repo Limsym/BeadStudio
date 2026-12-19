@@ -31,8 +31,13 @@
  function buildSummary(since){
   const items=[...current.querySelectorAll('li[data-brief]')]
   if(!items.length)return false
+  const categories=['新功能','体验改进','Bug 修复']
+  const category=item=>item.parentElement.previousElementSibling.textContent.trim()
+  // Choose the most useful missed controls before capping the digest.
+  // Stable sort keeps publication order within a category.
   const extra=[...list.querySelectorAll('article+article li[data-brief="keep"]')]
    .filter(item=>item.closest('article').dataset.release>since)
+   .sort((a,b)=>categories.indexOf(category(a))-categories.indexOf(category(b)))
    .slice(0,Math.max(0,4-items.length))
   items.push(...extra)
   // Put the essential controls first within each category, while still
@@ -41,8 +46,8 @@
   const digest=document.createElement('article'),date=current.querySelector('time').cloneNode(true)
   if(extra.length)date.textContent='截至 '+date.textContent.split(' · ')[0]
   digest.append(date)
-  for(const title of ['新功能','体验改进','Bug 修复']){
-   const group=items.filter(item=>item.parentElement.previousElementSibling.textContent.trim()===title)
+  for(const title of categories){
+   const group=items.filter(item=>category(item)===title)
    if(!group.length)continue
    const heading=document.createElement('h3'),ul=document.createElement('ul')
    heading.textContent=title

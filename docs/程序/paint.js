@@ -55,6 +55,7 @@ function drawMap(inset){
  }
  g.restore()
 }
+function fewMatches(){return counts[st][sel]<=50}
 // A ring helps locate a stray bead. Nearby gaps must stay dark so the
 // outline cannot make two small runs look like one solid patch.
 function markIsolated(g,runs){
@@ -84,7 +85,7 @@ function drawMatches(g,x1,y1,x2,y2){
    $('outside').hidden=false
   }
  }
- const s=scale,sparse=counts[st][sel]<=50,tiny=s<8
+ const s=scale,sparse=fewMatches(),tiny=s<8
  g.save()
  g.fillStyle=tiny?'#0b232bc4':'#122f37a8';g.fillRect(L,T,w*s,h*s)
  if(tiny&&sparse)markIsolated(g,runs)
