@@ -1375,6 +1375,50 @@ test('offline writes recheck the file after staging and again after replacement'
  }
 })
 
+function quickStudio(){
+ const run=studio()
+ run(`
+  let calls=0,downloaded,answer
+  const original=ART.reference,full={...ART,reference:'data:image/png;base64,BBB='}
+  deferredArt.set(ART,{file:'fixture.bead.json',failed:false,pending:null})
+  const fetch=()=>{calls++;return new Promise(resolve=>answer=v=>resolve({ok:true,json:async()=>v}))}
+  saveJSON=(value,name)=>{downloaded={value,name}}
+  dialog(false)
+ `)
+ return run
+}
+test('reference and backup share one verified original and never mix incompatible boards',async()=>{
+ for(const change of [
+  'other.palette[1][2]="001122"',
+  'other.boards[0].layers[0]=encode(new Uint8Array(other.boards[0].w*other.boards[0].h))',
+  'other.revision++'
+ ]){
+  const run=quickStudio()
+  run(`const other=JSON.parse(JSON.stringify(full));${change}
+   const wait=Promise.all([loadOriginal(ART),$("portable").onclick()])
+   answer(other)`)
+  await run('wait')
+  assert.ok(run('calls===1&&!downloaded&&ART.reference===original&&deferredArt.get(ART).mismatch'))
+  assert.match(run('$("fileMessage").textContent'),/版本不同/)
+  await run('const retry=$("portable").onclick();answer(full);retry')
+  assert.ok(run('calls===2&&downloaded.value.art.reference===full.reference&&!deferredArt.has(ART)'))
+  await run('$("packArt").onclick()')
+  assert.ok(run('calls===2&&downloaded.value===ART&&downloaded.name.endsWith(".bead")'))
+ }
+})
+
+test('a delayed artwork download cannot act on a reopened save dialog',async()=>{
+ const run=quickStudio()
+ await run(`
+  const job=$("packArt").onclick();$("modal").close();dialog(false)
+  $("fileMessage").textContent="下一次打开"
+  answer(full);job
+ `)
+ assert.ok(run('!downloaded&&$("modal").open&&!$("portable").disabled&&$("fileMessage").textContent==="下一次打开"'))
+ await run('$("portable").onclick()')
+ assert.ok(run('calls===1&&downloaded.value.format===backupFormat&&downloaded.value.art.reference===full.reference'))
+})
+
 test('a portable backup round trip restores only the chosen sizes and can be reverted',()=>{
  const run=studio()
  run(`

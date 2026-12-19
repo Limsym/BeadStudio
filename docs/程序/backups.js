@@ -1,8 +1,15 @@
 // Each portable backup is scoped to one work. Other works, local paths and
 // storage credentials never enter the file.
 const backupFormat='bead-backup-1',recovery=new Map()
-let reviewing=null,restoring=false
+let reviewing=null,restoring=false,fileVisit=0
+function resetArtDownloads(){
+ $('packArt').disabled=$('portable').disabled=false
+ $('packArt').textContent='仅作品包'
+ $('portable').textContent='下载完整备份'
+}
 function showSaveOptions(){
+ fileVisit++
+ resetArtDownloads()
  const done=filled.reduce((a,b)=>a+b,0)
  $('filedesc').textContent=ART.title+' · '+w+' × '+h+' · 已拼 '+fmt(done)+' / '+fmt(total)+' 颗'
  $('imageStyle').textContent=(pixel?'方块像素':'拼豆')+' · PNG'
@@ -31,27 +38,30 @@ function portableData(art){
  return {format:backupFormat,art,entry}
 }
 $('backup').onclick=()=>saveJSON(snapshot(),base+'-'+key+'-进度')
-$('portable').onclick=async()=>{
- const btn=$('portable'),source=ART
- btn.disabled=true;btn.textContent='准备中…'
+async function saveArtFile(withProgress){
+ const source=ART,visit=fileVisit,task=online&&deferredArt.get(source)
+ const active=()=>visit===fileVisit&&source===ART&&$('modal').open&&!$('manage').hidden
+ if(!active()||$('portable').disabled)return
+ $('portable').disabled=$('packArt').disabled=true
+ $(withProgress?'portable':'packArt').textContent='准备中…'
  $('fileMessage').textContent=''
  try{
-  let art=source
-  const task=online&&deferredArt.get(source)
-  if(task){
-   // The preview carries a small generated thumbnail. Always include the
-   // original reference in a portable file, even before the first preview.
-   const response=await fetch('./'+task.file)
-   if(!response.ok)throw Error()
-   art=verifyArt(await response.json())
-   if(!compatibleBoards(source,art))throw Error()
+  // Never export the generated thumbnail in place of the original.
+  if(task&&!await loadOriginal(source)){
+   if(active())$('fileMessage').textContent=task.mismatch?
+    '原画和当前图纸版本不同。请先下载本尺寸进度，再重新打开工坊。':
+    '未能读取原图，请检查网络后重试。也可先下载本尺寸进度。'
+   return
   }
-  if(ART!==source||!$('modal').open||$('manage').hidden)return
-  saveJSON(portableData(art),base+'-完整备份.beadsave')
+  if(!active())return
+  if(withProgress)saveJSON(portableData(source),base+'-完整备份.beadsave')
+  else saveJSON(source,base+'.bead')
  }catch{
-  $('fileMessage').textContent='完整备份需要原图，请检查网络后重试。也可先下载本尺寸进度。'
- }finally{btn.disabled=false;btn.textContent='下载完整备份'}
+  if(active())$('fileMessage').textContent='未能生成文件。请先下载本尺寸进度，再重试。'
+ }finally{if(visit===fileVisit)resetArtDownloads()}
 }
+$('portable').onclick=()=>saveArtFile(true)
+$('packArt').onclick=()=>saveArtFile(false)
 async function readBackupFile(file){
  if(file.size>24000000)throw Error('备份文件过大。')
  return JSON.parse((await file.text()).replace(/^\uFEFF/,''))

@@ -12,22 +12,34 @@ async function quickBoard(raw,file){
  deferredArt.set(art,{file,pending:false,failed:false})
  return verifyArt(art)
 }
-async function loadOriginal(art){
+// Opening the reference and exporting a backup can race. They must use the
+// same verified download, even when a new deployment reuses an artwork ID.
+function loadOriginal(art){
  const task=deferredArt.get(art)
- if(!task||task.pending)return
- task.pending=true;task.failed=false
- try{
-  const r=await fetch('./'+task.file)
-  if(!r.ok)throw Error('HTTP '+r.status)
-  const full=verifyArt(await r.json())
-  if(identity(full)!==identity(art))throw Error('Version mismatch')
+ if(!task)return Promise.resolve(true)
+ if(task.pending)return task.pending
+ task.failed=task.mismatch=false
+ task.pending=getWebJSON('./'+task.file).then(value=>{
+  const full=verifyArt(value)
+  if(!compatibleBoards(art,full)){
+   task.mismatch=true
+   throw Error('Artwork mismatch')
+  }
   art.reference=full.reference
   deferredArt.delete(art)
   if(ART===art)ref.src=art.reference
- }catch{
-  task.failed=true;task.pending=false
+  return true
+ }).catch(()=>{
+  task.failed=true;task.pending=null
   if(ART===art)draw()
- }
+  return false
+ })
+ return task.pending
+}
+async function getWebJSON(url){
+ const response=await fetch(url,{cache:'no-cache'})
+ if(!response.ok)throw Error('HTTP '+response.status)
+ return response.json()
 }
 let lastWebText=null,webBlocked=false,webDirty=false,webWriting=false
 const changedElsewhere='另一标签页已更新当前画板。为防止覆盖，本页已暂停保存。'
@@ -167,19 +179,14 @@ async function webStart(){
   catch(err){msg('未添加作品，请检查文件格式、重复编号或浏览器存储权限。')}
  }
  $('whereSaved').textContent='网页版按作品和尺寸自动保存在当前浏览器。清除站点数据或换设备前，在「存档与导出」下载完整备份。新设备点「导入备份」并勾选要恢复的尺寸。也可导入原来的单尺寸 JSON。'
- async function get(url){
-  let response=await fetch(url,{cache:'no-cache'})
-  if(!response.ok)throw Error('HTTP '+response.status)
-  return response.json()
- }
  try{
-  const [paths,fast]=await Promise.all([get('./catalog.json'),
-   typeof DecompressionStream==='function'?get('./preview.json').catch(()=>({})):{}])
+  const [paths,fast]=await Promise.all([getWebJSON('./catalog.json'),
+   typeof DecompressionStream==='function'?getWebJSON('./preview.json').catch(()=>({})):{}])
   if(!Array.isArray(paths)||!paths.length)throw Error('Empty catalog')
   let results=await Promise.allSettled(paths.map(async file=>{
     if(!/^作品\/[^/]+\.bead\.json$/.test(file))throw Error('Invalid artwork path')
     if(fast[file])try{return await quickBoard(fast[file],file)}catch{}
-    return verifyArt(await get('./'+file))
+    return verifyArt(await getWebJSON('./'+file))
   }))
   for(let result of results)if(result.status==='fulfilled')catalog.set(identity(result.value),result.value)
   if(!catalog.size)throw Error('Missing artwork')

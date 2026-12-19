@@ -167,14 +167,6 @@ $('viewer').onclose=()=>{
  $('frame').replaceChildren()
 }
 $('demo').onclick=()=>output(-2)
-$('packArt').onclick=()=>{
- if(online&&deferredArt.has(ART)){
-  download('./'+deferredArt.get(ART).file,base+'.bead.json')
-  return
- }
- let url=URL.createObjectURL(new Blob([JSON.stringify(ART)],{type:'application/json'}))
- download(url,base+'.bead.json');setTimeout(()=>URL.revokeObjectURL(url),60000)
-}
 $('one').onclick=()=>output(st);$('all').onclick=()=>output(0);$('mine').onclick=()=>output(-1)
 function dialog(help){
  if(op)return

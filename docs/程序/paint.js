@@ -120,7 +120,8 @@ function paint(){
   const task=online&&deferredArt.get(ART)
   if(task){
    g.save();g.textAlign='center';g.font='14px sans-serif';g.fillStyle='#245957'
-   g.fillText(task.failed?'原画未能加载，点「原画」重试':'正在加载高清原画…',X/2,Y/2)
+   const failed=task.mismatch?'原画与图纸不符':'原画未能加载'
+   g.fillText(task.failed?failed+'，点「原画」重试':'正在加载高清原画…',X/2,Y/2,Math.max(1,X-16))
    g.restore()
   }else if(ref.naturalWidth)g.drawImage(ref,L,T,w*S,h*S)
   return
