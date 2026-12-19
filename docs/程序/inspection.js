@@ -249,14 +249,44 @@ function drawRegion(g,area){
  g.restore()
 }
 
+// In Q every remaining bead matters. Test only the small rectangle under
+// each possible arrow, allowing for the mint outline of the nearby cells.
+function clearTick(x,y,rx,ry){
+ if(x-rx<0||y-ry<0||x+rx>X||y+ry>Y)return false
+ const s=scale,pad=Math.min(2,s*.475)
+ const l=Math.max(0,Math.floor((x-rx-L-pad)/s)),r=Math.min(w,Math.ceil((x+rx-L+pad)/s))
+ const t=Math.max(0,Math.floor((y-ry-T-pad)/s)),b=Math.min(h,Math.ceil((y+ry-T+pad)/s))
+ for(let v=t;v<b;v++)for(let u=l;u<r;u++){
+  const i=u+v*w
+  if(d[i]===sel&&!m[i])return false
+ }
+ return true
+}
+function spotlightTicks(left,right,y,near){
+ // Prefer a close pair, then a wider pair. Keep just the nearer clear
+ // side if two arrows would cover missing beads in both directions.
+ let one
+ for(const gap of [near,12,18])for(const vertical of [false,true]){
+  const sides=[-1,1].map(sign=>vertical?
+   clearTick((left+right)/2,y+sign*(scale/2+gap+2),6,4):
+   clearTick((sign===1?right:left)+sign*(gap+2),y,4,6))
+  if(sides[0]&&sides[1])return {sides,vertical,gap}
+  if(!one&&sides.some(Boolean))one={sides,vertical,gap}
+ }
+ return one
+}
 // Only one pair of chevrons. While previewing, point at the blue line
 // and leave the current frame clear. No pointer is drawn in a preview.
 function drawTargetTicks(g,next,preview){
  const [i,j]=preview||focus,s=scale,row=Math.floor(i/w),pointer=preview?-1:hover
  if((j-i+1)*s>44||pointer>=i&&pointer<=j)return
  const left=L+i%w*s,right=L+(j%w+1)*s,y=T+(row+.5)*s
- let gap=Math.max(5,s+2.5),vertical=false
- if(next){
+ let gap=Math.max(5,s+2.5),vertical=false,sides
+ if(spotlight){
+  const layout=spotlightTicks(left,right,y,gap)
+  if(!layout)return
+  ;({gap,vertical,sides}=layout)
+ }else if(next){
   const [a,b]=next,dy=Math.abs(Math.floor(a/w)-row)*s
   const distance=Math.max(a%w-j%w-1,i%w-b%w-1)*s
   const overhang=Math.max(i%w-a%w,b%w-j%w)*s
@@ -277,6 +307,7 @@ function drawTargetTicks(g,next,preview){
   g.globalAlpha=.68+.32*Math.min(1,distance/18)
  }
  for(const sign of [-1,1]){
+  if(sides&&!sides[sign<0?0:1])continue
   if(vertical){
    const x=(left+right)/2,v=y+sign*(s/2+gap)
    if(pointer>=0&&Math.abs(mx-x)<6+margin&&Math.abs(my-v-sign*2)<4+margin)continue

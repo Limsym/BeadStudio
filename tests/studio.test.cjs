@@ -1718,6 +1718,40 @@ test('small target chevrons avoid the planned or previewed row including their w
  }
 })
 
+test('Q arrows avoid all unfinished cells, leave room for the mint edge, and return when a gap opens',()=>{
+ const run=pattern(Array(32).fill('#'.repeat(32)))
+ run(`
+  L=T=24;X=Y=176;scale=4;spotlight=true;hover=-1
+  const target=16*w+16,other=16*w+17
+  focus=[target,target]
+  const lines=[],g={save(){},restore(){},beginPath(){},stroke(){},
+   moveTo(x,y){lines.push([[x,y]])},lineTo(x,y){lines.at(-1).push([x,y])}}
+  function check(peek=false){
+   lines.length=0
+   if(peek)drawTargetTicks(g,focus,[other,other])
+   else drawTargetTicks(g,[other,other])
+   for(const line of lines){
+    const xs=line.map(p=>p[0]),ys=line.map(p=>p[1])
+    for(let j=0;j<m.length;j++)if(!m[j]){
+     const x=L+j%w*scale,y=T+Math.floor(j/w)*scale,r=2+scale*.475
+     if(Math.max(...xs)+r>x&&Math.min(...xs)-r<x+scale&&
+      Math.max(...ys)+r>y&&Math.min(...ys)-r<y+scale)throw Error('covered '+j)
+    }
+   }
+   return lines.length
+  }
+ `)
+ assert.equal(run('check()'),0)
+ run('m.fill(1);m.fill(0,target-5,target+6)')
+ assert.equal(run('check()'),2)
+ assert.ok(run('lines.every(([a,,b])=>a[1]===b[1])'))
+ assert.ok(run('check(true)===2&&g.strokeStyle===previewBlue'))
+ run('m.fill(0);for(let y=0;y<h;y++)m.fill(1,y*w+18,(y+1)*w)')
+ assert.ok(run('check()===1&&lines[0][1][0]>L+17*scale'))
+ run('m.fill(1);m[target]=m[other]=0')
+ assert.ok(run('check()===2&&g.strokeStyle==="#ffcf43"'))
+})
+
 test('sample locally, finish a partial frame and continue down without moving the camera',()=>{
  const run=pattern(['........','..#####.','..#####.','........','........','...##...','........','........'])
  run('const view=JSON.stringify(camera());sampleColor(13)')
