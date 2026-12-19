@@ -26,7 +26,9 @@ function paintInspection(){
  $('detail').classList.toggle('preview',!!preview)
  if(showDetail&&$('detail').clientWidth)drawCloseup(preview)
  if(showDetail&&mode===3&&focus&&tool<=2&&scale<8&&!op&&!space&&!pinch){
-  drawTargetTicks(g,preview||(tour?.current===focus?tour.next:null))
+  const visible=preview&&visiblePart(preview)
+  if(visible)drawTargetTicks(g,focus,visible)
+  else drawTargetTicks(g,tour?.current===focus?tour.next:null)
  }
  if(preview){
   const inset=scale>=16?30:0
@@ -185,14 +187,13 @@ function drawPreview(g,run){
   g.restore()
  }else if(s>=10)previewBox(g,x+1,y+1,width-2,s-2)
  else{
-  // A second full outline would obscure the current frame at overview size.
-  const above=focus&&Math.floor(i/w)<Math.floor(focus[0]/w)
-  const v=above&&y>=5||y+s>Y-5?y-1.5:y+s+1.5
-  const pad=Math.max(0,(7-width)/2)
-  g.save();g.beginPath();g.moveTo(x-pad,v);g.lineTo(x+width+pad,v)
+  // An underline sits a whole row away at small scales. Centre the line
+  // on the actual cells, including the two round ends in their width.
+  const v=y+s/2,line=Math.min(2.75,s*.55)
+  g.save();g.beginPath();g.moveTo(x+line/2,v);g.lineTo(x+width-line/2,v)
   g.lineCap='round'
-  g.strokeStyle='white';g.lineWidth=5;g.stroke()
-  g.strokeStyle=previewBlue;g.lineWidth=2.5;g.stroke()
+  g.strokeStyle='white';g.lineWidth=Math.min(line+2,s*.9);g.stroke()
+  g.strokeStyle=previewBlue;g.lineWidth=line;g.stroke()
   g.restore()
  }
 }
@@ -248,11 +249,11 @@ function drawRegion(g,area){
  g.restore()
 }
 
-// Keep the next stop readable as well as the current one. Each chevron
-// extends 4px from its tip with a further 2px white outline.
-function drawTargetTicks(g,next){
- const [i,j]=focus,s=scale,row=Math.floor(i/w)
- if((j-i+1)*s>44||hover>=i&&hover<=j)return
+// Only one pair of chevrons. While previewing, point at the blue line
+// and leave the current frame clear. No pointer is drawn in a preview.
+function drawTargetTicks(g,next,preview){
+ const [i,j]=preview||focus,s=scale,row=Math.floor(i/w),pointer=preview?-1:hover
+ if((j-i+1)*s>44||pointer>=i&&pointer<=j)return
  const left=L+i%w*s,right=L+(j%w+1)*s,y=T+(row+.5)*s
  let gap=Math.max(5,s+2.5),vertical=false
  if(next){
@@ -268,9 +269,9 @@ function drawTargetTicks(g,next){
  }
  // A finished stroke leaves the pointer very close to the next row.
  // Keep guiding until it reaches that row, clearing only the obstructed side.
- const mx=L+(hover%w+.5)*s,my=T+(Math.floor(hover/w)+.5)*s,margin=s/2+2
+ const mx=L+(pointer%w+.5)*s,my=T+(Math.floor(pointer/w)+.5)*s,margin=s/2+2
  g.save();g.beginPath()
- if(hover>=0){
+ if(pointer>=0){
   const distance=Math.hypot(Math.max(0,left-mx,mx-right),my-y)
   if(aiming()&&distance<16){g.restore();return}
   g.globalAlpha=.68+.32*Math.min(1,distance/18)
@@ -278,17 +279,17 @@ function drawTargetTicks(g,next){
  for(const sign of [-1,1]){
   if(vertical){
    const x=(left+right)/2,v=y+sign*(s/2+gap)
-   if(hover>=0&&Math.abs(mx-x)<6+margin&&Math.abs(my-v-sign*2)<4+margin)continue
+   if(pointer>=0&&Math.abs(mx-x)<6+margin&&Math.abs(my-v-sign*2)<4+margin)continue
    g.moveTo(x-4,v+sign*4);g.lineTo(x,v);g.lineTo(x+4,v+sign*4)
   }else{
    const x=(sign===1?right:left)+sign*gap
-   if(hover>=0&&Math.abs(mx-x-sign*2)<4+margin&&Math.abs(my-y)<6+margin)continue
+   if(pointer>=0&&Math.abs(mx-x-sign*2)<4+margin&&Math.abs(my-y)<6+margin)continue
    g.moveTo(x+sign*4,y-4);g.lineTo(x,y);g.lineTo(x+sign*4,y+4)
   }
  }
  g.lineJoin=g.lineCap='round'
- g.strokeStyle=spotlight?'#402906':'white';g.lineWidth=4;g.stroke()
- g.strokeStyle=spotlight?'#ffcf43':'#05665a';g.lineWidth=2;g.stroke()
+ g.strokeStyle=spotlight&&!preview?'#402906':'white';g.lineWidth=4;g.stroke()
+ g.strokeStyle=preview?previewBlue:spotlight?'#ffcf43':'#05665a';g.lineWidth=2;g.stroke()
  g.restore()
 }
 

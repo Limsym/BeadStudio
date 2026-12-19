@@ -1357,6 +1357,47 @@ test('hover and keyboard previews agree with N and back, without mutating the ro
  assert.ok(run('!previewStop()&&JSON.stringify(snapshot())===before&&!historyBack.length'))
 })
 
+test('the blue preview spans precisely the cells that N will visit, even for a single small bead',()=>{
+ const run=studio()
+ run(`
+  let line
+  const g={save(){},restore(){},beginPath(){},
+   moveTo(x,y){line=[x,y]},lineTo(x,y){line.push(x,y)},
+   stroke(){if(this.strokeStyle===previewBlue)line.push(this.lineWidth)}}
+  setMode(3);X=780;Y=528;L=T=12.5
+  function centred(s,n){
+   scale=s
+   const first=20*w+12
+   drawPreview(g,[first,first+n-1])
+   const [left,y,right,v,width]=line
+   return width>0&&width<s&&y===v&&Math.abs(y-T-20.5*s)<1e-8&&
+    Math.abs(left-width/2-L-12*s)<1e-8&&Math.abs(right+width/2-L-(12+n)*s)<1e-8
+  }
+ `)
+ for(const s of [.75,1,1.25,2,2.75,3.75,5,7.99,9.9]){
+  for(const n of [1,2,4,13])assert.ok(run('centred('+s+','+n+')'))
+ }
+})
+
+test('preview arrows follow the destination while D still places the current frame',()=>{
+ const run=studio()
+ run(`
+  locateZoom=1;locate();updateLesson();paint()
+  const current=focus,next=nextTarget().next,marksBefore=pack()
+  const ticks=[],nativeTicks=drawTargetTicks
+  drawTargetTicks=(g,avoid,dest)=>{
+   nativeTicks(g,avoid,dest)
+   ticks.push({avoid,dest,ink:g.strokeStyle})
+  }
+  $('start').onpointerenter({pointerType:'mouse'});paint()
+ `)
+ assert.ok(run('ticks.length===1&&ticks[0].dest===next&&ticks[0].avoid===current&&ticks[0].ink===previewBlue'))
+ assert.ok(run('paintedTarget===current&&focus===current&&pack()===marksBefore'))
+ run('placeTarget();updateLesson();paint()')
+ assert.ok(run('filled[st]===1&&m[current[0]]&&!m[next[0]]&&focus===next&&!previewStop()'))
+ assert.ok(run('!ticks[1].dest&&ticks[1].ink==="#05665a"'))
+})
+
 test('repeated navigation shows the landing first, then the next preview only while watched',()=>{
  const run=guidedStudio()
  run(`
