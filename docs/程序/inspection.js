@@ -201,15 +201,18 @@ function regionLoops({mask,ids}){
  }
  return loops
 }
+function traceLoops(g,loops){
+ g.beginPath()
+ for(const path of loops){
+  g.moveTo(L+path[0]*scale,T+path[1]*scale)
+  for(let k=2;k<path.length;k+=2)g.lineTo(L+path[k]*scale,T+path[k+1]*scale)
+  g.closePath()
+ }
+}
 function drawRegion(g,area){
  const s=scale,line=s<6?Math.max(.8,Math.min(1.25,s*.4)):2
  area.loops??=regionLoops(area)
- g.save();g.beginPath()
- for(const path of area.loops){
-  g.moveTo(L+path[0]*s,T+path[1]*s)
-  for(let k=2;k<path.length;k+=2)g.lineTo(L+path[k]*s,T+path[k+1]*s)
-  g.closePath()
- }
+ g.save();traceLoops(g,area.loops)
  // Deepen the actual selected colour. Keep codes legible at reading scale.
  g.fillStyle=css[area.color];g.globalAlpha=s>=16?.08:op?.6:.35
  g.fill('evenodd');g.globalAlpha=1

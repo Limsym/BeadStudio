@@ -105,6 +105,24 @@ function makeSurface(width,height){
  return {canvas,g:canvas.getContext('2d'),cells:new Int16Array(w*h).fill(-1),grid:finalGrid,beads}
 }
 let surface=null
+// A few cream highlights can disappear against the pale lower layers.
+// Give the cluster a shared edge, tapering it away for large areas like sky.
+function drawPaleHints(g){
+ if(tool!==0||spotlight||scale>=9||!counts[st][sel])return
+ const [r,v,b]=paletteRGB[sel],light=.2126*r+.7152*v+.0722*b
+ const density=counts[st][sel]/d.length
+ if(light<135||density>=.05)return
+ const alpha=.8*Math.min(1,(light-120)/95)*Math.min(1,(.05-density)/.04)
+ if(!surface.outline){
+  const mask=new Uint8Array(d.length),ids=[],hint=tile.hint+sel
+  for(let i=0;i<d.length;i++)if(surface.cells[i]===hint){mask[i]=1;ids.push(i)}
+  surface.outline=regionLoops({mask,ids})
+ }
+ g.save();traceLoops(g,surface.outline)
+ g.lineWidth=Math.max(.5,Math.min(1.1,scale*.26))
+ g.strokeStyle='#1c5655';g.lineJoin='round';g.globalAlpha=alpha;g.stroke()
+ g.restore()
+}
 function paintOverview(g,guiding){
  // Bound the backing store even for imported 224 × 224 boards.
  const s=mode===1&&pixel?1:scale<5?4:scale<9?8:Math.min(12,Math.floor(2048/Math.max(w,h)))
@@ -129,12 +147,16 @@ function paintOverview(g,guiding){
    from+=sheet.stride;to+=stride
   }
  }
- if(right>=0)surface.g.putImageData(surface.data,0,0,left*s,top*s,(right-left+1)*s,(bottom-top+1)*s)
+ if(right>=0){
+  surface.g.putImageData(surface.data,0,0,left*s,top*s,(right-left+1)*s,(bottom-top+1)*s)
+  surface.outline=null
+ }
  if(!pixel&&mode!==2)drawGaps(g,cells,L,T,scale,surface,left,top,right,bottom)
  g.save()
  g.imageSmoothingEnabled=!pixel
  g.drawImage(surface.canvas,L,T,w*scale,h*scale)
  g.restore()
+ if(guiding)drawPaleHints(g)
 }
 
 // At reading distance the labels need native display resolution. Cache only

@@ -19,7 +19,7 @@ function studio(index=1,offline=false){
  function element(){
   const pixels=(w,h)=>({data:new Uint8ClampedArray(4*w*h)})
   const context={fillRect:noop,strokeRect:noop,clearRect:noop,setTransform:noop,drawImage:noop,fillText:noop,
-   save:noop,restore:noop,beginPath:noop,rect:noop,roundRect:noop,clip:noop,moveTo:noop,lineTo:noop,stroke:noop,
+   save:noop,restore:noop,beginPath:noop,closePath:noop,rect:noop,roundRect:noop,clip:noop,moveTo:noop,lineTo:noop,stroke:noop,
    translate:noop,scale:noop,fill:noop,
    createImageData:pixels,getImageData:(x,y,w,h)=>pixels(w,h),putImageData:noop}
   return {children:[],dataset:{},style:{setProperty:noop},classList:{toggle:noop,add:noop},addEventListener:noop,setPointerCapture:noop,
@@ -158,6 +158,30 @@ test('a single full-board dab dirties just one tile and rollback restores its hi
  assert.ok(run('surface.cells[i]===tile.hint+sel&&rects[0].join()===rects[1].join()'))
  run('styleChange(true);paintOverview(ctx,true)')
  assert.ok(run('surface!==initial&&surface.beads===beads&&sheet.beads===beads'))
+})
+
+test('overview outlines only sparse pale hints, sharing edges and tracking provisional changes',()=>{
+ const run=studio()
+ run(`
+  locateZoom=1;locate();positionBoard()
+  const lines=[]
+  ctx.stroke=()=>lines.push(ctx.strokeStyle)
+  paintOverview(ctx,true)
+ `)
+ assert.ok(run('!surface.outline&&!lines.length'))
+ run(`
+  stage(8);positionBoard();paintOverview(ctx,true)
+  const loops=surface.outline,i=d.indexOf(sel),state=pack()
+ `)
+ assert.ok(run('P[sel][0]==="D7"&&lines.length===1&&loops.length>0&&loops.length<counts[st][sel]'))
+ run('paintOverview(ctx,true);spotlight=true;paintOverview(ctx,true);spotlight=false')
+ assert.ok(run('lines.length===2&&surface.outline===loops'))
+ run('op={ids:[]};dab(i);paintOverview(ctx,true)')
+ assert.ok(run('JSON.stringify(loops)!==JSON.stringify(surface.outline)'))
+ run('rollback();paintOverview(ctx,true)')
+ assert.ok(run('JSON.stringify(loops)===JSON.stringify(surface.outline)&&pack()===state'))
+ run('lines.length=0;guide=false;paintOverview(ctx,false);guide=true;chooseTool(1);paintOverview(ctx,true)')
+ assert.ok(run('!lines.length&&pack()===state'))
 })
 
 test('small-scale and detailed drawing share the same visible layers, hints and blueprint',()=>{
