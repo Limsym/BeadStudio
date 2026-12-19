@@ -1,11 +1,15 @@
 let photo=null,draft=null
 function hex(rgb){return rgb.map(c=>Math.round(c).toString(16).padStart(2,'0')).join('')}
-function reduceColors(px,limit){
- let hist=new Map()
- for(let v of px){
-  let k=hex(v)
-  if(hist.has(k))hist.get(k).count++
-  else hist.set(k,{v,count:1})
+function reduceColors(rgba,limit){
+ // Keep one sample per distinct RGB triplet. Repeated pixels share both
+ // their training weight and the final nearest-colour lookup.
+ const hist=new Map(),pixels=new Array(rgba.length/4)
+ for(let i=0;i<rgba.length;i+=4){
+  const r=rgba[i],g=rgba[i+1],b=rgba[i+2],key=r<<16|g<<8|b
+  let row=hist.get(key)
+  if(!row){row={v:[r,g,b],count:0,index:0};hist.set(key,row)}
+  row.count++
+  pixels[i/4]=row
  }
  function group(rows){
   let sum=rows.reduce((n,r)=>n+r.count,0)
@@ -24,8 +28,13 @@ function reduceColors(px,limit){
   boxes.push(group(rows.slice(0,j)),group(rows.slice(j)))
  }
  let colors=boxes.map(b=>b.mean)
- function nearest(v){let best=Infinity,index=0
-  colors.forEach(([r,g,b],i)=>{let dist=(r-v[0])**2+1.2*(g-v[1])**2+.8*(b-v[2])**2;if(dist<best){best=dist;index=i}})
+ function nearest(v){
+  let best=Infinity,index=0
+  for(let i=0;i<colors.length;i++){
+   const c=colors[i]
+   const dist=(c[0]-v[0])**2+1.2*(c[1]-v[1])**2+.8*(c[2]-v[2])**2
+   if(dist<best){best=dist;index=i}
+  }
   return index
  }
  for(let t=0;t<4;t++){
@@ -34,8 +43,11 @@ function reduceColors(px,limit){
   colors=slots.filter(c=>c[3]).map(c=>c.slice(0,3).map(v=>v/c[3]))
  }
  colors.sort((a,b)=>a.reduce((n,x,i)=>n+(x-b[i])*[3,6,1][i],0))
- let list=colors.map(hex),unique=[...new Set(list)]
- return {colors:unique,indices:Uint8Array.from(px,v=>unique.indexOf(list[nearest(v)]))}
+ const list=colors.map(hex),unique=[...new Set(list)],map=list.map(c=>unique.indexOf(c))
+ for(const row of hist.values())row.index=map[nearest(row.v)]
+ const indices=new Uint8Array(pixels.length)
+ for(let i=0;i<pixels.length;i++)indices[i]=pixels[i].index
+ return {colors:unique,indices}
 }
 function makePicture(){
  if(!photo)return
@@ -44,17 +56,16 @@ function makePicture(){
  if(Math.min(w,h)<8){draft=null;$('createArt').disabled=true;msg('图片过长，请增大网格或换一张图片。');return}
  let a=make(w,h),g=a.getContext('2d')
  g.imageSmoothingQuality='high';g.drawImage(photo,0,0,w,h)
- let rgba=g.getImageData(0,0,w,h).data,px=[]
- for(let i=0;i<rgba.length;i+=4)px.push([rgba[i],rgba[i+1],rgba[i+2]])
- let {colors,indices}=reduceColors(px,+$('limit').value)
+ const rgba=g.getImageData(0,0,w,h).data
+ const {colors,indices}=reduceColors(rgba,+$('limit').value)
  let palette=colors.map((color,i)=>[String.fromCharCode(65+Math.floor(i/9))+(i%9+1),'#'+color.toUpperCase(),color])
- indices.forEach((k,i)=>{g.fillStyle='#'+colors[k];g.fillRect(i%w,Math.floor(i/w),1,1)})
+ paintGrid(a,[indices],colorBytes(palette))
  let c=$('sample'),sc=c.getContext('2d')
  sc.clearRect(0,0,240,240);sc.imageSmoothingEnabled=false;let z=240/edge;sc.drawImage(a,(240-w*z)/2,(240-h*z)/2,w*z,h*z)
  $('details').textContent=w+' × '+h+'　·　'+palette.length+' 色　·　单层拼图，透明区域以白色填充。'
  $('createArt').disabled=false;msg('')
  draft={format:'bead-art-1',id:'pic-'+crypto.randomUUID(),revision:1,title:'',series:'图片制版',defaultSize:0,
- reference:photo.toDataURL('image/jpeg',.94),palette,lessons:[['整幅铺色','先按面积从大到小填色，再放大检查细节。用「区域填充」完成相连的色块，也可以点色卡定位。']],
+ palette,lessons:[['整幅铺色','先从用量最大的颜色开始，放大检查细节。用「填充」铺好相连的色块，点色卡在原地换色。']],
  boards:[{w,h,name:'原比例',layers:[encode(indices)]}]}
 }
 $('fromPicture').onclick=()=>$('picture').click()
@@ -77,6 +88,7 @@ $('maker').onsubmit=async e=>{
  let a=draft;a.title=$('name').value.trim()
  $('createArt').disabled=true
  try{
+ a.reference||=photo.toDataURL('image/jpeg',.94)
  await storeArtwork(a)
  selectWork(a);$('shelf').close();draft=photo=null
  note(online?'作品已加入本机作品库':'作品已加入本地作品库')

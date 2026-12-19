@@ -7,7 +7,7 @@ const path=require('node:path')
 const {gunzipSync}=require('node:zlib')
 const preview=require('../docs/preview.json')
 const art=JSON.parse(gunzipSync(Buffer.from(Object.values(preview)[0],'base64')))
-const scripts=['board','targets','view','surface','paint','inspection','controls','guide','output','library','web','backups','session'].map(name=>
+const scripts=['board','targets','view','surface','paint','inspection','controls','guide','output','library','picture','web','backups','session'].map(name=>
  fs.readFileSync(path.join(__dirname,'../docs/程序',name+'.js'),'utf8').replace(/\nbegin\(\)\s*$/,'')
 ).join('\n;\n')
 
@@ -95,6 +95,36 @@ test('the remaining colour filter follows completion, undo and style changes wit
  assert.ok(run('pendingOnly&&!filtering&&$("pendingOnly").disabled&&$("pendingColors").textContent==="0 色"'))
  run('stage(6);updatePalette()')
  assert.ok(run('filtering&&!$("pendingOnly").disabled&&palette.children[0]!==first'))
+})
+
+test('picture palettes keep the weighted RGB samples, order and repeated-cell assignments',()=>{
+ const run=studio()
+ run(`
+  const rgb=[[33,81,74],[242,202,122],[33,81,74],[0,0,1],[224,172,100],[235,180,98],
+   [255,255,255],[255,255,255],[255,255,255],[44,100,90],[0,0,1]]
+  const draftColors=reduceColors(new Uint8ClampedArray(rgb.flatMap(c=>[...c,255])),4)
+  const black=reduceColors(new Uint8ClampedArray(192*192*4),48)
+ `)
+ assert.equal(run('draftColors.colors.join()'),'163430,eab96b,ffffff')
+ assert.equal(run('draftColors.indices.join()'),'0,1,0,0,1,1,2,2,2,0,0')
+ assert.ok(run('black.colors.join()==="000000"&&black.indices.length===192**2&&!black.indices.some(Boolean)'))
+})
+
+test('preview settings do not encode a JPEG until a valid picture is saved',async()=>{
+ const run=studio()
+ run(`
+  crypto={randomUUID:()=>'test-1'}
+  let encodes=0,savedArt
+  $('library').click()
+  photo={width:600,height:400,toDataURL(){encodes++;return 'data:image/jpeg;base64,AA=='}}
+  $('limit').value=32
+  for(const edge of [64,96,144,192]){$('length').value=edge;makePicture()}
+  $('name').value="试拼"
+  storeArtwork=async a=>{savedArt=verifyArt(a)}
+ `)
+ assert.ok(run('draft.boards[0].w===192&&draft.boards[0].h===128&&encodes===0'))
+ await run('$("maker").onsubmit({preventDefault(){}})')
+ assert.ok(run('ART===savedArt&&ART.title==="试拼"&&encodes===1&&w===192&&h===128&&!photo&&!draft'))
 })
 
 test('decode preserves all byte values across chunks, and thumbnails composite only nonblank cells',()=>{
