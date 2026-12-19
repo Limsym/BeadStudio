@@ -300,10 +300,49 @@ test('a failed review export remains retryable without overwriting progress',asy
  assert.ok(run('outputFile.name==="retry.png"&&$("viewer").open&&!$("viewMessage").textContent&&stateBefore===JSON.stringify(snapshot())'))
 })
 
+test('holding the artwork compares only with the previous occupied layer and reuses both frames',()=>{
+ const run=studio()
+ run(`
+  bulk(true);stage(3);bulk(true);stage(8);bulk(false)
+  const before=JSON.stringify(snapshot()),renders=[],frames=new Map()
+  let file,number=0
+  result=(placed,through)=>{renders.push(through);return Object.assign(make(5,5),{through})}
+  savePng=(canvas,name)=>{file={canvas,name}}
+  requestAnimationFrame=fn=>{frames.set(++number,fn);return number}
+  cancelAnimationFrame=id=>frames.delete(id)
+  function refresh(){for(const [id,f] of frames){frames.delete(id);f()}}
+  openReview();refresh()
+  const image=$('frame'),compare=$('compare'),p=pointer(0,10,10)
+  image.onpointerdown(p);refresh()
+ `)
+ assert.ok(run('reviewLayer()===8&&displayedLayer===3&&$("viewAdded").textContent==="上一步"&&$("exportView").disabled'))
+ run('image.onpointerup(pointer(1,10,10));$("exportView").click();refresh()')
+ assert.ok(run('displayedLayer===3&&!file'))
+ run('image.onpointercancel(p);refresh()')
+ assert.ok(run('displayedLayer===8&&!$("exportView").disabled'))
+ run(`
+  const hold={key:" ",preventDefault(){}}
+  compare.onkeydown(hold);refresh();compare.onkeydown({...hold,repeat:true})
+  compare.onkeyup(hold);refresh()
+  compare.onpointerdown(p);refresh();events.blur();refresh()
+ `)
+ assert.ok(run('renders.join()==="8,3"&&displayedLayer===8&&reviewHold===null'))
+ run('compare.onclick({detail:0});refresh()')
+ assert.ok(run('displayedLayer===3&&compare.textContent==="返回本层"'))
+ run('compare.onclick({detail:0});refresh()')
+ assert.ok(run('displayedLayer===8&&!$("exportView").disabled'))
+ run('image.onpointerdown(p);refresh();image.onlostpointercapture(p);$("exportView").click()')
+ assert.ok(run('file.canvas.through===8&&displayedLayer===8'))
+ run('compare.onpointerdown(p);$("through").value=1;$("through").oninput({});refresh();image.onpointerdown(p);refresh()')
+ assert.ok(run('compare.disabled&&reviewLayer()===1&&displayedLayer===1&&reviewHold===null'))
+ run('$("later").click();refresh();compare.onpointerdown(p);$("viewer").close();refresh()')
+ assert.ok(run('!otherFrame&&!image.firstChild&&reviewHold===null&&before===JSON.stringify(snapshot())'))
+})
+
 test('reviewing only one non-empty layer shows the real layer name without a dead slider',()=>{
  const run=studio(0)
  run('stage(6);bulk(false);openReview()')
- assert.ok(run('reviewLayer()===6&&$("through").hidden&&$("later").hidden&&$("earlier").hidden'))
+ assert.ok(run('reviewLayer()===6&&$("through").hidden&&$("later").hidden&&$("earlier").hidden&&$("compare").hidden'))
  assert.ok(run('$("viewLayer").textContent.includes(lessons[6][0])'))
 })
 

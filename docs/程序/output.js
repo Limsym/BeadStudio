@@ -145,27 +145,40 @@ function output(s){
 // Use exactly the same composite for viewing and exporting. The timeline is
 // independent of the drawing layer, camera, tools and undo history.
 let reviewStops=[],reviewFrame=0,displayedLayer=0,reviewVisit=0
+let reviewHold=null,otherFrame=null
 function reviewLayer(){return reviewStops[+$('through').value-1]}
+function viewedLayer(){return reviewHold===null?reviewLayer():reviewStops[+$('through').value-2]}
 function paintReview(){
  reviewFrame=0
- const layer=reviewLayer()
+ const layer=viewedLayer()
  if(!layer||displayedLayer===layer)return
- const canvas=result(true,layer)
+ // Keep only the other side of a comparison. Repeated press and release
+ // swaps the two canvases without re-rendering the entire work.
+ const canvas=otherFrame?.layer===layer?otherFrame.canvas:result(true,layer)
+ otherFrame=displayedLayer?{layer:displayedLayer,canvas:$('frame').firstChild}:null
  canvas.setAttribute('aria-label',base+'，已拼至第 '+layer+' 层')
  canvas.classList.toggle('pixel',pixel)
  $('frame').replaceChildren(canvas)
  displayedLayer=layer
 }
-function updateReview(){
- const layer=reviewLayer(),count=filled.slice(1,layer+1).reduce((a,b)=>a+b,0)
+function updateReview(hold=null){
+ const wasHeld=reviewHold!==null
+ reviewHold=hold
+ const comparing=hold!==null,first=reviewLayer()===reviewStops[0]
+ const layer=viewedLayer(),count=filled.slice(1,layer+1).reduce((a,b)=>a+b,0)
  const name='第 '+pad(layer)+' 层 · '+lessons[layer][0]
- $('earlier').disabled=layer===reviewStops[0]
- $('later').disabled=layer===reviewStops.at(-1)
- $('viewStats').textContent=w+' × '+h+'　·　共 '+fmt(count)+' 颗　·　'+(pixel?'方块像素':'拼豆')
+ $('earlier').disabled=first
+ $('later').disabled=reviewLayer()===reviewStops.at(-1)
+ $('compare').disabled=first
+ $('compare').setAttribute('aria-pressed',comparing)
+ $('compare').textContent=hold==='toggle'?'返回本层':comparing?'松开返回':'按住对比'
+ $('frame').classList.toggle('comparable',!first)
+ if(wasHeld||comparing)$('exportView').disabled=comparing
+ $('viewStats').textContent=w+'×'+h+' · '+fmt(count)+' 颗 · '+(pixel?'方块像素':'拼豆')
  $('viewLayer').textContent=name
  $('viewLayer').title=name
- $('viewAdded').textContent='+'+fmt(filled[layer])+' 颗'
- $('through').setAttribute('aria-valuetext',name+'，叠加后共 '+fmt(count)+' 颗')
+ $('viewAdded').textContent=comparing?'上一步':'+'+fmt(filled[layer])+' 颗'
+ if(!comparing)$('through').setAttribute('aria-valuetext',name+'，叠加后共 '+fmt(count)+' 颗')
  if(!reviewFrame)reviewFrame=requestAnimationFrame(paintReview)
 }
 function openReview(through){
@@ -175,12 +188,12 @@ function openReview(through){
  $('viewMessage').textContent=''
  // A layer with no placed beads would repeat the previous image.
  reviewStops=filled.map((count,i)=>count?i:0).filter(Boolean)
- displayedLayer=0
+ displayedLayer=0;reviewHold=otherFrame=null
  const single=reviewStops.length===1
  $('through').max=reviewStops.length
  $('through').value=reviewStops.indexOf(through)+1||reviewStops.length
  $('timeline').hidden=N===1
- for(const id of ['earlier','later','through','viewAdded'])$(id).hidden=single
+ for(const id of ['earlier','later','through','viewAdded','compare'])$(id).hidden=single
  $('viewTitle').textContent=base
  updateReview()
  $('viewer').showModal()
@@ -192,13 +205,45 @@ $('reviewHere').onclick=()=>{
 }
 $('earlier').onclick=()=>{$('through').stepDown();updateReview()}
 $('later').onclick=()=>{$('through').stepUp();updateReview()}
-$('through').oninput=updateReview
+$('through').oninput=()=>updateReview()
+function canCompare(){
+ return $('viewer').open&&!$('compare').disabled&&!$('exportView').disabled&&reviewHold===null
+}
+function endComparison(){
+ if(reviewHold!==null&&$('viewer').open)updateReview()
+}
+for(const node of [$('frame'),$('compare')]){
+ node.onpointerdown=e=>{
+  if(e.button!==0||!canCompare())return
+  node.setPointerCapture(e.pointerId)
+  updateReview(e.pointerId)
+ }
+ node.onpointerup=node.onpointercancel=node.onlostpointercapture=e=>{
+  if(reviewHold===e.pointerId)endComparison()
+ }
+}
+$('compare').onkeydown=e=>{
+ if(e.key!==' '&&e.key!=='Enter')return
+ e.preventDefault()
+ if(!e.repeat&&canCompare())updateReview(e.key)
+}
+$('compare').onkeyup=e=>{if(reviewHold===e.key)endComparison()}
+$('compare').onblur=()=>{if(typeof reviewHold==='string')endComparison()}
+// Assistive technologies may send a click without a pointer or key pair.
+$('compare').onclick=e=>{
+ if(e.detail!==0)return
+ if(reviewHold==='toggle')endComparison()
+ else if(canCompare())updateReview('toggle')
+}
+window.addEventListener('blur',endComparison)
+document.addEventListener('visibilitychange',()=>{if(document.hidden)endComparison()})
 $('viewer').onkeydown=e=>{
  if(e.target===$('through')||e.altKey||e.ctrlKey||e.metaKey)return
  if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight')return
  e.preventDefault();$(e.key==='ArrowLeft'?'earlier':'later').click()
 }
 $('exportView').onclick=()=>{
+ if(reviewHold!==null)return
  // A scrub and a click can arrive within the same animation frame.
  const layer=reviewLayer()
  if(reviewFrame){cancelAnimationFrame(reviewFrame);paintReview()}
@@ -208,7 +253,7 @@ $('resume').onclick=$('closeView').onclick=()=>$('viewer').close()
 $('viewer').onclose=()=>{
  if($('viewer').open)return
  if(reviewFrame)cancelAnimationFrame(reviewFrame)
- reviewFrame=displayedLayer=0;reviewStops=[]
+ reviewFrame=displayedLayer=0;reviewStops=[];reviewHold=otherFrame=null
  $('frame').replaceChildren()
 }
 $('demo').onclick=()=>output(-2)

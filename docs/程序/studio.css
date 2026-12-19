@@ -134,8 +134,12 @@ section{flex:1;min-width:0}
 #viewMessage{margin:0;color:#ffe5be}
 #viewMessage:empty{display:none}
 #viewer .line{gap:12px}
+#viewer .viewHead>div{min-width:0;flex:1}
 #viewer button{color:white;background:#2c4b4a;min-height:40px}
 #viewer button:enabled:hover{background:#3a6260}
+#viewer #compare[aria-pressed=true]{background:#a5e5d0;color:#103936}
+#viewer #compare:enabled,#frame.comparable{touch-action:none;user-select:none;-webkit-touch-callout:none}
+#frame.comparable{cursor:pointer}
 #frame{
  height:min(68dvh,calc(96dvh - 225px));min-height:140px;display:grid;place-items:center;
  background:#0e2325;border-radius:9px;overflow:hidden;grid-template:100% / 100%
@@ -148,7 +152,7 @@ section{flex:1;min-width:0}
 #viewLayer{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 #through{width:100%;height:26px;margin:0;cursor:pointer;accent-color:#83d3bc}
 #viewer :focus-visible{outline-color:#c3f5e5}
-#viewer #exportView:focus-visible{outline-color:#0b524c}
+#viewer #exportView:focus-visible,#viewer #compare[aria-pressed=true]:focus-visible{outline-color:#0b524c}
 #timeline button{font:25px/1 Arial;min-width:42px}
 #viewer #exportView{width:auto;flex:1;background:#a5e5d0;color:#103936}
 #viewer #exportView:hover{background:#c7f5e6}
@@ -157,6 +161,9 @@ section{flex:1;min-width:0}
  #viewer .line{gap:6px}
  #viewer h2{font-size:14px}
  #viewer button{padding-inline:9px;font-size:12px}
+}
+@media(max-width:385px){
+ #viewStats{font-size:11px}
 }
 progress{display:block;width:100%;height:6px;appearance:none;border:0;margin:9px 0 10px}
 progress::-webkit-progress-bar{background:#e7ece6;border-radius:20px}
