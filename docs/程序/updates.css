@@ -37,6 +37,12 @@
 #releaseList svg path{fill:none;stroke:currentColor;stroke-linejoin:round;stroke-linecap:round;stroke-width:2.2}
 .featurePick svg{background:#fff0dd;color:#96521c}
 .featureFind svg{background:var(--soft);color:var(--green)}
+#tryPractice{
+ grid-column:2;justify-self:start;margin-top:7px;padding:6px 12px;
+ background:var(--soft);color:var(--green);font-weight:600
+}
+#tryPractice:enabled:hover{background:#cfe9de}
+#tryPractice span{margin-left:4px}
 #releaseList li:not(:has(b)){position:relative;color:#425d5d;padding-left:15px}
 #releaseList li:not(:has(b)):before{
  position:absolute;content:"";left:1px;top:.62em;width:5px;height:5px;

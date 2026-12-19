@@ -1,8 +1,76 @@
-// A target is an inclusive horizontal interval of bead indices. The temporary
-// tour belongs to the current suggestion, never to the saved drawing.
-let tour=null,outsideTarget=null
+// A target is an inclusive horizontal interval of bead indices. Skips belong
+// to the current suggestion, and are always separate from placed beads.
+let tour=null,outsideTarget=null,splitFrame=null
+const skippedStops=[]
 function clearTarget(){
- focus=tour=outsideTarget=null
+ focus=tour=outsideTarget=splitFrame=paletteOrigin=null
+ skippedStops.length=0
+}
+function containsRun(frame,run){
+ return frame&&run&&run[0]>=frame[0]&&run[1]<=frame[1]
+}
+function validTarget(value,allowPlaced=false){
+ if(!Array.isArray(value)||value.length!==2)return null
+ const [i,j]=value
+ if(!Number.isInteger(i)||!Number.isInteger(j)||i<0||j<i||j>=d.length||
+    Math.floor(i/w)!==Math.floor(j/w)||tool===2&&i!==j)return null
+ for(let k=i;k<=j;k++)if(d[k]!==sel||!allowPlaced&&m[k])return null
+ return [i,j]
+}
+// Save only unfinished skips. Trim empty bytes from both ends so skipping a
+// short row does not add a full-board mask to every progress file.
+function savedRoute(){
+ const current=focus||outsideTarget
+ if(!tour||!current||tour.current!==current||tour.first===current||tour.tool!==tool)return
+ const bytes=new Uint8Array(Math.ceil(d.length/8))
+ let start=bytes.length,end=0
+ for(let i=0;i<d.length;i++)if(tour.seen[i]&&!m[i]){
+  const j=i>>3
+  bytes[j]|=1<<(i&7)
+  start=Math.min(start,j);end=j+1
+ }
+ if(end)return {first:tour.first,start,bits:encode(bytes.subarray(start,end))}
+}
+function restoreRoute(route){
+ const current=focus||outsideTarget,first=validTarget(route?.first)
+ if(!current||!first||tool>2)return
+ const {start,bits}=route,limit=Math.ceil(d.length/8)
+ if(!Number.isInteger(start)||start<0||start>=limit||typeof bits!=='string'||
+    !bits.length||bits.length>4*Math.ceil((limit-start)/3))return
+ let bytes
+ try{bytes=decode(bits)}catch{return}
+ if(start+bytes.length>limit)return
+ const seen=new Uint8Array(d.length)
+ for(let k=0;k<bytes.length*8;k++)if(bytes[k>>3]&(1<<(k&7))){
+  const i=start*8+k
+  if(d[i]!==sel||m[i])return
+  seen[i]=1
+ }
+ for(let i=first[0];i<=first[1];i++)if(!seen[i])return
+ tour={first,current,tool,seen}
+}
+function restoreSequence(state){
+ const frame=tool===0&&validTarget(state.split,true)
+ if(containsRun(frame,focus||outsideTarget))splitFrame=frame
+ restoreRoute(state.route)
+}
+function matchesTarget(ids){
+ if(!focus)return false
+ const [i,j]=focus
+ return tool===0?ids.every(k=>k>=i&&k<=j):tool===2&&ids.includes(i)
+}
+// A guided undo restores the previous frame and any deliberate skips. Never
+// move a camera the user has since panned, or interfere with a free stroke.
+function strokeTarget(ids,anchor){
+ if(guide&&anchor!=null&&matchesTarget(ids))return currentStop()
+}
+function currentStop(){return {focus,split:splitFrame,route:savedRoute()}}
+function restoreStrokeTarget(target){
+ if(!target||!guide||!validTarget(target.focus)||visiblePart(target.focus)!==target.focus)return false
+ clearTarget()
+ focus=target.focus
+ restoreSequence(target)
+ return true
 }
 function runsIn(left,top,right,bottom,skip){
  const runs=[]
@@ -30,6 +98,35 @@ function fillRegion(i,mask,ids=[]){
    if(d[j]===d[i]&&!m[j]&&!mask[j])add(j)
   }
  }
+}
+
+// Keep a single connected component, shared by the preview and the release.
+// Crossing another cell of this area should not trigger a new flood search.
+let fillCache=null
+function regionAt(i){
+ if(!Number.isInteger(i)||o[i]!==st||m[i])return null
+ if(fillCache?.layer===o&&fillCache.mask[i])return fillCache
+ const mask=new Uint8Array(d.length),ids=[]
+ fillRegion(i,mask,ids)
+ let left=w,right=-1,top=h,bottom=-1
+ for(const k of ids){
+  const x=k%w,y=Math.floor(k/w)
+  left=Math.min(left,x);right=Math.max(right,x)
+  top=Math.min(top,y);bottom=Math.max(bottom,y)
+ }
+ return fillCache={layer:o,mask,ids,left,right,top,bottom,color:d[i]}
+}
+function activeRegion(){
+ if(mode!==3||tool!==2||space||op?.pan||pinch)return null
+ if(op)return op.region?.mask[hover]?op.region:null
+ return guide?regionAt(hover>=0?hover:focus?.[0]):null
+}
+function regionClipped(area){
+ const [l,t,r,b]=visibleGrid()
+ return area.left<l||area.right>=r||area.top<t||area.bottom>=b
+}
+function regionCount(area){
+ return fmt(area.ids.length)+' 颗'+(regionClipped(area)?'（含画外）':'')
 }
 
 // Measure edge to edge, so the row directly below a long run is one cell
@@ -64,6 +161,24 @@ function visiblePart(run){
  if(a>b)return null
  return a===run[0]&&b===run[1]?run:[a,b]
 }
+function syncVisibleTarget(){
+ const current=focus||outsideTarget
+ if(!current)return
+ const visible=visiblePart(current)
+ if(visible===focus)return
+ if(visible){
+  // A narrower window can crop a long suggestion. Release the clipped ends
+  // for later, keeping the same row and the rest of the user's N route.
+  if(visible!==current&&tour?.current===current){
+   tour.seen.fill(0,current[0],current[1]+1)
+   tour={first:tour.first===current?visible:tour.first,current:visible,tool,seen:tour.seen}
+  }
+  focus=visible;outsideTarget=null
+ }else if(skippedStops.length||splitFrame||tour&&tour.first!==current){
+  outsideTarget=current;focus=null
+ }else suggestTarget()
+ updateLesson()
+}
 function nearbyRun(anchor,unfinished){
  if(!scale||!counts[st][sel])return null
  const visible=runsIn(...visibleGrid()),from=anchor==null?null:[anchor,anchor]
@@ -86,13 +201,17 @@ function suggestTarget(anchor,unfinished){
  }
 }
 function afterStroke(ids,anchor,before){
+ endPreview()
+ skippedStops.length=0
  if(!guide||tool!==0&&tool!==2){clearTarget();return}
  if(focus&&anchor!=null&&before===sel&&counts[st][sel]){
   const [i,j]=focus
-  const inside=tool===0&&ids.every(k=>k>=i&&k<=j)
-  if(inside&&ids.length<j-i+1){
+  const inside=matchesTarget(ids)
+  if(tool===0&&inside&&ids.length<j-i+1){
+   const original=splitFrame||focus
    const previous=tour?.current===focus?tour:null
    suggestTarget(anchor,focus)
+   if(containsRun(original,focus))splitFrame=original
    // A run can take several strokes. Keep deliberate N skips, but release
    // the unfinished pieces of the old frame so they remain reachable.
    if(focus&&previous&&previous.first!==previous.current){
@@ -103,7 +222,7 @@ function afterStroke(ids,anchor,before){
   }
   // Completing the suggested run in either direction should give the same
   // result as N. Freehand strokes still start a fresh search at the pointer.
-  if(inside||tool===2&&ids.includes(i)){
+  if(inside){
    const plan=nextTarget()
    if(!plan.only){
     // Never pull the camera away from the pointer. Keep an offscreen stop
@@ -119,6 +238,7 @@ function afterStroke(ids,anchor,before){
 }
 function targetWidth(sc){
  if(tool===2)return 1
+ if(sc===fit)return w
  return w*sc+(sc>=16?60:0)<=X?w:Math.max(1,Math.floor((X-76)/sc))
 }
 // Keep the portion nearest the hand visible. Unseen ends of a long row stay
@@ -139,6 +259,16 @@ function arrowFor(dx,dy){
 function directionTo([i,j]){
  return arrowFor((i%w+j%w+1)/2-cx,Math.floor(i/w)+.5-cy)
 }
+function runDirection([i,j],[a,b]){
+ const dy=Math.floor(a/w)-Math.floor(i/w)
+ const gap=Math.max(0,a%w-j%w)-Math.max(0,i%w-b%w)
+ // Two runs can touch at the very end of a long row. If the destination
+ // misses its middle five cells, point toward that end as well as the row.
+ const mid=(i%w+j%w)/2
+ const side=Math.max(0,a%w-mid)-Math.max(0,mid-b%w)
+ const dx=!gap&&Math.abs(side)>=3?Math.sign(side)*Math.min(Math.abs(side),Math.abs(dy)):gap
+ return {dx,dy,touching:Math.abs(gap)+Math.abs(dy)===1}
+}
 function nextTarget(){
  const limit=targetWidth(fit*locateScale())
  if(!tour||tour.current!==focus||tour.tool!==tool){
@@ -150,7 +280,14 @@ function nextTarget(){
  const [i,j]=focus
  if(tool===2)fillRegion(i,tour.seen)
  else tour.seen.fill(1,i,j+1)
- const next=nearestRun(runsIn(0,0,w,h,tour.seen),focus)
+ // Starting in the middle can leave two or more pieces. Finish the frame
+ // the user actually saw, without dragging in distant parts of a long row.
+ let rest=null
+ if(tool===0&&containsRun(splitFrame,focus)){
+  const [a,b]=splitFrame,y=Math.floor(a/w)
+  rest=nearestRun(runsIn(a%w,y,b%w+1,y+1,tour.seen),focus)
+ }
+ const next=rest||nearestRun(runsIn(0,0,w,h,tour.seen),focus)
  if(!next){
   tour.only=tour.first===focus
   tour.next=fitTarget(tour.first,limit,tour.first)
@@ -159,34 +296,56 @@ function nextTarget(){
   tour.wrap=true
  }else{
   tour.next=fitTarget(next,limit,focus)
-  const [a,b]=tour.next
-  const dx=Math.max(0,a%w-j%w)-Math.max(0,i%w-b%w),dy=Math.floor(a/w)-Math.floor(i/w)
+  const {dx,dy,touching}=runDirection(focus,tour.next)
   tour.arrow=arrowFor(dx,dy)
-  if(tool===2)tour.reason='最近一块'
-  else if(Math.abs(dx)+Math.abs(dy)!==1)tour.reason='最近同色'
+  if(rest)tour.reason='接完这一段'
+  else if(tool===2)tour.reason='最近一块'
+  else if(!touching)tour.reason='最近同色'
   else tour.reason=!dy?'接着这一行':dy>0?'接下一行':'接上一行'
  }
  return tour
 }
 function advanceTour(plan,placed){
+ if(!containsRun(splitFrame,focus||outsideTarget))splitFrame=null
  // A completed first stop cannot be the next wrap destination. If the user
  // skipped earlier stops, keep them skipped until this pass is finished.
  if(plan.wrap||placed&&plan.first===plan.current)tour=null
  else{plan.current=focus||outsideTarget;plan.next=null}
 }
-function updateStart(remaining,done,color){
- const button=$('start')
+function updateStart(remaining,color){
+ const button=$('start'),place=$('place')
+ const text=$('startLabel'),direction=$('startDirection')
+ const back=$('previousSpot'),last=skippedStops.at(-1)
+ back.hidden=!last||mode!==3||!guide||!remaining
+ if(!back.hidden){
+  const i=last.focus[0]
+  back.title='回到第 '+(Math.floor(i/w)+1)+' 行，第 '+(i%w+1)+' 列 (Shift+N)'
+ }
+ place.hidden=mode!==3||!remaining||tool!==0||!guide
+ place.disabled=!focus
+ if(!place.hidden){
+  const count=focus?focus[1]-focus[0]+1:0
+  place.textContent=count?'拼 '+count+' 颗':'拼这段'
+  place.title=count?'拼好'+(spotlight?'黄框':'绿框')+'中的 '+count+' 颗 '+P[sel][0]+' (D)':'按 N 定位后再拼这段'
+  place.setAttribute('aria-label',place.title)
+ }
  if(!remaining){
-  button.textContent=done===total?'欣赏我的作品　✓':'前往未完成图层　→'
-  button.title=''
+  const next=nextOpenLayer()
+  text.textContent=next?(filled[next]?'继续':'开始')+'第 '+pad(next)+' 层':'欣赏我的作品'
+  direction.textContent=!next?'✓':next<st?'↺':'→'
+  button.title=next?text.textContent+' · '+lessons[next][0]+' (N)':'回看已拼作品 (N)'
  }else if(mode!==3){
-  button.textContent=(filled[st]?'继续拼':'开始拼')+'　'+color+'　→'
+  text.textContent=(filled[st]?'继续拼':'开始拼')+'　'+color
+  direction.textContent='→'
   button.title='定位到待拼格 (N)'
  }else{
   const plan=guide&&focus&&tool<=2?nextTarget():null
-  const label=plan?.only?'定位此处':plan?.wrap?'回到首处':tool===2?'定位下一块':'定位下一处'
+  const label=plan?.only?'定位此处':plan?.wrap?'回到首处':tool===2?'定位下一块':place.hidden?'定位下一处':'下一处'
   const stop=plan?.next||outsideTarget
-  button.textContent=label+' '+P[sel][0]+'　'+(plan?.arrow||(outsideTarget?directionTo(outsideTarget):'◎'))
+  // Leave the arrow visible on narrow toolbars, even with three-letter codes.
+  const code=!place.hidden&&plan?.wrap?'':' '+P[sel][0]
+  text.textContent=label+code
+  direction.textContent=plan?.arrow||(outsideTarget?directionTo(outsideTarget):'◎')
   const target=stop?'第 '+(Math.floor(stop[0]/w)+1)+' 行，第 '+(stop[0]%w+1)+' 列':
    focus?'回到当前提示':'从视野中心就近找'
   button.title=target+' (N) · '+(tool===2?'每块只停一次':'先接同一行，再找相邻行，接不上就找最近的同色格')
@@ -203,8 +362,31 @@ function showTarget(target,keepView=false){
   const x1=X/2+(i%w-cx)*s,x2=X/2+(j%w+1-cx)*s,top=Y/2+(y-cy)*s
   if(x1>=pad&&x2<=X-pad&&top>=pad&&top+s<=Y-pad)return
  }
+ anchored=false
  cx=i%w+(j-i+1)/2
  cy=y+.5
+}
+// Backtrack N independently of Ctrl+Z. A drawing action, a new colour or a
+// manual search starts a new route. Older visits need no copy of the artwork.
+function sameViewport(stop){return stop.X===X&&stop.Y===Y&&stop.z===z}
+function returnFrame(stop){
+ return sameViewport(stop)?stop.focus:fitTarget(stop.focus,targetWidth(z*fit),stop.focus)
+}
+function previousSpot(){
+ if(!ready||mode!==3||!guide||op||touches.size||navigating!==null)return
+ endPreview()
+ const stop=skippedStops.pop()
+ if(!stop)return
+ if(!validTarget(stop.focus)||tool!==stop.tool){skippedStops.length=0;updateLesson();return}
+ const target=returnFrame(stop)
+ tour=outsideTarget=splitFrame=null
+ if(sameViewport(stop)){
+  cx=stop.cx;cy=stop.cy;anchored=stop.anchored;focus=target;hover=-1
+ }else showTarget(target,true)
+ restoreSequence(stop)
+ if(tour&&target!==stop.focus)tour.seen.fill(0,stop.focus[0],stop.focus[1]+1)
+ boardNote('已返回 · '+(Math.floor(focus[0]/w)+1)+' 行 '+(focus[0]%w+1)+' 列')
+ ui();rememberView()
 }
 $('outside').onclick=()=>{
  if(op||!spotlight||mode!==3)return
@@ -213,33 +395,41 @@ $('outside').onclick=()=>{
  showTarget(target)
  clearNote();viewChanged()
 }
+function startTarget(first){
+ const sc=fit*locateScale()
+ if(first){
+  // Start at the opening stroke of a new lesson, not its middle.
+  const [i,j]=runsIn(0,0,w,h)[0]
+  showTarget([i,Math.min(j,i+targetWidth(sc)-1)])
+ }else showTarget(focus?fitTarget(focus,targetWidth(sc),focus):closestTarget(sc))
+ z=Math.max(1,sc/fit)
+}
 function locate(){
- if(op)return
+ if(op||touches.size||navigating!==null)return
+ endPreview()
  if(filled[st]===steps[st]){
-  if(filled.reduce((a,b)=>a+b,0)===total){
-   openReview();return
-  }
-  stage(steps.findIndex((v,i)=>v>filled[i]));return
+  const next=nextOpenLayer()
+  if(next)stage(next,true)
+  else openReview()
+  return
  }
  if(!counts[st][sel]){pick();clearTarget()}
  const start=mode===1&&!filled[st]&&!focus
  const advance=mode===3&&guide&&focus&&tool<=2
  setMode(3);guide=true
  if(tool>=3)tool=0
- const sc=fit*locateScale()
  clearNote()
  if(advance){
+  const sc=fit*locateScale()
   const plan=nextTarget()
+  if(!plan.only){
+   skippedStops.push({...currentStop(),tool,cx,cy,z,X,Y,anchored})
+   if(skippedStops.length>300)skippedStops.shift()
+  }
   showTarget(plan.next,Math.abs(sc-z*fit)<1e-6)
-  note(plan.reason+' · '+(Math.floor(focus[0]/w)+1)+' 行 '+(focus[0]%w+1)+' 列')
+  boardNote(plan.reason+' · '+(Math.floor(focus[0]/w)+1)+' 行 '+(focus[0]%w+1)+' 列')
   advanceTour(plan,false)
- }else if(start){
-  // A brand-new lesson still begins with its original first stroke.
-  const [i,j]=runsIn(0,0,w,h)[0]
-  showTarget([i,Math.min(j,i+targetWidth(sc)-1)])
- }else{
-  showTarget(focus?fitTarget(focus,targetWidth(sc),focus):closestTarget(sc))
- }
- z=Math.max(1,sc/fit)
+  z=Math.max(1,sc/fit)
+ }else startTarget(start)
  ui();rememberView()
 }

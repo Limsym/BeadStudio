@@ -1,11 +1,18 @@
 // A stroke is one undo entry, even when the pointer crosses several colours.
+function canDab(i){
+ return i>=0&&o[i]===st&&m[i]!==(tool===3?0:1)&&(tool!==0||d[i]===sel)
+}
 function dab(i){
- if(i<0||o[i]!==st||m[i]===(tool===3?0:1)||tool===0&&d[i]!==sel)return
- if(tool===2)fillRegion(i,m,op.ids)
+ if(!canDab(i))return
+ if(tool===2){
+  const area=op.region||regionAt(i)
+  for(const k of area.ids){m[k]=1;op.ids.push(k)}
+ }
  else{m[i]=tool===3?0:1;op.ids.push(i)}
  draw()
 }
 function countChanges(ids){
+ fillCache=null
  for(const i of ids){
   const delta=m[i]?1:-1
   counts[st][d[i]]-=delta
@@ -14,19 +21,38 @@ function countChanges(ids){
 }
 function completeStroke(ids,action,anchor=tool===2?ids[0]:ids.at(-1)){
  const before=sel
- historyBack.push({ids,st,before,anchor,tool})
+ historyBack.push({ids,st,before,anchor,tool,target:strokeTarget(ids,anchor)})
  if(historyBack.length>300)historyBack.shift()
  forward=[]
  countChanges(ids)
  const complete=steps[st]===filled[st]
  if(!counts[st][sel])pick()
  afterStroke(ids,anchor,before)
+ if(anchor!=null)rememberColorPoint(anchor)
  let text=action+' '+fmt(ids.length)+' 颗'
  if(complete)text='本层完成 · '+text
  else if(before!==sel&&(tool===0||tool===2))text+=' · 已换到 '+P[sel][0]
  else if(outsideTarget)text+=' · 画外 '+directionTo(outsideTarget)+' 按 N'
- note(text)
+ boardNote(text)
  save();ui()
+}
+// Only accept the actual visible run. A repeated key, a pending repaint or
+// an offscreen suggestion must never place the next run sight unseen.
+function placeTarget(){
+ if(!ready||mode!==3||tool!==0||!guide||op||space||touches.size||navigating!==null)return
+ if(!focus){
+  if(filled[st]!==steps[st])boardNote('先按 N 定位，再按 D 拼这段')
+  return
+ }
+ if(focus!==paintedTarget||visiblePart(focus)!==focus)return
+ const [i,j]=focus,ids=[]
+ for(let k=i;k<=j;k++){
+  if(m[k]||d[k]!==sel)return
+  ids.push(k)
+ }
+ m.fill(1,i,j+1)
+ hover=-1
+ completeStroke(ids,'已拼')
 }
 function bulk(all){
  if(op)return
@@ -51,11 +77,15 @@ function rewind(src,dest){
  sel=entry.before
  if(!counts[st][sel])pick()
  if(src===forward&&!changedLayer&&tool===entry.tool)afterStroke(entry.ids,entry.anchor,entry.before)
- else if(tool===0||tool===2)suggestTarget(entry.ids[0])
- else clearTarget()
+ else if(tool===0||tool===2){
+  if(changedLayer||tool!==entry.tool||!restoreStrokeTarget(entry.target)){
+   suggestTarget(entry.tool===2&&entry.anchor!=null?entry.anchor:entry.ids[0])
+  }
+ }else clearTarget()
+ if(!changedLayer&&tool===entry.tool&&entry.anchor!=null)rememberColorPoint(entry.anchor)
  save();ui()
  if(changedLayer)revealInList($('layers'),$('layers').children[st-1])
- note((src===historyBack?'已撤销':'已重做')+' · '+fmt(entry.ids.length)+' 颗')
+ boardNote((src===historyBack?'已撤销':'已重做')+' · '+fmt(entry.ids.length)+' 颗')
 }
 
 // On narrow windows the two lists scroll horizontally, including with a mouse.
@@ -73,8 +103,34 @@ for(const id of ['layers','colors']){
 // touch also rolls back any uncommitted marks made by the first finger.
 const touches=new Map()
 let pinch=null
+// A held finger on a chart or in single or follow mode can sample like a right click.
+// Keep the timer with this contact, never with a later stroke or pinch.
+function stopHold(){
+ if(op?.hold){clearTimeout(op.hold);op.hold=0}
+}
+// Captured events continue past the canvas. Test the actual pointer before
+// projecting a Shift stroke, including samples between move and release.
+function visibleCellAt(x,y,stroke){
+ const inset=mode>=2&&scale>=16?30:0
+ if(!(x>=inset&&x<X&&y>=inset&&y<Y))return -1
+ if(stroke?.axis==='row')y=stroke.lock
+ if(stroke?.axis==='column')x=stroke.lock
+ return cell(x,y)
+}
+function holdToPick(stroke){
+ stroke.hold=setTimeout(()=>{
+  if(op!==stroke||!stroke.hold||!stroke.pending||touches.size!==1||
+     document.hidden||document.querySelector('dialog[open]'))return
+  stroke.hold=0
+  stroke.picking=true;stroke.pan=false
+  const p=touches.get(stroke.id)
+  clearNote();inspectCell(visibleCellAt(p.x,p.y));draw()
+ },400)
+}
 function rollback(){
+ stopHold()
  if(op?.ids)for(const i of op.ids)m[i]=1-m[i]
+ if(op?.ids?.length)fillCache=null
  op=null
  draw()
 }
@@ -85,16 +141,20 @@ function touchPair(){
 function startPinch(){
  rollback()
  const p=touchPair(),s=z*fit
- pinch={...p,s,xCell:cx+(p.x-X/2)/s,yCell:cy+(p.y-Y/2)/s}
+ if(pinch?.pan)clearTarget()
+ pinch={...p,s,from:camera(),xCell:cx+(p.x-X/2)/s,yCell:cy+(p.y-Y/2)/s}
  hover=-1
 }
 function movePinch(){
  const p=touchPair()
- z=Math.max(1,Math.min(54,pinch.s*p.distance/pinch.distance)/fit)
+ z=boundedZoom(pinch.s/fit*p.distance/pinch.distance)
+ anchored=z>1
  cx=pinch.xCell-(p.x-X/2)/(z*fit)
  cy=pinch.yCell-(p.y-Y/2)/(z*fit)
- clearTarget()
- status();draw()
+ // Pointer events arrive one finger at a time. Only the final midpoint
+ // distinguishes a deliberate pan from a zoom about the same bead.
+ pinch.pan=Math.hypot(p.x-pinch.x,p.y-pinch.y)>8
+ positionBoard();status();draw()
 }
 function beginStroke(e){
  if(navigating!==null)return
@@ -106,40 +166,62 @@ function beginStroke(e){
   if(touches.size>1){startPinch();return}
  }else if(op||touches.size)return
  e.preventDefault()
- const i=cell(x,y)
+ if(mode>=2&&document.activeElement!==cvs)cvs.focus?.({preventScroll:true})
+ const i=visibleCellAt(x,y)
  const pan=mode!==3||space||tool===4||e.button!==0
  // Only a finger needs the larger tap target. Mouse and pen always draw
  // on the first press, including at full-board scale.
  const enlarge=e.pointerType==='touch'&&!pan&&scale<10&&tool!==2&&i>=0
- const sample=mode===3&&e.button===2&&!space&&e.pointerType==='mouse'
+ const sample=mode>=2&&e.button===2&&!space&&e.pointerType==='mouse'
  if(!pan||sample)inspectCell(i)
- op={id:e.pointerId,pan,enlarge,sample,ids:[],i,x,y,cx,cy,pending:e.pointerType==='touch'}
- if(pan)draw()
+ // A finger starting on the margin or ruler can still join a pinch.
+ // Never turn its path into a stroke when it later crosses the artwork.
+ if(!pan&&e.pointerType==='touch'&&i<0)return
+ const straight=e.shiftKey&&!pan&&e.pointerType!=='touch'&&tool!==2&&i>=0
+ op={id:e.pointerId,pan,enlarge,sample,ids:[],i,x,y,cx,cy,pending:e.pointerType==='touch',axis:straight?'pending':null}
+ if(op.pending&&i>=0&&(mode===2&&!space||!pan&&tool<=1))holdToPick(op)
+ if(!pan&&tool===2){clearNote();op.region=regionAt(i)}
+ if(pan||tool===2)draw()
  if(!op.pending)cvs.setPointerCapture(e.pointerId)
- if(!pan&&!enlarge&&!op.pending)dab(i)
+ if(!pan&&!enlarge&&!op.pending&&tool!==2)dab(i)
 }
 function moveStroke(e){
  const x=e.offsetX,y=e.offsetY
  if(touches.has(e.pointerId)){
   touches.set(e.pointerId,{x,y})
   if(pinch){if(touches.size>=2)movePinch();return}
+  if(!op)return
  }
  if(op&&op.id!==e.pointerId)return
+ if(op?.picking){inspectCell(visibleCellAt(x,y));return}
+ if(op?.hold&&Math.hypot(x-op.x,y-op.y)>=4)stopHold()
  if(op?.pan){
-  if(op.sample&&Math.hypot(x-op.x,y-op.y)<4)return
-  op.sample=false
+  if((op.sample||mode===2&&op.pending)&&Math.hypot(x-op.x,y-op.y)<4)return
+  op.sample=op.pending=false
   cx=op.cx-(x-op.x)/scale;cy=op.cy-(y-op.y)/scale
   clearTarget();hover=-1;draw();return
  }
- if(op?.enlarge)return
- const i=cell(x,y)
+ if(op?.enlarge){
+  if(Math.hypot(x-op.x,y-op.y)>12)op.moved=true
+  return
+ }
+ if(op?.axis==='pending'){
+  const dx=Math.abs(x-op.x),dy=Math.abs(y-op.y)
+  // At 1× a single bead may be narrower than normal pointer jitter. Wait
+  // for a clear heading, but let even a very short release settle the axis.
+  const travel=Math.max(dx,dy)
+  if(e.type!=='pointerup'&&(travel<4||travel<8&&Math.abs(dx-dy)<2))return
+  op.axis=dx>=dy?'row':'column'
+  op.lock=dx>=dy?op.y:op.x
+ }
+ const i=visibleCellAt(x,y,op)
  if(op&&tool!==2){
   if(op.pending){
    if(Math.hypot(x-op.x,y-op.y)<4)return
    dab(op.i);op.pending=false
   }
-  let n=Math.max(1,Math.ceil(Math.hypot(x-op.x,y-op.y)/scale*2))
-  for(let k=1;k<=n;k++)dab(cell(op.x+(x-op.x)*k/n,op.y+(y-op.y)*k/n))
+  const n=Math.max(1,Math.ceil(Math.hypot(x-op.x,y-op.y)/scale*2))
+  for(let k=1;k<=n;k++)dab(visibleCellAt(op.x+(x-op.x)*k/n,op.y+(y-op.y)*k/n,op))
   op.x=x;op.y=y
  }
  if(mode>=2)inspectCell(i)
@@ -147,27 +229,59 @@ function moveStroke(e){
 function endStroke(e){
  if(touches.delete(e.pointerId)&&pinch){
   if(touches.size>=2)startPinch()
-  else if(!touches.size){pinch=null;viewChanged()}
+  else if(!touches.size){
+   if(pinch.pan)clearTarget()
+   if(z===1&&pinch.from.zoom>1)detailView=pinch.from
+   pinch=null;viewChanged()
+  }
   return
  }
  if(!op||op.id!==e.pointerId)return
  if(e.type!=='pointerup'){rollback();return}
  const a=op
- if(a.pending&&!a.pan&&!a.enlarge)dab(a.i)
+ stopHold()
+ if(a.picking){
+  op=null;hover=-1
+  // At full view one pixel of lift-off jitter can cross a colour boundary.
+  // A release outside the board cancels. Inside, honour the last preview.
+  if(a.shown>=0&&visibleCellAt(e.offsetX,e.offsetY)>=0)sampleColor(a.shown)
+  draw();return
+ }
+ // A quick drag can end between two pointermove events. Process the final
+ // segment while the original tool and undo group are still active.
+ if(!a.enlarge&&(a.pan||tool!==2)&&Number.isFinite(e.offsetX)&&Number.isFinite(e.offsetY)&&
+    (e.offsetX!==a.x||e.offsetY!==a.y))moveStroke(e)
+ if(!a.pan&&!a.enlarge&&tool===2){
+  const end=visibleCellAt(e.offsetX,e.offsetY)
+  if(a.region&&!a.region.mask[end]){
+   op=null;hover=end;draw();boardNote('已移出范围，取消填充');return
+  }
+  if(a.region)dab(a.i)
+  else draw()
+ }else if(a.pending&&!a.pan&&!a.enlarge)dab(a.i)
  op=null
+ if(a.axis){inspectCell(visibleCellAt(e.offsetX,e.offsetY));draw()}
  if(a.sample){
   sampleColor(a.i)
   draw();return
  }
  if(a.pan){viewChanged();return}
  if(a.enlarge){
+  if(a.moved||Math.hypot(e.offsetX-a.x,e.offsetY-a.y)>12||visibleCellAt(e.offsetX,e.offsetY)<0){
+   hover=-1;draw();return
+  }
+  anchored=false
   z=30/fit;cx=a.i%w+.5;cy=Math.floor(a.i/w)+.5
-  clearTarget();viewChanged();return
+  positionBoard()
+  if(!focus||!visiblePart(focus))clearTarget()
+  viewChanged();return
  }
  if(a.ids.length){
-  completeStroke(a.ids,tool===3?'擦除':tool===2?'填入':'已拼')
- }else if(a.i>=0&&o[a.i]!==st)note('这里没有本层的格子')
- else if(a.i>=0&&tool===0&&d[a.i]!==sel&&!m[a.i])note('这里需要 '+P[d[a.i]][0]+' · 可切换「跟色」')
+  // A component may be cached from an earlier hover far from the tap.
+  // Free fills should continue from the actual contact, not that cache seed.
+  completeStroke(a.ids,tool===3?'擦除':tool===2?'填入':'已拼',tool===2?a.i:a.ids.at(-1))
+ }else if(a.i>=0&&o[a.i]!==st)boardNote('这里没有本层的格子')
+ else if(a.i>=0&&tool===0&&d[a.i]!==sel&&!m[a.i])boardNote('这里需要 '+P[d[a.i]][0]+' · 可切换「跟色」')
 }
 cvs.onpointerdown=beginStroke
 cvs.onpointermove=moveStroke
@@ -180,22 +294,35 @@ cvs.addEventListener('wheel',e=>{
 },{passive:false})
 
 function chooseTool(i){
- if(op)return
+ if(op||touches.size)return
+ const returning=mode!==3
+ setMode(3)
+ if(tool===i&&guide&&(focus||outsideTarget)){
+  if(returning){ui();rememberView()}
+  return
+ }
  clearNote()
- const anchor=mode===3&&guide&&focus?Math.floor((focus[0]+focus[1])/2):null
- setMode(3);tool=i
+ const anchor=guide&&focus?Math.floor((focus[0]+focus[1])/2):palettePoint()
+ const away=guide&&outsideTarget
+ tool=i
  if(i===2)guide=true
- if(i===0||i===2&&anchor!=null)suggestTarget(anchor)
+ // A fill stop names one bead. A single-colour stop names a row. Rebuild
+ // the frame around the same bead even if it is waiting offscreen.
+ if(away&&(i===0||i===2)){
+  clearTarget()
+  const y=Math.floor(away[0]/w)
+  outsideTarget=fitTarget(nearestRun(runsIn(0,y,w,y+1),away),targetWidth(fit*locateScale()),away)
+ }else if(i===0||i===2&&anchor!=null)suggestTarget(anchor)
  else clearTarget()
  ui();rememberView()
 }
 function sampleColor(i){
- if(mode!==3||op||i<0)return
- if(o[i]!==st){note('这里没有本层的格子');return}
+ if(mode<2||op||i<0)return
+ if(o[i]!==st){boardNote('这里没有本层的格子');return}
  const c=d[i]
- if(!counts[st][c]){note(P[c][0]+' 已完成');return}
+ if(!counts[st][c]){boardNote(P[c][0]+' 已完成');return}
  chooseColor(c,i)
- note('已选 '+P[c][0]+' '+P[c][1]+' · 余 '+fmt(counts[st][c])+' 颗')
+ boardNote('已选 '+P[c][0]+' '+P[c][1]+' · 余 '+fmt(counts[st][c])+' 颗')
 }
 $('undo').onclick=()=>rewind(historyBack,forward)
 $('redo').onclick=()=>rewind(forward,historyBack)
@@ -206,7 +333,7 @@ $('size').onchange=e=>{
  if(op||touches.size){e.target.value=ART.boards.findIndex(b=>sizeID(b)===key);return}
  commitView();load(+e.target.value)
 }
-$('start').onclick=locate
+$('place').onclick=placeTarget
 $('prev').onclick=()=>stage(st-1)
 $('next').onclick=()=>stage(st+1)
 $('solo').onclick=()=>{if(mode<2)setMode(2);solo=!solo;ui();rememberView()}
@@ -217,32 +344,46 @@ $('pendingOnly').onclick=()=>{
  pendingOnly=!pendingOnly
  lastSelection=-1
  updatePalette()
+ try{localStorage.setItem('BeadStudio:pendingOnly',pendingOnly?'1':'0')}
+ catch{note('本次已切换，浏览器未能记住筛选偏好')}
 }
 $('spot').onclick=()=>{
- if(op||mode!==3||filled[st]===steps[st])return
+ if(op||touches.size||mode!==3||filled[st]===steps[st])return
  spotlight=!spotlight
- guide=true;tool=0
- if(!focus&&!outsideTarget)suggestTarget()
- clearNote();ui();rememberView()
- if(spotlight&&!focus)note('下一处在画面外，点「定位下一处」')
+ guide=true
+ if(tool!==0)chooseTool(0)
+ else{
+  if(!focus&&!outsideTarget)suggestTarget()
+  clearNote();ui();rememberView()
+ }
+ if(spotlight&&!focus)boardNote('下一处在画面外，点「定位下一处」')
 }
 function cycleColor(delta){
  const colors=order().filter(c=>counts[st][c])
  if(colors.length>1)chooseColor(colors[(colors.indexOf(sel)+delta+colors.length)%colors.length])
 }
-let navigating=null
-function moveMap(e){
+let navigating=null,mapAxis=''
+function moveMap(e,start=false){
  if(navigating!==e.pointerId||op||touches.size)return
- const rect=$('map').getBoundingClientRect()
- cx=w*Math.max(0,Math.min(1,(e.clientX-rect.left)/rect.width))
- cy=h*Math.max(0,Math.min(1,(e.clientY-rect.top)/rect.height))
+ const mini=$('map'),rect=mini.getBoundingClientRect()
+ if(!rect.width||!rect.height)return
+ const x=((e.clientX-rect.left)*mini.width/rect.width-mapRect.left)/mapRect.width
+ const y=((e.clientY-rect.top)*mini.height/rect.height-mapRect.top)/mapRect.height
+ if(start){
+  // A drag starting on the padding follows the long axis even when the
+  // finger later crosses the narrow picture in the middle.
+  mapAxis=mapRect.left&&(x<0||x>1)?'column':mapRect.top&&(y<0||y>1)?'row':''
+ }
+ anchored=false
+ if(mapAxis!=='column')cx=w*Math.max(0,Math.min(1,x))
+ if(mapAxis!=='row')cy=h*Math.max(0,Math.min(1,y))
  clearTarget();viewChanged()
 }
 $('map').onpointerdown=e=>{
  if(e.button!==0||op||touches.size||navigating!==null)return
  navigating=e.pointerId
  $('map').setPointerCapture(navigating)
- moveMap(e)
+ moveMap(e,true)
 }
 $('map').onpointermove=moveMap
 $('map').onpointerup=$('map').onpointercancel=$('map').onlostpointercapture=e=>{
@@ -253,24 +394,38 @@ $('fillColor').onclick=()=>bulk(false)
 $('bucket').onclick=()=>chooseTool(2)
 
 window.onkeydown=e=>{
- if(!ready||op||touches.size||document.querySelector('dialog[open]')||
+ if(e.key==='Escape'&&heldStop){e.preventDefault();endPreview();return}
+ if(e.key==='Escape'&&op?.picking){e.preventDefault();hover=-1;rollback();boardNote('已取消取色');return}
+ if(e.key==='Escape'&&op?.region){e.preventDefault();rollback();boardNote('已取消填充');return}
+ if(!ready||op||touches.size||e.isComposing||document.querySelector('dialog[open]')||
     e.target.matches('select,input,textarea,[contenteditable]')||e.altKey)return
  const k=e.key.toLowerCase()
  if(e.ctrlKey||e.metaKey){
   if(k==='z'||k==='y'){e.preventDefault();$(k==='y'||e.shiftKey?'redo':'undo').click()}
   return
  }
+ if(aimKey(e))return
  if(e.code==='Space'){
   if(e.target.matches('button:focus-visible'))return
   space=true;e.preventDefault();draw();return
  }
- if(e.repeat)return
+ if(e.repeat){
+  if(k==='enter'&&[$('place'),$('start'),$('previousSpot')].includes(e.target))e.preventDefault()
+  return
+ }
  const toolIndex=['b','a','f','e','v'].indexOf(k)
  if(toolIndex>=0)chooseTool(toolIndex)
- else if(k==='i'&&mode===3&&hover>=0)sampleColor(hover)
+ else if(k==='?'||k==='？')dialog(true)
+ else if(k==='i'&&mode>=2&&hover>=0)sampleColor(hover)
  else if(k==='q'&&mode===3)$('spot').click()
  else if((k==='['||k===']')&&mode===3)cycleColor(k==='['?-1:1)
- else if(k==='n')locate()
+ else if(k==='n'){
+  const follow=aiming()&&e.target===cvs
+  navigateStop(e.shiftKey)
+  if(follow&&hover<0&&focus&&canAim())inspectCell(focus[0],true)
+ }
+ else if(k==='d'&&mode===3&&tool===0&&guide)placeTarget()
+ else if(k==='x'&&mode===3||k==='escape'&&expanded)toggleExpanded()
  else if(k==='g'&&mode===3)$('hide').click()
  else if(k==='0')toggleOverview()
  else if(k==='-'||k==='+'||k==='=')$(k==='-'?'minus':'plus').click()
@@ -278,4 +433,8 @@ window.onkeydown=e=>{
  e.preventDefault()
 }
 window.onkeyup=e=>{if(e.code==='Space'){space=false;draw()}}
-window.onblur=()=>{space=false;draw()}
+window.onblur=()=>{
+ endPreview()
+ space=false;touches.clear();pinch=navigating=null
+ hover=-1;rollback()
+}

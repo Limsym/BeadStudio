@@ -1,26 +1,53 @@
 // Pointer movement updates only the transparent overlay and the small detail
 // canvas. Neither needs a new pass over the whole drawing.
 let inspectionFrame=0
-function inspectCell(index){
- if(index===hover)return
+function inspectCell(index,keys=false){
+ if(index>=0)endPreview()
+ if(index===hover&&keys===aiming())return
+ setAimIndex(keys?index:-1)
  hover=index
+ // A fill outline belongs to the board. Within one connected patch only
+ // the small cursor overlay needs to move.
+ if(tool===2&&activeRegion()!==paintedRegion)draw()
  if(!raf&&!inspectionFrame)inspectionFrame=requestAnimationFrame(()=>{
   inspectionFrame=0
   if(!raf)paintInspection()
  })
 }
 function paintInspection(){
+ setAimIndex(aiming()?hover:-1)
  const g=$('overlay').getContext('2d')
  g.clearRect(0,0,X,Y)
- const showDetail=mode===3&&guide&&scale<16&&tool!==4
+ const showDetail=scale<16&&(mode===2||mode===3&&guide&&tool!==4)
  if($('detail').hidden===showDetail)$('detail').hidden=!showDetail
  if(mode<2)return
  status(true)
- if(showDetail&&$('detail').clientWidth)drawCloseup()
- if(showDetail&&focus&&tool<=2&&scale<8&&!op&&!space)drawTargetTicks(g)
+ const preview=previewStop()
+ $('detail').classList.toggle('preview',!!preview)
+ if(showDetail&&$('detail').clientWidth)drawCloseup(preview)
+ if(showDetail&&mode===3&&focus&&tool<=2&&scale<8&&!op&&!space&&!pinch){
+  const visible=preview&&visiblePart(preview)
+  if(visible)drawTargetTicks(g,focus,visible)
+  else drawTargetTicks(g,tour?.current===focus?tour.next:null)
+ }
+ if(preview){
+  const inset=scale>=16?30:0
+  g.save();g.beginPath();g.rect(inset,inset,X-inset,Y-inset);g.clip()
+  drawPreview(g,preview)
+  g.restore();return
+ }
+ if(op?.picking)op.shown=hover
  if(hover<0||op?.pan||space)return
  const s=scale,x=L+hover%w*s,y=T+Math.floor(hover/w)*s
  g.save()
+ if(op?.axis==='row'||op?.axis==='column'){
+  const row=op.axis==='row'
+  g.fillStyle='#1684751c'
+  g.fillRect(row?L:x,row?y:T,row?w*s:s,row?s:h*s)
+  g.strokeStyle='#075c55aa';g.lineWidth=1;g.setLineDash([3,3])
+  g.strokeRect(row?L:x,row?y:T,row?w*s:s,row?s:h*s)
+  g.setLineDash([])
+ }
  if(s>=16){
   const left=Math.max(0,L-30),top=Math.max(0,T-30)
   g.fillStyle='#106b61'
@@ -32,43 +59,321 @@ function paintInspection(){
   g.fillText(Math.floor(hover/w)+1,left+15,y+s/2)
   g.beginPath();g.rect(left+30,top+30,X,Y);g.clip()
  }
- g.strokeStyle='white';g.lineWidth=s<8?1:2
- g.strokeRect(x-1,y-1,s+2,s+2)
- g.strokeStyle='#143c3b';g.lineWidth=s<8?1:1.8
- g.strokeRect(x,y,s,s)
+ if(s<8&&mode===3&&guide&&focus&&hover>=focus[0]&&hover<=focus[1]){
+  outlineTarget(g,x,y,s,s,Math.min(1.5,s*.45))
+ }else{
+  const pad=Math.min(1,s*.22)
+  g.strokeStyle='white';g.lineWidth=s<8?Math.min(1,s*.45):2
+  g.strokeRect(x-pad,y-pad,s+2*pad,s+2*pad)
+  g.strokeStyle='#143c3b';g.lineWidth=s<8?Math.min(1,s*.45):1.8
+  g.strokeRect(x,y,s,s)
+ }
+ g.restore()
+ if(aiming())drawAim(g,x,y,s)
+ if(op?.picking)drawSampler(g,hover)
+}
+
+// Keep the small sampling card clear of the finger. Short landscape
+// canvases can leave more room beside the contact than above or below.
+function samplerBounds(i){
+ const x=L+(i%w+.5)*scale,y=T+(Math.floor(i/w)+.5)*scale
+ const step=Y<238?10:14,width=step*5+88,height=step*5+14,gap=34
+ let left=x-width/2,top=y-height/2
+ // Keep the card on the same side during fine adjustments near the top.
+ if(y>=height+gap+4&&(op?.below!==true||Y-y<height+gap+4))top=y-height-gap
+ else if(Y-y>=height+gap+4)top=y+gap
+ else if(Math.max(x,X-x)-width>=Math.max(y,Y-y)-height)left=x>X/2?x-width-gap:x+gap
+ else top=y>Y/2?4:Y-height-4
+ return {x:Math.round(Math.max(4,Math.min(X-width-4,left))),
+  y:Math.round(Math.max(4,Math.min(Y-height-4,top))),width,height,step}
+}
+function drawSampler(g,i){
+ const {x,y,width,height,step}=samplerBounds(i)
+ op.below=y>T+(Math.floor(i/w)+.5)*scale
+ const mid=7+2*step,tx=width-41
+ const c=d[i],empty=c===255,available=!empty&&counts[st][c]>0
+ g.save()
+ g.translate(x,y)
+ g.shadowColor='#142e3659';g.shadowBlur=12;g.shadowOffsetY=3
+ g.fillStyle='#fffefa';g.beginPath();g.roundRect(0,0,width,height,11);g.fill()
+ g.shadowColor='transparent'
+ g.lineWidth=1;g.strokeStyle='#18363840';g.stroke()
+ // All five cells across are shown at their true palette colours, including
+ // other colours dimmed by the single-colour guide on the main board.
+ for(let v=-2;v<=2;v++)for(let u=-2;u<=2;u++){
+  const col=i%w+u,row=Math.floor(i/w)+v
+  const a=col<0||col>=w||row<0||row>=h?255:d[row*w+col]
+  g.fillStyle=a===255?'#e5eae5':css[a]
+  g.fillRect(mid+u*step,mid+v*step,step-1,step-1)
+ }
+ g.strokeStyle='white';g.lineWidth=4;g.strokeRect(mid-1,mid-1,step+1,step+1)
+ g.strokeStyle='#123f42';g.lineWidth=2;g.strokeRect(mid-1,mid-1,step+1,step+1)
+ g.textAlign='center';g.textBaseline='middle'
+ g.fillStyle='#153d3e';g.font='bold 16px Consolas,monospace'
+ g.fillText(empty?'—':P[c][0],tx,step+6,66)
+ g.font='12px "Microsoft YaHei UI",sans-serif';g.fillStyle='#465e5d'
+ g.fillText(empty?'本层空格':available?'余 '+fmt(counts[st][c])+' 颗':'本色已完成',tx,height/2,68)
+ g.fillStyle=available?'#08665b':'#59706d';g.font='bold 12px "Microsoft YaHei UI",sans-serif'
+ g.fillText(available?'松开取色':'滑动选色',tx,height-step-5)
  g.restore()
 }
 
-// Point to a small stop from both sides. Keep the drawing itself untouched
-// and clear the marks as the pointer approaches the target row.
-function drawTargetTicks(g){
- const [i,j]=focus,s=scale,row=Math.floor(i/w)
- if((j-i+1)*s>44)return
- if(hover>=0){
-  const x=hover%w,dx=Math.max(0,i%w-x,x-j%w),dy=Math.floor(hover/w)-row
-  if(Math.hypot(dx,dy)*s<=18)return
+// Preview only the computed destination. Inspecting a button must never
+// advance the tour, change the camera or mark a bead.
+let previewControl='',previewWait=0,heldStop=null
+function previewLabel(){return previewControl==='previousSpot'?'上一处':tool===2?'下一块':'下一处'}
+function previewStop(){
+ if(!previewControl||previewWait||mode!==3||!guide||op||space||tool>2)return null
+ if(previewControl==='previousSpot'){
+  const last=skippedStops.at(-1)
+  return last?returnFrame(last):null
  }
- const left=L+i%w*s-5,right=L+(j%w+1)*s+5,y=T+(row+.5)*s
+ if(outsideTarget)return closestTarget(fit*locateScale())
+ return focus&&tour?.current===focus&&!tour.only?tour.next:null
+}
+function endPreview(){
+ if(heldStop){heldStop.cancelled=true;heldStop=null}
+ if(previewWait){clearTimeout(previewWait);previewWait=0}
+ if(previewControl){previewControl='';draw()}
+}
+function waitForPreview(id){
+ const target=focus||outsideTarget
+ previewControl=id
+ const timer=previewWait=setTimeout(()=>{
+  if(previewWait!==timer)return
+  previewWait=0
+  if(target===(focus||outsideTarget)&&!document.hidden&&!document.querySelector('dialog[open]')&&previewStop())draw()
+  else endPreview()
+ },350)
+}
+// While a button stays hovered or keyboard-focused, let the landing read
+// first. Only then preview where one more activation would take the user.
+function navigateStop(back){
+ const id=back?'previousSpot':'start',watching=previewControl===id
+ if(back)previousSpot()
+ else locate()
+ if(!watching||previewControl||!focus||$(id).hidden||mode!==3||!guide)return
+ waitForPreview(id)
+}
+function bindPreviewButton(id){
+ const button=$(id)
+ let press=null
+ function peek(){
+  endPreview()
+  previewControl=id
+  if(previewStop())draw()
+ }
+ // A quick tap remains a native click. Hold to see the same destination
+ // as a mouse hover, then slide away to cancel even under touch capture.
+ function holding(e){return press&&heldStop===press&&press.id===e.pointerId}
+ function inside(e){
+  const r=button.getBoundingClientRect()
+  return e.clientX>=r.left&&e.clientX<r.right&&e.clientY>=r.top&&e.clientY<r.bottom
+ }
+ button.onpointerdown=e=>{
+  if(e.isPrimary===false)return
+  press=null
+  if(e.pointerType!=='touch')return
+  endPreview()
+  previewControl=id
+  if(!previewStop()){previewControl='';return}
+  heldStop=press={id:e.pointerId,from:focus||outsideTarget}
+  button.setPointerCapture(e.pointerId)
+  waitForPreview(id)
+ }
+ button.onpointermove=e=>{if(holding(e)&&!inside(e))endPreview()}
+ button.onpointerup=e=>{
+  if(!holding(e))return
+  if(inside(e)&&press.from===(focus||outsideTarget)&&!document.hidden&&!document.querySelector('dialog[open]'))heldStop=null
+  endPreview()
+ }
+ button.onpointercancel=button.onlostpointercapture=e=>{if(holding(e))endPreview()}
+ button.oncontextmenu=e=>{if(press&&heldStop===press)e.preventDefault()}
+ button.onclick=e=>{
+  if(press?.cancelled&&(e?.detail||e?.pointerType==='touch'))return
+  navigateStop(id==='previousSpot')
+ }
+ button.onpointerenter=e=>{if(e.pointerType==='touch')endPreview();else if(!e.buttons)peek()}
+ button.onfocus=()=>{if(!heldStop&&button.matches(':focus-visible'))peek()}
+ button.onpointerleave=button.onblur=()=>{if(previewControl===id)endPreview()}
+}
+bindPreviewButton('start')
+bindPreviewButton('previousSpot')
+const previewBlue='#3156bb'
+function previewBox(g,x,y,width,height,line=2){
+ g.save()
+ g.strokeStyle='white';g.lineWidth=line+2;g.strokeRect(x,y,width,height)
+ g.setLineDash([line*2,line*1.5])
+ g.strokeStyle=previewBlue;g.lineWidth=line;g.strokeRect(x,y,width,height)
+ g.restore()
+}
+function previewLine(g,x,y,width,line,outer){
+ g.save();g.beginPath();g.moveTo(x+line/2,y);g.lineTo(x+width-line/2,y)
+ g.lineCap='round'
+ g.strokeStyle='white';g.lineWidth=outer;g.stroke()
+ g.strokeStyle=previewBlue;g.lineWidth=line;g.stroke()
+ g.restore()
+}
+function drawPreview(g,run){
+ const [i,j]=run,s=scale,x=L+i%w*s,y=T+Math.floor(i/w)*s,width=(j-i+1)*s
+ if(!visiblePart(run)){
+  const a=s>=16?44:14
+  const u=x+width/2,v=y+s/2
+  const {dx,dy}=focus?runDirection(focus,run):{dx:u-X/2,dy:v-Y/2}
+  const from=focus?L+(focus[0]%w+focus[1]%w+1)*s/2:u
+  const aim=Math.max(x+s/2,Math.min(x+width-s/2,from))
+  g.save()
+  g.translate(Math.max(a,Math.min(X-14,aim)),Math.max(a,Math.min(Y-14,v)))
+  g.rotate(Math.atan2(dy,dx))
+  g.beginPath();g.moveTo(-5,-7);g.lineTo(6,0);g.lineTo(-5,7)
+  g.lineJoin=g.lineCap='round'
+  g.strokeStyle='white';g.lineWidth=6;g.stroke()
+  g.strokeStyle=previewBlue;g.lineWidth=3;g.stroke()
+  g.restore()
+ }else if(s>=10)previewBox(g,x+1,y+1,width-2,s-2)
+ else{
+  // An underline sits a whole row away at small scales. Centre the line
+  // on the actual cells, including the two round ends in their width.
+  const line=Math.min(2.75,s*.55)
+  previewLine(g,x,y+s/2,width,line,Math.min(line+2,s*.9))
+ }
+}
+
+// Walk the exposed sides of the component clockwise. At a diagonal contact
+// turn right, keeping the occupied cell on the same side. Retain only corners,
+// including separate loops for holes, instead of stroking every single edge.
+function regionLoops({mask,ids}){
+ const width=w+1,edges=new Uint8Array(width*(h+1)),step=[1,width,-1,-width]
+ const starts=[],loops=[]
+ for(const i of ids){
+  const x=i%w,v=i+Math.floor(i/w)
+  if(!mask[i-w]){edges[v]|=1;starts.push(v)}
+  if(x===w-1||!mask[i+1])edges[v+1]|=2
+  if(!mask[i+w])edges[v+width+1]|=4
+  if(!x||!mask[i-1])edges[v+width]|=8
+ }
+ for(const start of starts){
+  if(!(edges[start]&1))continue
+  const path=[start%width,Math.floor(start/width)]
+  let v=start,direction=0
+  do{
+   edges[v]&=~(1<<direction)
+   v+=step[direction]
+   if(v===start)break
+   if(edges[v]&(1<<direction))continue
+   path.push(v%width,Math.floor(v/width))
+   const right=(direction+1)%4
+   direction=edges[v]&(1<<right)?right:(direction+3)%4
+  }while(edges[v])
+  loops.push(path)
+ }
+ return loops
+}
+function traceLoops(g,loops){
+ g.beginPath()
+ for(const path of loops){
+  g.moveTo(L+path[0]*scale,T+path[1]*scale)
+  for(let k=2;k<path.length;k+=2)g.lineTo(L+path[k]*scale,T+path[k+1]*scale)
+  g.closePath()
+ }
+}
+function drawRegion(g,area){
+ const s=scale,line=s<6?Math.max(.8,Math.min(1.25,s*.4)):2
+ area.loops??=regionLoops(area)
+ g.save();traceLoops(g,area.loops)
+ // Deepen the actual selected colour. Keep codes legible at reading scale.
+ g.fillStyle=css[area.color];g.globalAlpha=s>=16?.08:op?.6:.35
+ g.fill('evenodd');g.globalAlpha=1
+ g.lineJoin='round'
+ g.strokeStyle='#ffffffed';g.lineWidth=line*2;g.stroke()
+ g.strokeStyle=op?'#034e45':'#087463';g.lineWidth=line;g.stroke()
+ g.restore()
+}
+
+// In Q every remaining bead matters. Test only the small rectangle under
+// each possible arrow, allowing for the mint outline of the nearby cells.
+function clearTick(x,y,rx,ry){
+ if(x-rx<0||y-ry<0||x+rx>X||y+ry>Y)return false
+ const s=scale,pad=Math.min(2,s*.475)
+ const l=Math.max(0,Math.floor((x-rx-L-pad)/s)),r=Math.min(w,Math.ceil((x+rx-L+pad)/s))
+ const t=Math.max(0,Math.floor((y-ry-T-pad)/s)),b=Math.min(h,Math.ceil((y+ry-T+pad)/s))
+ for(let v=t;v<b;v++)for(let u=l;u<r;u++){
+  const i=u+v*w
+  if(d[i]===sel&&!m[i])return false
+ }
+ return true
+}
+function spotlightTicks(left,right,y,near){
+ // Prefer a close pair, then a wider pair. Keep just the nearer clear
+ // side if two arrows would cover missing beads in both directions.
+ let one
+ for(const gap of [near,12,18])for(const vertical of [false,true]){
+  const sides=[-1,1].map(sign=>vertical?
+   clearTick((left+right)/2,y+sign*(scale/2+gap+2),6,4):
+   clearTick((sign===1?right:left)+sign*(gap+2),y,4,6))
+  if(sides[0]&&sides[1])return {sides,vertical,gap}
+  if(!one&&sides.some(Boolean))one={sides,vertical,gap}
+ }
+ return one
+}
+// Only one pair of chevrons. While previewing, point at the blue line
+// and leave the current frame clear. No pointer is drawn in a preview.
+function drawTargetTicks(g,next,preview){
+ const [i,j]=preview||focus,s=scale,row=Math.floor(i/w),pointer=preview?-1:hover
+ if((j-i+1)*s>44||pointer>=i&&pointer<=j)return
+ const left=L+i%w*s,right=L+(j%w+1)*s,y=T+(row+.5)*s
+ let gap=Math.max(5,s+2.5),vertical=false,sides
+ if(spotlight){
+  const layout=spotlightTicks(left,right,y,gap)
+  if(!layout)return
+  ;({gap,vertical,sides}=layout)
+ }else if(next){
+  const [a,b]=next,dy=Math.abs(Math.floor(a/w)-row)*s
+  const distance=Math.max(a%w-j%w-1,i%w-b%w-1)*s
+  const overhang=Math.max(i%w-a%w,b%w-j%w)*s
+  if(dy<6+s/2&&distance<gap+6&&overhang>gap-2){
+   // Widen the pair slightly. For a longer neighbouring run, point from
+   // above and below instead of pulling both arrows far from the frame.
+   vertical=overhang>10
+   gap=vertical?Math.max(5,dy+2.5):overhang+2.5
+  }
+ }
+ // A finished stroke leaves the pointer very close to the next row.
+ // Keep guiding until it reaches that row, clearing only the obstructed side.
+ const mx=L+(pointer%w+.5)*s,my=T+(Math.floor(pointer/w)+.5)*s,margin=s/2+2
  g.save();g.beginPath()
- for(const [x,direction] of [[left,-1],[right,1]]){
-  g.moveTo(x+direction*4,y-4)
-  g.lineTo(x,y)
-  g.lineTo(x+direction*4,y+4)
+ if(pointer>=0){
+  const distance=Math.hypot(Math.max(0,left-mx,mx-right),my-y)
+  if(aiming()&&distance<16){g.restore();return}
+  g.globalAlpha=.68+.32*Math.min(1,distance/18)
+ }
+ for(const sign of [-1,1]){
+  if(sides&&!sides[sign<0?0:1])continue
+  if(vertical){
+   const x=(left+right)/2,v=y+sign*(s/2+gap)
+   if(pointer>=0&&Math.abs(mx-x)<6+margin&&Math.abs(my-v-sign*2)<4+margin)continue
+   g.moveTo(x-4,v+sign*4);g.lineTo(x,v);g.lineTo(x+4,v+sign*4)
+  }else{
+   const x=(sign===1?right:left)+sign*gap
+   if(pointer>=0&&Math.abs(mx-x-sign*2)<4+margin&&Math.abs(my-y)<6+margin)continue
+   g.moveTo(x+sign*4,y-4);g.lineTo(x,y);g.lineTo(x+sign*4,y+4)
+  }
  }
  g.lineJoin=g.lineCap='round'
- g.strokeStyle=spotlight?'#402906':'white';g.lineWidth=4;g.stroke()
- g.strokeStyle=spotlight?'#ffcf43':'#05665a';g.lineWidth=2;g.stroke()
+ g.strokeStyle=spotlight&&!preview?'#402906':'white';g.lineWidth=4;g.stroke()
+ g.strokeStyle=preview?previewBlue:spotlight?'#ffcf43':'#05665a';g.lineWidth=2;g.stroke()
  g.restore()
 }
 
-function detailIndex(){
- if(hover>=0)return hover
+function detailIndex(preview){
+ if(!preview&&hover>=0)return hover
  // Show the whole short run, or the first five beads of a longer one.
- if(focus&&tool<=2)return focus[0]+Math.min(2,Math.floor((focus[1]-focus[0])/2))
+ const target=preview||mode===3&&tool<=2&&focus
+ if(target)return target[0]+Math.min(2,Math.floor((target[1]-target[0])/2))
  return Math.min(w-1,Math.max(0,Math.floor(cx)))+Math.min(h-1,Math.max(0,Math.floor(cy)))*w
 }
-function drawCloseup(){
- const center=detailIndex(),column=center%w,row=Math.floor(center/w)
+function drawCloseup(preview){
+ const center=detailIndex(preview),column=center%w,row=Math.floor(center/w)
  const g=$('closeup').getContext('2d'),size=44
  g.fillStyle='#d5ded9';g.fillRect(0,0,220,220)
  g.textAlign='center';g.textBaseline='middle'
@@ -78,31 +383,35 @@ function drawCloseup(){
   const i=x+w*y,c=d[i]
   g.fillStyle='#fbfbf7';g.fillRect(u+1,v+1,size-2,size-2)
   if(c===255){
-   const lower=solo?255:topAt(i,st-1,true)
+   const lower=solo?255:topAt(i,st-1,mode===3)
    if(lower!==255){
-    g.globalAlpha=.32;g.drawImage(beads[lower],u,v,size,size);g.globalAlpha=1
+    if(mode===2){g.globalAlpha=.19;g.fillStyle=css[lower];g.fillRect(u+1,v+1,size-2,size-2)}
+    else{g.globalAlpha=.32;g.drawImage(beads[lower],u,v,size,size)}
+    g.globalAlpha=1
    }
   }else if(m[i]){
    g.drawImage(beads[c],u,v,size,size)
   }else{
-   const muted=tool===0&&c!==sel
+   const muted=mode===3&&tool===0&&c!==sel
    g.fillStyle=css[c];g.globalAlpha=muted?.22:1
    g.fillRect(u+1,v+1,size-2,size-2);g.globalAlpha=1
-   g.fillStyle=muted?'#536663':ink[c]
+   g.fillStyle=muted?mutedInk:ink[c]
    g.font='bold '+(P[c][0].length>2?19:23)+'px Consolas,monospace'
    g.fillText(P[c][0],u+22,v+23,39)
   }
+  if(mode===2&&counts[st][sel])chartBorder(g,u,v,size,size,chartEdges(i))
  }
- const target=tool<=2&&focus
+ const target=preview||mode===3&&tool<=2&&focus
  if(target){
   const [i,j]=target,x=(i%w-column+2)*size,y=(Math.floor(i/w)-row+2)*size
   if(y>=0&&y<220&&x<220&&x+(j-i+1)*size>0){
-   outlineTarget(g,x+1,y+1,(j-i+1)*size-2,size-2,5)
+   if(preview)previewBox(g,x+3,y+3,(j-i+1)*size-6,size-6,4)
+   else outlineTarget(g,x+1,y+1,(j-i+1)*size-2,size-2,5)
   }
  }
  // Brackets show the actual pointer, even when the previous bead is still
  // under the mouse and the recommended run has moved to another row.
- if(hover>=0){
+ if(hover>=0&&!preview){
   g.beginPath()
   for(const dx of [-1,1])for(const dy of [-1,1]){
    g.moveTo(110+dx*8,110+dy*17)
@@ -113,14 +422,24 @@ function drawCloseup(){
   g.strokeStyle='#163143';g.lineWidth=3.5;g.stroke()
  }
  const c=d[center],empty=c===255,placed=m[center]
- const span=hover<0&&target&&target[0]!==target[1]
+ const span=(hover<0||preview)&&target&&target[0]!==target[1]
  const columns=span?(target[0]%w+1)+'–'+(target[1]%w+1):column+1
  $('where').textContent=(row+1)+' 行 · '+columns+' 列'
  $('cellCode').textContent=empty?'':P[c][0]
  $('cellCode').style.cssText=empty?'':'background:'+css[c]+';color:'+ink[c]
  $('cellName').textContent=empty?'本层空格':P[c][1]
+ if(mode===2){
+  $('cellState').textContent=chartState(center)
+  $('pickHint').textContent=hover<0?'移入查看细节':empty?'':counts[st][c]?'右键取色开拼':'本色已完成'
+  return
+ }
  $('cellState').textContent=empty?'无需拼豆':placed?'已拼':tool===0&&c!==sel?'其他颜色':span?'待拼 '+(target[1]-target[0]+1)+' 颗':'待拼'
+ if(preview){$('pickHint').textContent='预览 · '+previewLabel();return}
+ if(aiming()){$('pickHint').textContent=aimHint();return}
+ const area=activeRegion()
+ if(area)$('cellState').textContent='相连 '+fmt(area.ids.length)+' 颗'
  $('pickHint').textContent=hover<0?'移入查看细节':empty?'':counts[st][c]?'右键取色':'本色已完成'
+ if(area)$('pickHint').textContent=op?'移出范围取消':'按住可预览'
  if(hover>=0&&placed&&target&&c===sel&&!op){
   const [i,j]=target,goal=Math.floor(i/w)
   const dx=Math.max(0,i%w-column)-Math.max(0,column-j%w)

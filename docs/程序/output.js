@@ -1,98 +1,314 @@
-function chart(s){
- let d=s?layers[s]:finalGrid,o=d.map(c=>c===255?0:s)
- let S=26,M=64,W=Math.max(1200,w*S+2*M),H=h*S,u=222,cols=Math.floor((W-100)/258),list=P.map((_,i)=>i).filter(c=>s?nums[s][c]:d.includes(c))
- let a=make(W,H+u+135+Math.ceil(list.length/cols)*55),g=a.getContext('2d')
- g.fillStyle='#fffef9';g.fillRect(0,0,W,a.height);g.textBaseline='middle'
- function label(x,y,t,f=25,c='#234144'){g.fillStyle=c;g.font='600 '+f+'px "Microsoft YaHei UI",sans-serif';g.fillText(t,x,y,W-2*M)}
- label(M,57,base+'      ·      '+(s?pad(s)+'   '+lessons[s][0]:'整幅色号图'),42)
- label(M,125,w+' × '+h+'     /     '+fmt(s?steps[s]:d.length)+' 颗     /     每 8 格一组     /     '+(s?'只拼带色号的格子，淡色显示前序图层。':'从左上角第 1 行、第 1 列开始。'),24,'#427872')
- g.textAlign='center'
- for(let x=0;x<w;x++)for(let y=0;y<h;y++){
- let i=x+y*w,c=d[i],p=M+x*S,q=u+y*S
- if(s&&c===255)c=topAt(i,s-1,false);if(c!==255){g.globalAlpha=s&&o[i]<s?.21:1;g.fillStyle=css[c];g.fillRect(p,q,S,S);g.globalAlpha=1
- if(!s||s===o[i]){g.fillStyle=ink[c];g.font='bold 15px Consolas,monospace';g.fillText(P[c][0],p+S/2,q+S/2+1)}}
+function chart(s,compact=false){
+ const grid=s?layers[s]:finalGrid,amounts=s?nums[s]:P.map(()=>0)
+ if(!s)for(const c of grid)amounts[c]++
+ const list=P.map((_,i)=>i).filter(i=>amounts[i])
+ const cell=26,margin=64,top=222,width=Math.max(1200,w*cell+2*margin)
+ const left=(width-w*cell)/2,bottom=top+h*cell
+ // Leave a full line for colour names, including imported 16-character names.
+ const nameLength=Math.max(...list.map(c=>P[c][1].length))
+ const gap=24,offset=58,quantityWidth=100
+ const cols=Math.max(1,Math.floor((width-2*margin+gap)/Math.max(252,nameLength*18+88)))
+ const step=(width-2*margin+gap)/cols,caption=step-offset-gap
+ const height=bottom+110+Math.ceil(list.length/cols)*72
+ // If the device declines a large PNG, render again from the grid. Keep
+ // whole pixels per cell and the complete legend instead of cropping.
+ const ratio=compact?Math.floor(cell*Math.min(.8,4096/Math.max(width,height),Math.sqrt(12000000/(width*height))))/cell:1
+ const canvas=make(Math.ceil(width*ratio),Math.ceil(height*ratio)),g=canvas.getContext('2d')
+ g.fillStyle='#fffef9';g.fillRect(0,0,canvas.width,canvas.height);g.textBaseline='middle'
+ if(compact)g.scale(ratio,ratio)
+ function label(x,y,text,size,color='#234144',max=width-2*margin){
+  g.fillStyle=color;g.font='600 '+size+'px "Microsoft YaHei UI",sans-serif'
+  g.fillText(text,x,y,max)
  }
- for(let k=0;k<2;k++)for(let i=0;i<=(k?h:w);i++){
- let p=M+(k?0:i*S),q=u+(k?i*S:0)
- g.strokeStyle=i%8?'#41504f33':'#1d4146c9';g.lineWidth=i%8?1:2;g.beginPath();g.moveTo(p,q);g.lineTo(p+(k?w*S:0),q+(k?0:H));g.stroke()
- if(i<(k?h:w))for(let j of [0,1])label(k?(j?w*S+1.5*M:M/2):p+S/2,k?q+S/2:(j?u+H+28:u-28),i+1,i%8?14:16,i%8?'#516767':'#007565')
+ label(margin,57,base+'      ·      '+(s?pad(s)+'   '+lessons[s][0]:'整幅色号图'),42)
+ const stats=w+' × '+h+'     /     '+fmt(s?steps[s]:grid.length)+' 颗     /     '+list.length+' 色'
+ label(margin,125,stats+'     /     每 8 格一组     /     '+(s?'只拼带色号的格子，淡色显示前序图层。':'从左上角第 1 行、第 1 列开始。'),24,'#427872')
+ g.textAlign='center';g.font='bold 15px Consolas,monospace'
+ for(let i=0;i<grid.length;i++){
+  const target=grid[i],c=target===255?topAt(i,s-1,false):target
+  if(c===255)continue
+  const x=left+i%w*cell,y=top+Math.floor(i/w)*cell
+  g.globalAlpha=target===255?.21:1;g.fillStyle=css[c];g.fillRect(x,y,cell,cell);g.globalAlpha=1
+  if(target!==255){
+   g.fillStyle=ink[c];g.fillText(P[c][0],x+cell/2,y+cell/2+1,cell-4)
+  }
  }
- g.textAlign='left';list.forEach((c,i)=>{let x=M+i%cols*(W-2*M)/cols,y=u+H+98+Math.floor(i/cols)*55;g.drawImage(beads[c],x,y-20,40,40)
- label(x+51,y,P[c][0]+'  '+P[c][1]+'  × '+(s?nums[s][c]:d.reduce((n,v)=>n+(v===c),0)),21)})
- return a
-}
-function result(which,through=N){
- let S=16,a=make(w*S,h*S),g=a.getContext('2d')
- g.fillStyle=which?'#f7f4ea':'#776461';g.fillRect(0,0,a.width,a.height)
- finalGrid.forEach((c,i)=>{if(which)c=topAt(i,through,true);if(c===255)return;let u=i%w*S,v=Math.floor(i/w)*S;if(pixel){g.fillStyle=css[c];g.fillRect(u,v,S,S)}else g.drawImage(beads[c],u,v,S,S)})
- return a
-}
-function download(url,file){let el=document.createElement('a');el.href=url;el.download=file;el.click();$('modal').close()}
-function savePng(canvas,name){
- canvas.toBlob(blob=>{
-  if(!blob){note('图片过大，请换桌面浏览器');return}
-  const url=URL.createObjectURL(blob)
-  download(url,name+'.png')
-  setTimeout(()=>URL.revokeObjectURL(url),60000)
+ for(const row of [false,true]){
+  const length=row?h:w
+  for(let i=0;i<=length;i++){
+   const x=left+(row?0:i*cell),y=top+(row?i*cell:0)
+   g.strokeStyle=i%8?'#41504f33':'#1d4146c9';g.lineWidth=i%8?1:2
+   g.beginPath();g.moveTo(x,y);g.lineTo(row?left+w*cell:x,row?y:bottom);g.stroke()
+   if(i===length)continue
+   const color=i%8?'#516767':'#007565',font=i%8?14:16
+   if(row){
+    for(const u of [left-32,left+w*cell+32])label(u,y+cell/2,i+1,font,color,54)
+   }else{
+    for(const v of [top-28,bottom+28])label(x+cell/2,v,i+1,font,color,cell-2)
+   }
+  }
+ }
+ list.forEach((c,i)=>{
+  const x=margin+i%cols*step,y=bottom+100+Math.floor(i/cols)*72
+  g.drawImage(beads[c],x,y-23,46,46)
+  g.textAlign='left'
+  label(x+offset,y-12,P[c][0],22,'#1c4547',caption-quantityWidth-10)
+  label(x+offset,y+14,P[c][1],18,'#516767',caption)
+  g.textAlign='right'
+  label(x+step-gap,y-12,'× '+fmt(amounts[c]),20,'#1c4547',quantityWidth)
  })
+ return canvas
+}
+let exportSprites
+function result(placed,through=N,s=16){
+ const canvas=make(w*s,h*s),g=canvas.getContext('2d')
+ const grid=placed?finalGrid.map((_,i)=>topAt(i,through,true)):finalGrid
+ g.fillStyle='#f7f4ea';g.fillRect(0,0,canvas.width,canvas.height)
+ if(pixel){
+  const small=make(w,h)
+  paintGrid(small,[grid])
+  g.imageSmoothingEnabled=false
+  g.drawImage(small,0,0,canvas.width,canvas.height)
+ }else{
+  if(exportSprites?.beads!==beads||exportSprites.s!==s){
+   const stamps=P.map((_,c)=>{
+    const a=make(s,s)
+    drawBead(a.getContext('2d'),c,0,0,s)
+    return a
+   })
+   exportSprites={beads,s,stamps}
+  }
+  drawGaps(g,grid,0,0,s)
+  grid.forEach((c,i)=>{
+   if(c!==255)g.drawImage(exportSprites.stamps[c],i%w*s,Math.floor(i/w)*s)
+  })
+ }
+ return canvas
+}
+function download(blob,file){
+ const url=URL.createObjectURL(blob)
+ try{
+  const el=document.createElement('a')
+  el.href=url;el.download=file;el.click()
+ }finally{setTimeout(()=>URL.revokeObjectURL(url),60000)}
+}
+function pngBlob(canvas){
+ return new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(Error('PNG'))))
+}
+function pngBusy(review,busy){
+ const controls=$(review?'exportView':'imageGrid')
+ if(review)reviewSaving=busy
+ controls.disabled=busy||review&&(reviewFailed||reviewHold!==null)
+ controls.setAttribute('aria-busy',busy)
+ if(review)controls.textContent=busy?'正在生成…':'导出当前画面 PNG'
+ else $('imageStyle').textContent=busy?'正在生成 PNG…':(pixel?'方块像素':'拼豆')+' · PNG'
+}
+async function savePng(source,name,{review=false,smaller=false,retry}={}){
+ const visit=review?reviewVisit:fileVisit
+ const active=()=>review?visit===reviewVisit&&$('viewer').open:
+  visit===fileVisit&&$('modal').open&&!$('manage').hidden&&!$('importReview').open
+ const message=$(review?'viewMessage':'fileMessage')
+ message.textContent=''
+ pngBusy(review,true)
+ try{
+  // Let the busy state paint before drawing a large blueprint. A review
+  // already has the exact frame selected at the time of the click.
+  if(!review)await new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)))
+  if(!active())return
+  let blob,canvas
+  try{
+   canvas=review?source:source()
+   blob=await pngBlob(canvas)
+  }catch(e){
+   if(!retry||!active())throw e
+   if(!review&&canvas)canvas.width=canvas.height=0
+   blob=await pngBlob(retry());smaller=true
+  }
+  if(!active())return
+  download(blob,name+(smaller?'-小图':'')+'.png')
+  if(!review)$('modal').close()
+  if(smaller){
+   const text='已改用较小尺寸导出 · 格数不变'
+   if(review)message.textContent=text
+   else note(text)
+  }
+ }catch{
+  if(active()){
+   message.textContent='未能导出 PNG。可重试，或先备份进度，换设备导出。'
+   message.scrollIntoView?.({block:'nearest'})
+  }
+ }finally{
+  if(visit===(review?reviewVisit:fileVisit))pngBusy(review,false)
+ }
 }
 function styleSuffix(){return pixel?'-方块像素':'-拼豆'}
 function output(s){
  const name=s<0?(s===-1?'我的作品':'完整示范')+styleSuffix():s?pad(s)+lessons[s][0]:'总图'
- savePng(s<0?result(s===-1):chart(s),base+'-'+w+'-'+name)
+ const image=small=>s<0?result(s===-1,N,small?8:16):chart(s,small)
+ return savePng(image,base+'-'+w+'-'+name,{retry:()=>image(true)})
 }
 
 // Use exactly the same composite for viewing and exporting. The timeline is
 // independent of the drawing layer, camera, tools and undo history.
-function updateReview(){
- const layer=+$('through').value
- const count=filled.slice(1,layer+1).reduce((a,b)=>a+b,0)
- $('earlier').disabled=layer<=1
- $('later').disabled=layer>=N
- $('viewStats').textContent=w+' × '+h+'　·　'+fmt(count)+' 颗　·　'+(pixel?'方块像素':'拼豆')
- $('viewLayer').textContent='叠加至 '+pad(layer)+' / '+pad(N)+'　'+lessons[layer][0]
- $('through').setAttribute('aria-valuetext',$('viewLayer').textContent)
- const canvas=result(true,layer)
+let reviewStops=[],reviewFrame=0,displayedLayer=0,reviewVisit=0
+let reviewHold=null,otherFrame=null
+let reviewSmall=false,reviewFailed=false,reviewSaving=false
+function reviewLayer(){return reviewStops[+$('through').value-1]}
+function viewedLayer(){return reviewHold===null?reviewLayer():reviewStops[+$('through').value-2]}
+function reviewCanvas(layer){
+ if(otherFrame?.layer===layer)return otherFrame.canvas
+ otherFrame=null
+ if(!reviewSmall){
+  try{return result(true,layer)}
+  catch{
+   // Let go of the large frame before retrying at half the linear size.
+   reviewSmall=true;displayedLayer=0
+   $('frame').replaceChildren()
+   $('viewStats').textContent+=' · 小图'
+  }
+ }
+ return result(true,layer,8)
+}
+function paintReview(){
+ reviewFrame=0
+ const layer=viewedLayer()
+ if(!layer||displayedLayer===layer)return
+ // Keep only the other side of a comparison. Repeated press and release
+ // swaps the two canvases without re-rendering the entire work.
+ let canvas
+ try{canvas=reviewCanvas(layer)}
+ catch{
+  // Never label or download the previous frame as the newly selected step.
+  displayedLayer=0;reviewFailed=true;otherFrame=null
+  const retry=document.createElement('button')
+  retry.textContent='重新生成预览'
+  retry.onclick=()=>{if(!reviewFrame)reviewFrame=requestAnimationFrame(paintReview)}
+  $('frame').replaceChildren(retry)
+  $('viewMessage').textContent='这一步暂时无法显示。请重试，或选择其他步骤。'
+  $('exportView').disabled=true
+  return
+ }
+ if(reviewFailed){
+  reviewFailed=false
+  $('viewMessage').textContent=''
+  $('exportView').disabled=reviewSaving||reviewHold!==null
+ }
+ otherFrame=displayedLayer?{layer:displayedLayer,canvas:$('frame').firstChild}:null
  canvas.setAttribute('aria-label',base+'，已拼至第 '+layer+' 层')
  canvas.classList.toggle('pixel',pixel)
  $('frame').replaceChildren(canvas)
- $('exportView').disabled=!count
+ displayedLayer=layer
 }
-function openReview(){
- if(op||!filled.some(Boolean))return
- $('through').max=N
- $('through').value=filled.findLastIndex(n=>n>0)
+function updateReview(hold=null){
+ const wasHeld=reviewHold!==null
+ reviewHold=hold
+ const comparing=hold!==null,first=reviewLayer()===reviewStops[0]
+ const layer=viewedLayer(),count=filled.slice(1,layer+1).reduce((a,b)=>a+b,0)
+ const name='第 '+pad(layer)+' 层 · '+lessons[layer][0]
+ $('earlier').disabled=first
+ $('later').disabled=reviewLayer()===reviewStops.at(-1)
+ $('compare').disabled=first
+ $('compare').setAttribute('aria-pressed',comparing)
+ $('compare').textContent=hold==='toggle'?'返回本层':comparing?'松开返回':'按住对比'
+ $('frame').classList.toggle('comparable',!first)
+ if(wasHeld||comparing)$('exportView').disabled=comparing||reviewFailed||reviewSaving
+ $('viewStats').textContent=w+'×'+h+' · '+fmt(count)+' 颗 · '+(pixel?'方块像素':'拼豆')+(reviewSmall?' · 小图':'')
+ $('viewLayer').textContent=name
+ $('viewLayer').title=name
+ $('viewAdded').textContent=comparing?'上一步':'+'+fmt(filled[layer])+' 颗'
+ if(!comparing)$('through').setAttribute('aria-valuetext',name+'，叠加后共 '+fmt(count)+' 颗')
+ if(!reviewFrame)reviewFrame=requestAnimationFrame(paintReview)
+}
+function openReview(through){
+ if(op||touches.size||!filled.some(Boolean))return
+ reviewVisit++
+ reviewSmall=reviewFailed=false
+ reviewHold=otherFrame=null
+ pngBusy(true,false)
+ $('viewMessage').textContent=''
+ // A layer with no placed beads would repeat the previous image.
+ reviewStops=filled.map((count,i)=>count?i:0).filter(Boolean)
+ displayedLayer=0
+ const single=reviewStops.length===1
+ $('through').max=reviewStops.length
+ $('through').value=reviewStops.indexOf(through)+1||reviewStops.length
  $('timeline').hidden=N===1
+ for(const id of ['earlier','later','through','viewAdded','compare'])$(id).hidden=single
  $('viewTitle').textContent=base
  updateReview()
  $('viewer').showModal()
 }
-$('review').onclick=openReview
+$('review').onclick=()=>openReview()
+$('reviewHere').onclick=()=>{
+ if(st===N&&filled.every((n,i)=>n===steps[i]))dialog(false)
+ else openReview(st)
+}
 $('earlier').onclick=()=>{$('through').stepDown();updateReview()}
 $('later').onclick=()=>{$('through').stepUp();updateReview()}
-$('through').oninput=updateReview
+$('through').oninput=()=>updateReview()
+function canCompare(){
+ return $('viewer').open&&!$('compare').disabled&&!$('exportView').disabled&&reviewHold===null
+}
+function endComparison(){
+ if(reviewHold!==null&&$('viewer').open)updateReview()
+}
+for(const node of [$('frame'),$('compare')]){
+ node.onpointerdown=e=>{
+  if(e.button!==0||!canCompare())return
+  node.setPointerCapture(e.pointerId)
+  updateReview(e.pointerId)
+ }
+ node.onpointerup=node.onpointercancel=node.onlostpointercapture=e=>{
+  if(reviewHold===e.pointerId)endComparison()
+ }
+}
+$('compare').onkeydown=e=>{
+ if(e.key!==' '&&e.key!=='Enter')return
+ e.preventDefault()
+ if(!e.repeat&&canCompare())updateReview(e.key)
+}
+$('compare').onkeyup=e=>{if(reviewHold===e.key)endComparison()}
+$('compare').onblur=()=>{if(typeof reviewHold==='string')endComparison()}
+// Assistive technologies may send a click without a pointer or key pair.
+$('compare').onclick=e=>{
+ if(e.detail!==0)return
+ if(reviewHold==='toggle')endComparison()
+ else if(canCompare())updateReview('toggle')
+}
+window.addEventListener('blur',endComparison)
+document.addEventListener('visibilitychange',()=>{if(document.hidden)endComparison()})
+$('viewer').onkeydown=e=>{
+ if(e.target===$('through')||e.altKey||e.ctrlKey||e.metaKey)return
+ if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight')return
+ e.preventDefault();$(e.key==='ArrowLeft'?'earlier':'later').click()
+}
 $('exportView').onclick=()=>{
- const layer=+$('through').value
- savePng($('frame').firstChild,base+'-'+w+'-我的作品'+(layer<N?'-至第'+pad(layer)+'层':'')+styleSuffix())
+ if(reviewHold!==null||reviewSaving)return
+ // A scrub and a click can arrive within the same animation frame.
+ const layer=reviewLayer()
+ if(reviewFrame){cancelAnimationFrame(reviewFrame);paintReview()}
+ if(reviewFailed||displayedLayer!==layer)return
+ const name=base+'-'+w+'-我的作品'+(layer<N?'-至第'+pad(layer)+'层':'')+styleSuffix()
+ return savePng($('frame').firstChild,name,{
+  review:true,smaller:reviewSmall,retry:reviewSmall?null:()=>result(true,layer,8)
+ })
 }
 $('resume').onclick=$('closeView').onclick=()=>$('viewer').close()
-$('viewer').onclose=()=>$('frame').replaceChildren()
-$('demo').onclick=()=>output(-2)
-$('packArt').onclick=()=>{
- if(online&&deferredArt.has(ART)){
-  download('./'+deferredArt.get(ART).file,base+'.bead.json')
-  return
- }
- let url=URL.createObjectURL(new Blob([JSON.stringify(ART)],{type:'application/json'}))
- download(url,base+'.bead.json');setTimeout(()=>URL.revokeObjectURL(url),60000)
+$('viewer').onclose=()=>{
+ if($('viewer').open)return
+ if(reviewFrame)cancelAnimationFrame(reviewFrame)
+ reviewFrame=displayedLayer=0;reviewStops=[];reviewHold=otherFrame=null
+ $('frame').replaceChildren()
 }
+$('demo').onclick=()=>output(-2)
 $('one').onclick=()=>output(st);$('all').onclick=()=>output(0);$('mine').onclick=()=>output(-1)
 function dialog(help){
- if(op)return
- $('caption').textContent=help?'跟着图层拼一幅画':'存档与导出'
+ if(op||touches.size)return
+ $('caption').textContent=help?'新手指南':'存档与导出'
  $('how').hidden=!help
  $('manage').hidden=help
- if(!help)showSaveOptions()
+ if(help){resetPractice();$('how').scrollTop=0}
+ else showSaveOptions()
  $('modal').showModal();$('modal').scrollTop=0
 }
 $('close').onclick=()=>$('modal').close();$('help').onclick=()=>dialog(true);$('files').onclick=()=>dialog(false)

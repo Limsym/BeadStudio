@@ -1,0 +1,46 @@
+/* Keep the close button visible while reading a long answer on a phone. */
+#modal[open]:has(#how:not([hidden])){
+ display:flex;flex-direction:column;overflow:hidden;width:min(480px,94vw);padding:0;background:var(--paper)
+}
+#modal:has(#how:not([hidden]))>.line{padding:12px 16px 12px 22px;border-bottom:1px solid var(--edge);flex:none}
+#modal:has(#how:not([hidden])) h2{font-size:19px;margin:0}
+#how{min-height:0;overflow:auto;overscroll-behavior:contain;padding:0 22px 16px;scrollbar-width:thin}
+#how .firstStep{margin:12px 0;color:#304a4c}
+#how kbd{
+ display:inline-block;background:#f2f6f3;color:#134940;border:1px solid #c8d9d3;border-bottom-width:2px;
+ padding:2px 4px;min-width:20px;font:600 12px/1.1 Consolas,monospace;text-align:center;border-radius:5px
+}
+#practice{padding:10px 14px 12px;border:1px solid #d5e5dd;background:#f1f7f3;border-radius:14px;margin-bottom:10px}
+#practice .line{gap:10px;justify-content:flex-start}
+#practice .line b{font-size:14px}
+#practiceCount{font-size:12px;color:#466663}
+#practiceReset{margin-left:auto;padding:6px 10px;color:var(--green);font-size:12px}
+#practiceBoard{display:block;width:min(100%,232px);height:auto;margin:0 auto 12px}
+.practiceKeys{display:flex;gap:8px}
+.practiceKeys button{flex:1;padding:9px 5px;font-size:13px;font-weight:600}
+#practiceNext{background:var(--paper);border-color:#b9d5cb;color:var(--green)}
+#practiceNext:hover:enabled{background:#e3f1e9}
+#practicePlace kbd{background:transparent;color:white;border-color:#ffffff75}
+#practicePlace:focus-visible{outline-color:white}
+#practiceHint{margin-top:9px;font-size:12px;text-align:center;color:#385955;line-height:1.6}
+#how details{border-bottom:1px solid var(--edge)}
+#how details:last-child{border-bottom:0}
+#how summary{cursor:pointer;font-size:14px;font-weight:600;line-height:1.6;padding:12px 2px}
+#how summary::marker,#how details[open] summary{color:var(--green)}
+#how details p{margin:0 2px 12px}
+#how summary:focus-visible{outline:2px solid var(--green);outline-offset:-2px;border-radius:6px}
+.shortcuts{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;margin:0 0 12px}
+.shortcuts dd{margin:0;text-align:right;white-space:nowrap}
+@media(max-width:480px){
+ #how{padding-inline:14px}
+ #modal:has(#how:not([hidden]))>.line{padding:8px 10px 8px 15px}
+ #practice{padding-inline:10px}
+ #practiceHint{min-height:3.2em}
+ .shortcuts{font-size:12px}
+}
+@media(max-height:510px) and (min-width:470px){
+ #practice{display:grid;grid-template-columns:minmax(0,1fr) 126px;gap:3px 16px}
+ #practice .line,#practiceHint{grid-column:1/-1;margin:0}
+ #practiceBoard{margin:0;align-self:center}
+ .practiceKeys{flex-direction:column;gap:5px}
+}

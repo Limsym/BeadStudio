@@ -7,30 +7,44 @@ const path=require('node:path')
 const {gunzipSync}=require('node:zlib')
 const preview=require('../docs/preview.json')
 const art=JSON.parse(gunzipSync(Buffer.from(Object.values(preview)[0],'base64')))
-const scripts=['board','targets','view','paint','inspection','controls','library','web','backups','session'].map(name=>
+const scripts=['board','targets','view','surface','paint','inspection','controls','keyboard','guide','output','library','picture','web','backups','session'].map(name=>
  fs.readFileSync(path.join(__dirname,'../docs/程序',name+'.js'),'utf8').replace(/\nbegin\(\)\s*$/,'')
 ).join('\n;\n')
 
 // Exercise the site's classic scripts with a minimal DOM. Rendering and layout
 // are covered separately by the manual browser checks in the README.
-function studio(index=1){
+function studio(index=1,offline=false){
  const noop=()=>{}
- const nodes=new Map(),storage=new Map()
+ const nodes=new Map(),storage=new Map(),events={},navigator={}
  function element(){
-  return {children:[],dataset:{},style:{},classList:{toggle:noop},addEventListener:noop,setPointerCapture:noop,
-   append(...nodes){this.children.push(...nodes);this.lastChild=nodes.at(-1)},replaceChildren(){this.children=[]},
-   setAttribute:noop,removeAttribute:noop,
+  const pixels=(w,h)=>({data:new Uint8ClampedArray(4*w*h)})
+  const context={fillRect:noop,strokeRect:noop,clearRect:noop,setTransform:noop,drawImage:noop,fillText:noop,
+   save:noop,restore:noop,beginPath:noop,closePath:noop,rect:noop,roundRect:noop,arc:noop,clip:noop,moveTo:noop,lineTo:noop,stroke:noop,
+   translate:noop,scale:noop,fill:noop,
+   createImageData:pixels,getImageData:(x,y,w,h)=>pixels(w,h),putImageData:noop}
+  return {children:[],dataset:{},style:{setProperty:noop},classList:{toggle:noop,add:noop},addEventListener:noop,setPointerCapture:noop,
+   append(...nodes){this.children.push(...nodes);this.lastChild=nodes.at(-1);this.firstChild=this.children[0]},
+   replaceChildren(...nodes){this.children=[];this.append(...nodes)},
+   stepDown(){this.value=Math.max(1,+this.value-1)},stepUp(){this.value=Math.min(+this.max,+this.value+1)},
+   setAttribute:noop,removeAttribute:noop,click(){if(!this.disabled)this.onclick?.()},before(node){this.previousSibling=node},
    showModal(){this.open=true},close(){this.open=false;this.onclose?.()},
    getBoundingClientRect:()=>({width:375,height:340}),querySelector:element,
-   getContext:()=>({fillRect:noop,setTransform:noop,drawImage:noop})}
+   getContext:()=>context}
  }
  const context=vm.createContext({
-  art:{...art,reference:'data:image/png;base64,AA=='},index,atob,btoa,Image:class {},Option:class {},devicePixelRatio:1,location:{protocol:'https:'},
-  document:{addEventListener:noop,createElement:element,getElementById(id){
-   if(!nodes.has(id))nodes.set(id,element())
+  art:{...structuredClone(art),reference:'data:image/png;base64,AA=='},index,atob,btoa,Image:class {},Option:class {},devicePixelRatio:1,location:{protocol:offline?'file:':'https:'},
+  document:{body:element(),addEventListener:noop,querySelector:()=>null,createElement:element,getElementById(id){
+   if(!nodes.has(id)){
+    const node=element()
+    if(id==='start')Object.defineProperty(node,'textContent',{get(){
+     return nodes.get('startLabel')?.textContent+' '+nodes.get('startDirection')?.textContent
+    }})
+    nodes.set(id,node)
+   }
    return nodes.get(id)
   }},
-  window:{addEventListener:noop},requestAnimationFrame:()=>1,setTimeout:()=>1,clearTimeout:noop,
+  navigator,events,window:{navigator,addEventListener:(name,fn)=>events[name]=fn},
+  requestAnimationFrame:()=>1,cancelAnimationFrame:noop,setTimeout:()=>1,clearTimeout:noop,
   localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)}
  })
  const run=code=>vm.runInContext(code,context)
@@ -58,6 +72,189 @@ test('startup builds the correct selected swatch and contrast labels',()=>{
  assert.ok(run('hintInk.length===P.length&&ink.length===P.length'))
 })
 
+test('the remaining colour filter follows completion, undo and style changes without rebuilding swatches',()=>{
+ const run=studio()
+ run(`
+  stage(5);setMode(3);updatePalette()
+  const palette=$('colors'),first=palette.children[0],n=palette.children.length
+  let filtering=false,changes=0
+  palette.classList.toggle=(key,active)=>{if(key==='pending')filtering=active}
+  for(const b of palette.children)b.setAttribute=(key,value)=>{if(key==='aria-label')changes++}
+  $('pendingOnly').click()
+  palette.scrollLeft=143;palette.scrollTop=82
+  styleChange(true);updatePalette();styleChange(false);updatePalette()
+ `)
+ assert.ok(run('pendingOnly&&filtering&&localStorage.getItem("BeadStudio:pendingOnly")==="1"'))
+ assert.ok(run('n===27&&$("pendingColors").textContent==="27 色"&&palette.children[0]===first&&!changes'))
+ assert.ok(run('palette.scrollLeft===143&&palette.scrollTop===82'))
+ run('bulk(false);updatePalette()')
+ assert.ok(run('changes===1&&first.disabled&&$("pendingColors").textContent==="26 色"'))
+ run('rewind(historyBack,forward);updatePalette()')
+ assert.ok(run('changes===2&&!first.disabled&&$("pendingColors").textContent==="27 色"'))
+ run('bulk(true);updatePalette()')
+ assert.ok(run('pendingOnly&&!filtering&&$("pendingOnly").disabled&&$("pendingColors").textContent==="0 色"'))
+ run('stage(6);updatePalette()')
+ assert.ok(run('filtering&&!$("pendingOnly").disabled&&palette.children[0]!==first'))
+})
+
+test('picture palettes keep the weighted RGB samples, order and repeated-cell assignments',()=>{
+ const run=studio()
+ run(`
+  const rgb=[[33,81,74],[242,202,122],[33,81,74],[0,0,1],[224,172,100],[235,180,98],
+   [255,255,255],[255,255,255],[255,255,255],[44,100,90],[0,0,1]]
+  const draftColors=reduceColors(new Uint8ClampedArray(rgb.flatMap(c=>[...c,255])),4)
+  const black=reduceColors(new Uint8ClampedArray(192*192*4),48)
+ `)
+ assert.equal(run('draftColors.colors.join()'),'163430,eab96b,ffffff')
+ assert.equal(run('draftColors.indices.join()'),'0,1,0,0,1,1,2,2,2,0,0')
+ assert.ok(run('black.colors.join()==="000000"&&black.indices.length===192**2&&!black.indices.some(Boolean)'))
+})
+
+test('preview settings do not encode a JPEG until a valid picture is saved',async()=>{
+ const run=studio()
+ run(`
+  crypto={randomUUID:()=>'test-1'}
+  let encodes=0,savedArt
+  $('library').click()
+  photo={width:600,height:400,toDataURL(){encodes++;return 'data:image/jpeg;base64,AA=='}}
+  $('limit').value=32
+  for(const edge of [64,96,144,192]){$('length').value=edge;makePicture()}
+  $('name').value="试拼"
+  storeArtwork=async a=>{savedArt=verifyArt(a)}
+ `)
+ assert.ok(run('draft.boards[0].w===192&&draft.boards[0].h===128&&encodes===0'))
+ await run('$("maker").onsubmit({preventDefault(){}})')
+ assert.ok(run('ART===savedArt&&ART.title==="试拼"&&encodes===1&&w===192&&h===128&&!photo&&!draft'))
+})
+
+function pictureMaker(){
+ const run=studio()
+ run(`
+  crypto={randomUUID:()=>'test-1'}
+  let reads={},closed=0
+  createImageBitmap=f=>new Promise((resolve,reject)=>reads[f.name]={
+   ok:(width=300,height=200)=>resolve({width,height,close:()=>closed++}),fail:reject
+  })
+  function pictureInput(name){
+   const input={files:[{name,type:'image/png',size:1200}]}
+   const pending=$('picture').onchange({target:input})
+   if(input.value!=='')throw Error('cannot reselect the same file')
+   return pending
+  }
+  $('library').click();$('length').value=64;$('limit').value=16
+ `)
+ return run
+}
+
+test('only the latest photo can display a preview, including after closing and reopening the shelf',async()=>{
+ const run=pictureMaker()
+ await run(`
+  const a=pictureInput('first'),b=pictureInput('second'),c=pictureInput('last')
+  reads.last.ok(192,96);reads.first.ok(96,192);reads.second.fail()
+  Promise.all([a,b,c])
+ `)
+ assert.ok(run('closed===2&&draft.boards[0].w===64&&draft.boards[0].h===32&&$("name").value==="last"'))
+ assert.ok(run('$("pictureColors").children.reduce((n,item)=>n+item.style.flexGrow,0)===2048&&!$("pictureStatus").textContent'))
+ await run(`
+  const lateRead=pictureInput('late')
+  $('dismiss').click();$('library').click();reads.late.ok();lateRead
+ `)
+ assert.ok(run('closed===3&&!draft&&!photo&&$("maker").hidden&&!$("gallery").hidden&&$("shelf").open'))
+ await run(`
+  const more=pictureInput('pending')
+  let blocked=false
+  $('shelf').oncancel({preventDefault(){blocked=true}})
+  reads.pending.ok();more
+ `)
+ assert.ok(run('blocked&&closed===4&&!draft&&!photo&&$("maker").hidden&&$("shelf").open'))
+})
+
+test('a small or unreadable replacement clears the old draft and can be corrected in place',async()=>{
+ const run=pictureMaker()
+ await run('const a=pictureInput("panorama");reads.panorama.ok(1000,80);a')
+ assert.ok(run('!draft&&photo&&$("createArt").disabled&&$("pictureStatus").textContent.includes("8 格")'))
+ run('$("length").value=144;$("length").onchange()')
+ assert.ok(run('draft.boards[0].h===12&&!$("createArt").disabled&&!$("pictureStatus").textContent'))
+ run('const b=pictureInput("second")')
+ assert.ok(run('!draft&&!photo&&$("createArt").disabled&&!$("pictureColors").children.length'))
+ await run('reads.second.fail();b')
+ assert.ok(run('!draft&&!photo&&!$("details").textContent&&$("pictureStatus").textContent.includes("32 MB")'))
+})
+
+test('a pending picture save is single-shot and never switches artwork over a later edit',async()=>{
+ const run=pictureMaker()
+ await run('const a=pictureInput("one");reads.one.ok();a')
+ run(`
+  const first=ART
+  let writes=0,finish
+  photo.toDataURL=()=>'data:image/jpeg;base64,AA=='
+  storeArtwork=async art=>{writes++;await new Promise(ok=>finish=ok);catalog.set(identity(art),art)}
+  const submit=()=>$('maker').onsubmit({preventDefault(){}})
+  const writing=submit();submit()
+ `)
+ assert.ok(run('writes===1&&$("createArt").disabled&&$("length").disabled&&$("cancelPic").disabled'))
+ run('$("dismiss").click();locate();paint();placeTarget();const before=pack();$("library").click()')
+ await run('const nextPhoto=pictureInput("two");reads.two.ok(128,96);nextPhoto')
+ await run('finish();writing')
+ assert.ok(run('filled[st]>0&&pack()===before&&ART===first&&catalog.size===2&&$("shelf").open'))
+ assert.ok(run('$("name").value==="two"&&draft.boards[0].h===48&&!$("createArt").disabled'))
+ run('photo.toDataURL=()=>"data:image/jpeg;base64,AA==";storeArtwork=async()=>{throw Error("quota")}')
+ await run('submit()')
+ assert.ok(run('ART===first&&draft&&photo&&!$("createArt").disabled&&!$("length").disabled&&$("pictureStatus").textContent'))
+})
+
+test('decode preserves all byte values across chunks, and thumbnails composite only nonblank cells',()=>{
+ const run=studio()
+ run(`
+  const bytes=Uint8Array.from({length:50001},(_,i)=>i%256)
+  const grid=make(3,1),g=grid.getContext('2d')
+  let rgba,uploads=0
+  g.putImageData=image=>{rgba=image.data;uploads++}
+  paintGrid(grid,[[0,255,1],[1,255,255]],colorBytes([['a','','0a0716'],['b','','2f8dbb']]))
+ `)
+ assert.equal(run('decode(encode(bytes)).every((c,i)=>c===bytes[i])'),true)
+ assert.equal(run('uploads'),1)
+ assert.equal(run('rgba.join()'),'47,141,187,255,0,0,0,0,47,141,187,255')
+ assert.throws(()=>run('decode("!not-base64")'))
+})
+
+test('codes keep at least 4.5:1 contrast over real colours and all greys, including faded hints',()=>{
+ const run=studio()
+ const light=rgb=>rgb.reduce((sum,c,i)=>sum+[.2126,.7152,.0722][i]*(c<=10?c/3294.6:((c/255+.055)/1.055)**2.4),0)+.05
+ const colors=run('paletteRGB.push(...Array.from({length:256},(_,i)=>[i,i,i]));paletteRGB')
+ for(const alpha of [1,.77,.52,.16,.22]){
+  const labels=run(alpha<.3?'paletteRGB.map(()=>mutedInk)':'labelInk('+alpha+')')
+  colors.forEach((color,i)=>{
+   const hex=labels[i].slice(1),rgb=(hex.length===3?hex.replace(/./g,'$&$&'):hex).match(/../g).map(v=>parseInt(v,16))
+   const foreground=light(rgb),background=light(color.map((v,k)=>Math.round(v*alpha+[251,251,247][k]*(1-alpha))))
+   assert.ok(Math.max(foreground/background,background/foreground)>=4.5)
+  })
+ }
+})
+
+test('a blueprint labels just the target beads and counts every visible colour once in its legend',()=>{
+ const run=studio(0)
+ run(`
+  const originalCreate=document.createElement,labels=[]
+  document.createElement=name=>{
+   const node=originalCreate(name)
+   if(name==='canvas')node.getContext('2d').fillText=(text,x,y,limit)=>labels.push({text,x,y,limit})
+   return node
+  }
+  P[0][0]='B00';P[0][1]='abcdefghijklmno1'
+  function checkChart(k){
+   labels.length=0
+   const canvas=chart(k),rows=labels.filter(v=>v.y>h*26+222+55)
+   const counts=rows.filter(v=>v.text.startsWith('× ')).map(v=>+v.text.slice(2).replaceAll(',',''))
+   const codes=labels.filter(v=>v.limit===22)
+   return codes.length===(k?steps[k]:w*h)&&counts.reduce((a,b)=>a+b,0)===codes.length&&
+    counts.length===(k?nums[k].filter(Boolean).length:colorCount)&&
+    rows.every(v=>v.limit>0&&v.y<canvas.height&&v.x<canvas.width)
+  }
+ `)
+ assert.ok(run('checkChart(0)&&checkChart(5)'))
+})
+
 test('all sizes can complete eight layers and undo or redo the last layer',()=>{
  for(const index of [0,1,2]){
   const run=studio(index)
@@ -72,6 +269,338 @@ test('all sizes can complete eight layers and undo or redo the last layer',()=>{
   run('rewind(forward,historyBack)')
   assert.equal(run('filled[N]'),run('steps[N]'))
  }
+})
+
+test('a single full-board dab dirties just one tile and rollback restores its hint',()=>{
+ const run=studio(2)
+ run(`
+  locateZoom=1;locate();nearCenter()
+  const i=focus[0],rects=[]
+  paintOverview(ctx,true)
+  const initial=surface
+  surface.g.putImageData=(data,x,y,...rect)=>rects.push(rect)
+  paintOverview(ctx,true)
+ `)
+ assert.ok(run('!rects.length&&surface.cells[i]===tile.hint+sel'))
+ run('op={ids:[]};dab(i);paintOverview(ctx,true)')
+ assert.ok(run('surface===initial&&surface.cells[i]===tile.placed+sel&&rects.length===1'))
+ assert.ok(run('rects[0].join()===[i%w*surface.s,Math.floor(i/w)*surface.s,surface.s,surface.s].join()'))
+ run('rollback();paintOverview(ctx,true)')
+ assert.ok(run('surface.cells[i]===tile.hint+sel&&rects[0].join()===rects[1].join()'))
+ run('styleChange(true);paintOverview(ctx,true)')
+ assert.ok(run('surface!==initial&&surface.beads===beads&&sheet.beads===beads'))
+})
+
+test('overview outlines only sparse pale hints, sharing edges and tracking provisional changes',()=>{
+ const run=studio()
+ run(`
+  locateZoom=1;locate();positionBoard()
+  const lines=[]
+  ctx.stroke=()=>lines.push(ctx.strokeStyle)
+  paintOverview(ctx,true)
+ `)
+ assert.ok(run('!surface.outline&&!lines.length'))
+ run(`
+  stage(8);positionBoard();paintOverview(ctx,true)
+  const loops=surface.outline,i=d.indexOf(sel),state=pack()
+ `)
+ assert.ok(run('P[sel][0]==="D7"&&lines.length===1&&loops.length>0&&loops.length<counts[st][sel]'))
+ run('paintOverview(ctx,true);spotlight=true;paintOverview(ctx,true);spotlight=false')
+ assert.ok(run('lines.length===2&&surface.outline===loops'))
+ run('op={ids:[]};dab(i);paintOverview(ctx,true)')
+ assert.ok(run('JSON.stringify(loops)!==JSON.stringify(surface.outline)'))
+ run('rollback();paintOverview(ctx,true)')
+ assert.ok(run('JSON.stringify(loops)===JSON.stringify(surface.outline)&&pack()===state'))
+ run('lines.length=0;guide=false;paintOverview(ctx,false);guide=true;chooseTool(1);paintOverview(ctx,true)')
+ assert.ok(run('!lines.length&&pack()===state'))
+})
+
+test('small-scale and detailed drawing share the same visible layers, hints and blueprint',()=>{
+ const run=studio()
+ run(`
+  bulk(true);stage(2)
+  const empty=d.findIndex(c=>c===255),target=d.indexOf(sel)
+  const other=d.findIndex(c=>c!==255&&c!==sel)
+ `)
+ assert.ok(run('tileAt(empty,true)===tile.lower+layers[1][empty]'))
+ assert.ok(run('tileAt(target,true)===tile.hint+sel&&tileAt(other,true)===tile.muted+d[other]'))
+ run('solo=true')
+ assert.ok(run('tileAt(empty,true)===tile.paper'))
+ run('solo=false;guide=false')
+ assert.ok(run('tileAt(target,false)===tile.placed+layers[1][target]'))
+ run('setMode(2)')
+ assert.ok(run('tileAt(empty,false)===tile.ghost+layers[1][empty]&&tileAt(target,false)===tile.chart+sel'))
+ run('setMode(1)')
+ assert.ok(run('tileAt(target,false)===tile.placed+finalGrid[target]'))
+})
+
+test('chart borders mark only the perimeter of pending cells, including corners, holes and row boundaries',()=>{
+ const run=pattern(['###','###','###'])
+ const mismatch=run(`
+  (()=>{
+   for(let bits=0;bits<512;bits++){
+    // The same mask can be built from unplaced colours or from placed beads.
+    for(const completed of [true,false]){
+     for(let i=0;i<9;i++){
+      const on=(bits>>i)&1
+      m[i]=completed?1-on:0;d[i]=completed?sel:on?sel:1
+     }
+     function inside(x,y){return x>=0&&x<3&&y>=0&&y<3&&(bits&(1<<(y*3+x)))!==0}
+     for(let i=0;i<9;i++){
+      const x=i%3,y=Math.floor(i/3),active=inside(x,y)
+      const sides=[inside(x,y-1),inside(x+1,y),inside(x,y+1),inside(x-1,y)]
+      let expected=0
+      sides.forEach((a,b)=>{if(a!==active)expected+=1<<b})
+      if(active&&expected)expected+=16
+      if(expected!==chartEdges(i))return {i,bits,completed,expected}
+     }
+    }
+   }
+   return null
+  })()
+ `)
+ assert.equal(mismatch,null)
+})
+
+test('a partial blueprint shows progress at both scales, clears it on completion and never leaks into the board',()=>{
+ const run=studio()
+ run(`
+  pixel=true;locateZoom=1;locate();paint()
+  const index0=focus[0],savedColor=sel
+  placeTarget();paint();switchTo(2);paint()
+  const unfilledCell=d.findIndex((c,i)=>c===sel&&!m[i]),stamp=pack()
+ `)
+ assert.ok(run('surface.cells[index0]===tile.checked+savedColor&&surface.cells[unfilledCell]===tile.chart+sel&&surface.edges[unfilledCell]&16'))
+ assert.match(run('$("info").textContent'),/已拼淡显/)
+ run('zoom(24/fit,L+(unfilledCell%w+.5)*scale,T+(Math.floor(unfilledCell/w)+.5)*scale);inspectCell(-1);paint()')
+ assert.ok(run('!surface.s&&surface.cells[unfilledCell]===tile.chart+sel&&surface.edges[unfilledCell]&16&&pack()===stamp'))
+ assert.match(run('$("info").textContent'),/圆格已拼/)
+ run('toggleOverview();switchTo(3);paint()')
+ assert.ok(run('!surface.edges.some(Boolean)&&surface.cells[index0]===tile.placed+savedColor&&pack()===stamp'))
+ run('bulk(true);switchTo(2);paint()')
+ assert.ok(run('!surface.edges.some(Boolean)&&surface.cells[index0]===tile.chart+savedColor&&filled[st]===steps[st]'))
+ run('rewind(historyBack,forward);switchTo(2);paint()')
+ assert.ok(run('surface.cells[index0]===tile.checked+savedColor&&surface.edges[unfilledCell]&16&&pack()===stamp'))
+})
+
+test('detail repaints snap adjacent cell borders to the very same device pixel',()=>{
+ const run=studio()
+ run(`
+  devicePixelRatio=1.25;setMode(3);scale=17.35;L=.25;T=.35
+  paintDetail(ctx,true,0,0,8,1)
+  const boxes=[]
+  surface.g.clearRect=(...args)=>boxes.push(args)
+  chooseTool(1);op={ids:[]}
+  for(let i=0;i<8;i++)dab(i)
+  paintDetail(ctx,true,0,0,8,1)
+ `)
+ assert.ok(run('boxes.length===8&&boxes.every((r,i)=>!i||Math.abs(r[0]-boxes[i-1][0]-boxes[i-1][2])<1e-8)'))
+ assert.ok(run('boxes.every(r=>r.every(v=>Math.abs(v*devicePixelRatio-Math.round(v*devicePixelRatio))<1e-8))'))
+})
+
+test('shared shadows appear only between placed beads and clear on undo',()=>{
+ const run=studio()
+ run(`
+  const cells=new Int16Array(w*h).fill(tile.paper),cache={}
+  cells[0]=0;cells[1]=1;cells[w]=2;cells[w+1]=tile.hint+3
+  const alpha=(x,y)=>cache.gaps.data.data[4*(y*(w+1)+x)+3]
+  drawGaps(ctx,cells,0,0,16,cache)
+ `)
+ assert.ok(run('alpha(1,1)===0&&alpha(0,0)===255'))
+ for(const id of [3,255,128,3,-1]){
+  run('cells[w+1]='+id+';drawGaps(ctx,cells,0,0,16,cache,1,1,1,1)')
+  assert.equal(run('alpha(1,1)'),id===3?255:0)
+  assert.ok(run('alpha(0,0)===255&&alpha(2,2)===0'))
+ }
+})
+
+test('exports use the requested composite, excluding hints and future layers',()=>{
+ const run=studio(0)
+ run(`
+  drawBead=()=>{}
+  let seen
+  drawGaps=(_,cells)=>{seen=cells}
+  bulk(true);stage(3);bulk(true)
+  const changed=layers[3].findIndex((c,i)=>c!==255&&c!==layers[1][i])
+  const page=result(true,2)
+ `)
+ assert.ok(run('changed>=0&&seen[changed]===layers[1][changed]&&page.width===w*16&&page.height===h*16'))
+ assert.ok(run('result(true,3);seen[changed]===layers[3][changed]'))
+ assert.ok(run('result(false);seen.every((c,i)=>c===finalGrid[i])'))
+ run('rewind(historyBack,forward);rewind(historyBack,forward);result(true)')
+ assert.ok(run('seen.every(c=>c===255)'))
+})
+
+test('review skips blank layers and exports the newest step even before the next repaint',()=>{
+ const run=studio()
+ run(`
+  bulk(true);stage(3);bulk(true);stage(5);bulk(false)
+  const before=JSON.stringify(snapshot()),renders=[],frames=new Map()
+  let file,number=0
+  result=(placed,through)=>{renders.push(through);return Object.assign(make(5,5),{through})}
+  savePng=(canvas,name)=>{file={canvas,name}}
+  requestAnimationFrame=fn=>{frames.set(++number,fn);return number}
+  cancelAnimationFrame=id=>frames.delete(id)
+  openReview()
+ `)
+ assert.ok(run('reviewStops.join()==="1,3,5"&&reviewLayer()===5&&$("later").disabled'))
+ run('$("earlier").click();$("earlier").click();$("later").click()')
+ assert.ok(run('frames.size===1&&reviewLayer()===3&&$("viewLayer").textContent.includes(lessons[3][0])'))
+ run('$("exportView").click()')
+ assert.ok(run('frames.size===0&&renders.join()==="3"&&file.canvas.through===3&&file.name.includes("至第03层")'))
+ assert.ok(run('$("earlier").click();$("resume").click();!frames.size&&!$("frame").firstChild'))
+ assert.ok(run('before===JSON.stringify(snapshot())'))
+})
+
+function pngStudio(){
+ const run=studio(2)
+ run(`
+  let next,outputFile
+  requestAnimationFrame=fn=>{fn();return 0}
+  setTimeout=(fn,ms)=>{if(!ms)fn();return 1}
+  result=()=>make(5,5)
+  download=(blob,name)=>{outputFile={blob,name}}
+  const delayed={toBlob:f=>{next=f}}
+  dialog(false)
+ `)
+ return run
+}
+
+test('a declined chart retries at a smaller size, retaining the legend and identifying the fallback',async()=>{
+ const run=pngStudio()
+ await run(`
+  const large=chart(0),small=chart(0,true),calls=[]
+  chart=(s,compact)=>{calls.push([s,compact]);return {toBlob:cb=>cb(compact?small:null)}}
+  output(0)
+ `)
+ assert.ok(run('large.height>4096&&small.width<=4096&&small.height<=4096&&small.width*small.height<12050000'))
+ assert.ok(run('calls.length===2&&calls[1][1]&&outputFile.blob===small&&outputFile.name.endsWith("-小图.png")'))
+ assert.ok(run('!$("modal").open&&!$("imageGrid").disabled&&$("notify").textContent.includes("格数不变")'))
+})
+
+test('PNG failures stay in the correct dialog and never close a subsequent one',async()=>{
+ const run=pngStudio()
+ await run('const bad=savePng(()=>delayed,"bad");Promise.resolve()')
+ assert.ok(run('$("imageGrid").disabled&&$("imageStyle").textContent.includes("正在生成")'))
+ await run('next(null);bad')
+ assert.ok(run('!outputFile&&$("modal").open&&!$("imageGrid").disabled&&$("fileMessage").textContent.includes("未能导出")'))
+ await run('const stale=savePng(()=>delayed,"old");Promise.resolve()')
+ await run('$("modal").close();dialog(true);next({});stale')
+ assert.ok(run('!outputFile&&$("modal").open&&$("manage").hidden'))
+ await run('$("modal").close();dialog(false);const prior=savePng(()=>delayed,"prior");Promise.resolve()')
+ await run('$("modal").close();dialog(false);next({});prior')
+ assert.ok(run('!outputFile&&$("modal").open&&!$("manage").hidden&&!$("imageGrid").disabled'))
+})
+
+test('a failed review export remains retryable without overwriting progress',async()=>{
+ const run=pngStudio()
+ await run(`
+  $("modal").close();bulk(true);const stateBefore=JSON.stringify(snapshot())
+  openReview();const failed=savePng(delayed,"test",{review:true})
+  next(null);failed
+ `)
+ assert.ok(run('!outputFile&&$("viewer").open&&!$("exportView").disabled&&$("viewMessage").textContent.includes("未能导出")'))
+ await run('const retry=savePng(delayed,"retry",{review:true});next({});retry')
+ assert.ok(run('outputFile.name==="retry.png"&&$("viewer").open&&!$("viewMessage").textContent&&stateBefore===JSON.stringify(snapshot())'))
+})
+
+test('review never reuses the wrong layer after a canvas failure and retries at a smaller size',async()=>{
+ const run=pngStudio()
+ run(`
+  $('modal').close();bulk(true);stage(2);bulk(true);stage(5);bulk(false)
+  const before=JSON.stringify(snapshot()),renders=[]
+  let refuse=false
+  result=(placed,layer,size=16)=>{
+   renders.push([layer,size])
+   if(refuse)throw Error('out of memory')
+   const a=make(w*size,h*size)
+   a.toBlob=cb=>cb({layer,size})
+   return a
+  }
+  openReview()
+  refuse=true
+  $('through').value=2;$('through').oninput()
+  $('exportView').onclick()
+ `)
+ assert.ok(run('renders.join()==="5,16,2,16,2,8"&&!outputFile&&reviewFailed&&!displayedLayer'))
+ assert.ok(run('$("exportView").disabled&&$("viewMessage").textContent&&$("frame").firstChild.textContent.includes("重")'))
+ run('refuse=false;$("frame").firstChild.click()')
+ assert.ok(run('!reviewFailed&&displayedLayer===2&&!$("exportView").disabled&&$("frame").firstChild.width===w*8'))
+ await run('$("exportView").onclick()')
+ assert.ok(run('outputFile.blob.layer===2&&outputFile.blob.size===8&&outputFile.name.endsWith("小图.png")'))
+ run('$("viewer").close();openReview()')
+ assert.ok(run('!reviewSmall&&displayedLayer===5&&$("frame").firstChild.width===w*16&&before===JSON.stringify(snapshot())'))
+})
+
+test('a failed PNG encoding keeps the clicked layer during further scrubbing and preserves the preview',async()=>{
+ const run=pngStudio()
+ await run(`
+  $('modal').close();bulk(true);stage(3);bulk(true);stage(6);bulk(false)
+  result=(placed,layer,size=16)=>{
+   const a=make(w*size,h*size)
+   a.toBlob=cb=>{if(size===16)next=cb;else cb({placed,layer,size})}
+   return a
+  }
+  openReview()
+  const first=$('frame').firstChild
+  const exporting=$('exportView').onclick()
+  $('through').value=2;$('through').oninput()
+  next(null);exporting
+ `)
+ assert.ok(run('outputFile.blob.layer===6&&outputFile.name.includes("至第06层")&&outputFile.name.endsWith("小图.png")'))
+ assert.ok(run('first.width===w*16&&displayedLayer===3&&!reviewSmall&&!$("exportView").disabled'))
+ await run(`
+  $('viewer').close();dialog(false);outputFile=null
+  const work=output(-1);Promise.resolve().then(()=>next(null))
+  work
+ `)
+ assert.ok(run('outputFile.blob.placed&&outputFile.blob.layer===N&&outputFile.name.endsWith("小图.png")'))
+})
+
+test('holding the artwork compares only with the previous occupied layer and reuses both frames',()=>{
+ const run=studio()
+ run(`
+  bulk(true);stage(3);bulk(true);stage(8);bulk(false)
+  const before=JSON.stringify(snapshot()),renders=[],frames=new Map()
+  let file,number=0
+  result=(placed,through)=>{renders.push(through);return Object.assign(make(5,5),{through})}
+  savePng=(canvas,name)=>{file={canvas,name}}
+  requestAnimationFrame=fn=>{frames.set(++number,fn);return number}
+  cancelAnimationFrame=id=>frames.delete(id)
+  function refresh(){for(const [id,f] of frames){frames.delete(id);f()}}
+  openReview();refresh()
+  const image=$('frame'),compare=$('compare'),p=pointer(0,10,10)
+  image.onpointerdown(p);refresh()
+ `)
+ assert.ok(run('reviewLayer()===8&&displayedLayer===3&&$("viewAdded").textContent==="上一步"&&$("exportView").disabled'))
+ run('image.onpointerup(pointer(1,10,10));$("exportView").click();refresh()')
+ assert.ok(run('displayedLayer===3&&!file'))
+ run('image.onpointercancel(p);refresh()')
+ assert.ok(run('displayedLayer===8&&!$("exportView").disabled'))
+ run(`
+  const hold={key:" ",preventDefault(){}}
+  compare.onkeydown(hold);refresh();compare.onkeydown({...hold,repeat:true})
+  compare.onkeyup(hold);refresh()
+  compare.onpointerdown(p);refresh();events.blur();refresh()
+ `)
+ assert.ok(run('renders.join()==="8,3"&&displayedLayer===8&&reviewHold===null'))
+ run('compare.onclick({detail:0});refresh()')
+ assert.ok(run('displayedLayer===3&&compare.textContent==="返回本层"'))
+ run('compare.onclick({detail:0});refresh()')
+ assert.ok(run('displayedLayer===8&&!$("exportView").disabled'))
+ run('image.onpointerdown(p);refresh();image.onlostpointercapture(p);$("exportView").click()')
+ assert.ok(run('file.canvas.through===8&&displayedLayer===8'))
+ run('compare.onpointerdown(p);$("through").value=1;$("through").oninput({});refresh();image.onpointerdown(p);refresh()')
+ assert.ok(run('compare.disabled&&reviewLayer()===1&&displayedLayer===1&&reviewHold===null'))
+ run('$("later").click();refresh();compare.onpointerdown(p);$("viewer").close();refresh()')
+ assert.ok(run('!otherFrame&&!image.firstChild&&reviewHold===null&&before===JSON.stringify(snapshot())'))
+})
+
+test('reviewing only one non-empty layer shows the real layer name without a dead slider',()=>{
+ const run=studio(0)
+ run('stage(6);bulk(false);openReview()')
+ assert.ok(run('reviewLayer()===6&&$("through").hidden&&$("later").hidden&&$("earlier").hidden&&$("compare").hidden'))
+ assert.ok(run('$("viewLayer").textContent.includes(lessons[6][0])'))
 })
 
 test('first tap, drag, flood fill and undo match the standard board',()=>{
@@ -111,6 +640,108 @@ test('camera and selection survive previews, color switches, completion and relo
  assert.ok(run('z===1&&tool===0&&focus===null&&counts[st][sel]>0'))
 })
 
+test('fast mouse and pen releases reach the final bead even without pointermove',()=>{
+ for(const type of ['mouse','pen']){
+  const run=studio()
+  run(`
+   locateZoom=1;locate();cx=w/2;cy=h/2;nearCenter()
+   const eventAt=(i,kind)=>({...pointer(1,L+(i%w+.5)*scale,T+(Math.floor(i/w)+.5)*scale,kind),pointerType:'${type}'})
+   function finish(){beginStroke(eventAt(focus[0],'pointerdown'));endStroke(eventAt(focus[1],'pointerup'))}
+   finish();finish()
+  `)
+  assert.ok(run('filled[st]===6&&historyBack.length===2&&historyBack[1].ids.length===5'))
+  run('rewind(historyBack,forward)')
+  assert.ok(run('filled[st]===1&&historyBack.length===1'))
+ }
+})
+
+test('Shift draws one straight row or column, supports reversing and never affects the next stroke',()=>{
+ const run=studio(2)
+ run(`
+  chooseTool(1);nearCenter()
+  const start=100*w+40
+  function pen(i,kind='pointermove',shiftKey=false){
+   return {...pointer(1,L+(i%w+.5)*scale,T+(Math.floor(i/w)+.5)*scale,kind),pointerType:'pen',shiftKey}
+  }
+  beginStroke(pen(start,'pointerdown',true))
+  moveStroke(pen(start+w+1))
+ `)
+ assert.ok(run('op.axis==="pending"&&op.ids.length===1'))
+ run(`
+  moveStroke(pen(start+w+12));moveStroke(pen(start+4*w+5))
+  endStroke(pen(start+3*w-2,'pointerup'))
+ `)
+ assert.ok(run('filled[st]===15&&m.subarray(start-2,start+13).every(Boolean)&&historyBack.length===1'))
+ run(`
+  rewind(historyBack,forward)
+  beginStroke(pen(start,'pointerdown',true));endStroke(pen(start+10*w-3,'pointerup'))
+ `)
+ assert.ok(run('filled[st]===11&&historyBack[0].ids.every(i=>i%w===40)'))
+ run(`
+  chooseTool(3);beginStroke(pen(start,'pointerdown',true));endStroke(pen(start+10*w+3,'pointerup'))
+ `)
+ assert.ok(run('filled[st]===0&&historyBack.length===2'))
+ run(`
+  chooseTool(1);beginStroke(pen(start,'pointerdown'));endStroke(pen(start+5*w+5,'pointerup'))
+ `)
+ assert.ok(run('m[start+5*w+5]&&!m[start+5]&&!m[start+5*w]'))
+})
+
+test('captured drags stop at the viewport, including fast release, erasing and re-entry',()=>{
+ for(const brush of [0,1,3]){
+  const run=studio(2)
+  run(`
+   chooseTool(${brush});z=5/fit;cx=w/2;cy=h/2;nearCenter()
+   const start=cell(350,170)
+   if(tool===0){d.fill(d[start]);sel=d[start]}
+   if(tool===3)m.fill(1)
+   recalc()
+   const before=pack()
+   function pen(x,y,type='pointermove'){
+    return {...pointer(1,x,y,type),pointerType:'pen'}
+   }
+   beginStroke(pen(350,170,'pointerdown'));endStroke(pen(470,170,'pointerup'))
+  `)
+  assert.ok(run('hover===-1&&historyBack.length===1&&historyBack[0].ids.length===6'))
+  assert.ok(run('historyBack[0].ids.every((i,n)=>i===start+n)'))
+  run('rewind(historyBack,forward)')
+  assert.ok(run('pack()===before'))
+  run(`
+   beginStroke(pen(350,170,'pointerdown'));moveStroke(pen(470,170))
+   moveStroke(pen(470,200));endStroke(pen(350,200,'pointerup'))
+  `)
+  assert.ok(run('historyBack.length===1&&historyBack[0].ids.length===12'))
+  assert.ok(run('historyBack[0].ids.every(i=>i%w<=start%w+5)'))
+  run('rewind(historyBack,forward)')
+  assert.ok(run('pack()===before'))
+ }
+})
+
+test('a straight stroke pauses when the raw pointer leaves the board or crosses a ruler',()=>{
+ const run=studio(2)
+ run(`
+  chooseTool(1);z=20/fit;cx=w/2;cy=h/2;nearCenter()
+  const mouse=(x,y,type='pointermove')=>({...pointer(1,x,y,type),pointerType:'mouse',shiftKey:true})
+  beginStroke(mouse(120,80,'pointerdown'));moveStroke(mouse(180,84))
+  moveStroke(mouse(180,20));const n=op.ids.length
+  moveStroke(mouse(240,20));moveStroke(mouse(255,-10))
+ `)
+ assert.ok(run('n>1&&op.ids.length===n&&hover===-1'))
+ run('moveStroke(mouse(255,80));endStroke(mouse(265,80,"pointerup"))')
+ assert.ok(run('historyBack.length===1&&historyBack[0].ids.includes(cell(265,80))&&!m[cell(220,80)]'))
+})
+
+test('switching windows rolls back an unfinished stroke and frees the input state',()=>{
+ const run=studio()
+ run(`
+  chooseTool(1);z=18/fit;nearCenter()
+  beginStroke(pointer(4,155,155,'pointerdown'));moveStroke(pointer(4,197,155,'pointermove'))
+ `)
+ assert.ok(run('op.ids.length>1&&touches.size===1'))
+ run('window.onblur();endStroke(pointer(4,203,155))')
+ assert.ok(run('!op&&!touches.size&&!pinch&&!m.some(Boolean)&&!historyBack.length&&hover===-1'))
+})
+
 test('a second touch cancels provisional marks and a pinch cannot draw or flood fill',()=>{
  const run=studio()
  run('locateZoom=32/fit;locate();nearCenter();chooseTool(1);beginStroke(pointer(1,187,170));moveStroke(pointer(1,210,170))')
@@ -139,6 +770,188 @@ test('a small board keeps the crosshair and draws on the first mouse or pen pres
  }
 })
 
+function touchSampler(){
+ const run=pattern(Array(8).fill('#.#.#.#.'))
+ run(`
+  let fire
+  setTimeout=(cb,t)=>{if(t===400)fire=cb;return 1}
+  fit=2;cx=4;cy=4;nearCenter()
+  function finger(x=2,y=3,id=1){return pointer(id,L+(x+.5)*scale,T+(y+.5)*scale)}
+  function hold(x=2){beginStroke(finger(x));fire();paintInspection()}
+ `)
+ return run
+}
+
+test('holding and sliding a finger picks the last displayed colour without moving or drawing',()=>{
+ for(const start of [0,1]){
+  const run=touchSampler()
+  run('chooseTool('+start+');const original=camera();hold()')
+  assert.ok(run('op.picking&&op.shown===26&&$("info").textContent.includes("松开取色")'))
+  run('moveStroke(finger(3));paintInspection()')
+  assert.ok(run('op.shown===27&&sel===0&&!historyBack.length'))
+  // Releasing one cell to the right (2 px) cannot sample a different colour.
+  run('endStroke(finger(4))')
+  assert.ok(run('sel===1&&focus[0]===27&&tool===0&&guide&&hover===-1'))
+  assert.ok(run('!op&&!touches.size&&!historyBack.length&&!m.some(Boolean)&&JSON.stringify(camera())===JSON.stringify(original)'))
+ }
+})
+
+test('picking cancels on a second finger, escape, leave, loss of focus and capture',()=>{
+ for(const cancel of [
+  'beginStroke(finger(4,3,2));endStroke(finger(4,3,2))',
+  'window.onkeydown({key:"Escape",preventDefault(){}})',
+  'endStroke(pointer(1,-3,20))',
+  'window.onblur()',
+  'endStroke({...finger(3),type:"lostpointercapture"})'
+ ]){
+  const run=touchSampler()
+  run('hold(3);'+cancel+';endStroke(finger(3));fire()')
+  assert.ok(run('!op&&!pinch&&!touches.size&&sel===0&&z===1&&!m.some(Boolean)&&!historyBack.length'),cancel)
+ }
+})
+
+test('a finger starting in the margin can join a pinch but never paint or erase across the chart',()=>{
+ for(const tool of [0,1,2,3]){
+  const run=touchSampler()
+  run(`
+   chooseTool(${tool})
+   if(tool===3){bulk(true);chooseTool(3)}
+   const initial=pack(),history=historyBack.length
+   const margin=finger(-4),inside=finger(6)
+   beginStroke(margin);moveStroke(inside);endStroke(inside)
+  `)
+  assert.ok(run('historyBack.length===history&&pack()===initial&&z===1&&!op&&!touches.size'))
+  run(`
+   beginStroke(margin);beginStroke(finger(2,3,2))
+   moveStroke(finger(6,3,2));endStroke(finger(6,3,2));endStroke(margin)
+  `)
+  assert.ok(run('z>1&&pack()===initial&&!touches.size&&!pinch&&!op'))
+ }
+})
+
+test('a tap to magnify the green frame keeps its row and skipped stops available',()=>{
+ const run=guidedStudio(2)
+ run(`
+  press('n');paint();updateLesson()
+  const row=focus.join(),prior=skippedStops.at(-1).focus.join()
+  const point=pointer(1,L+(focus[0]%w+.5)*scale,T+(Math.floor(focus[0]/w)+.5)*scale)
+  beginStroke(point);endStroke(point);paint()
+ `)
+ assert.ok(run('scale>=29.99&&focus?.join()===row&&skippedStops.length===1&&!filled[st]'))
+ run('previousSpot();paint()')
+ assert.ok(run('focus?.join()===prior&&scale>=29.99&&!skippedStops.length&&!filled[st]'))
+ run('toggleOverview();paint();const far=pointer(1,L+scale*.5,T+scale*.5);beginStroke(far);endStroke(far);paint()')
+ assert.ok(run('!focus&&!tour&&!filled[st]&&scale>=29.99'))
+})
+
+test('ordinary touch drags preempt sampling, and a swipe at overview never zooms on release',()=>{
+ const run=touchSampler()
+ run('beginStroke(finger());moveStroke(finger(6));moveStroke(finger(-6));fire();endStroke(finger())')
+ assert.ok(run('z===1&&!m.some(Boolean)&&sel===0'))
+ run('z=12;nearCenter();chooseTool(1);beginStroke(finger());moveStroke(finger(6));fire();endStroke(finger(6))')
+ assert.ok(run('filled[1]===5&&historyBack.length===1&&tool===1'))
+ run('const stale=fire;beginStroke(finger(1));stale()')
+ assert.ok(run('op.pending&&!op.picking'))
+ run('endStroke(finger(1));fire()')
+ assert.ok(run('!op&&filled[1]===6&&historyBack.length===2'))
+})
+
+test('the chart distinguishes placed, selected, other and lower beads, then picks in place with I or right click',()=>{
+ const run=studio()
+ run(`
+  stage(5);paint()
+  const eye=51*w+31,other=52*w+32,bg=d.indexOf(255),board=JSON.stringify(camera())
+  function chartHover(i){inspectCell(i);paintInspection();return $("info").textContent}
+  function chartMouse(i,dx=0){return {...pointer(1,L+(i%w+.5)*scale+dx,T+(Math.floor(i/w)+.5)*scale),pointerType:'mouse',button:2}}
+  $('detail').clientWidth=220
+ `)
+ assert.ok(run('mode===2&&chartHover(bg).includes("下层参考")&&$("cellState").textContent==="下层参考"'))
+ run('sampleColor(bg)')
+ assert.ok(run('mode===2&&chartHover(other).includes("E3 · 待拼")&&$("cellCode").textContent==="E3"'))
+ assert.ok(run('chartHover(eye).includes("A1 · 本色待拼")&&$("cellState").textContent==="本色待拼"'))
+ run('window.onkeydown({key:"i",target:{matches:()=>false},preventDefault(){}});paint()')
+ assert.ok(run('tool===0&&mode===3&&sel===d[eye]&&focus[0]<=eye&&focus[1]>=eye&&!filled[st]&&board===JSON.stringify(camera())'))
+ run('placeTarget();paint();switchTo(2);paint()')
+ assert.ok(run('chartHover(eye).includes("A1 · 已拼")&&$("cellState").textContent==="已拼"'))
+ run('const before=pack();beginStroke(chartMouse(other));endStroke(chartMouse(other));paint()')
+ assert.ok(run('mode===3&&sel===d[other]&&focus[0]===other&&board===JSON.stringify(camera())&&pack()===before'))
+ run('bulk(false);switchTo(2);paint();sampleColor(other)')
+ assert.ok(run('mode===2&&$("notify").textContent.includes("已完成")'))
+})
+
+test('a held chart preview works independently of the last tool and keeps pan, pinch and tap separate',()=>{
+ for(const tool of [0,1,2,3,4]){
+  const run=touchSampler()
+  run(`
+   chooseTool(${tool});switchTo(2);const initial=camera()
+   beginStroke(finger(2));moveStroke(finger(3));fire();paintInspection()
+  `)
+  assert.ok(run('mode===2&&op.picking&&!op.pan&&op.shown===27&&$("info").textContent.includes("松开取色")'))
+  run('endStroke(finger(4))')
+  assert.ok(run('mode===3&&sel===1&&focus[0]===27&&tool===0&&!filled[st]&&JSON.stringify(camera())===JSON.stringify(initial)'))
+  run('switchTo(2);beginStroke(finger());endStroke(finger(3));fire()')
+  assert.ok(run('mode===2&&focus[0]===27&&sel===1&&JSON.stringify(camera())===JSON.stringify(initial)'))
+  run('hold(2);beginStroke(finger(4,3,2));endStroke(finger(4,3,2));endStroke(finger(2))')
+  assert.ok(run('mode===2&&sel===1&&!op&&!touches.size&&!pinch&&!filled[st]'))
+  run('beginStroke(finger());moveStroke(finger(6));fire()')
+  assert.ok(run('op.pan&&!op.picking&&!focus'))
+  run('endStroke(finger(6))')
+  assert.ok(run('mode===2&&sel===1&&!op&&!touches.size&&!filled[st]'))
+ }
+})
+
+test('a new bead takes the narrow readout back from the last action, never from a save alert',()=>{
+ const run=studio()
+ run(`
+  stage(5);paint()
+  const eye=51*w+31,other=52*w+32,bg=d.indexOf(255)
+  let past=false
+  $('notify').classList.toggle=(name,on)=>{if(name==='past')past=on}
+  function read(i){inspectCell(i);paintInspection();return $('info').textContent}
+  read(bg);sampleColor(bg);read(bg)
+ `)
+ assert.ok(run('!past&&$("notify").textContent.includes("没有本层")'))
+ assert.ok(run('read(other).includes("E3")&&past'))
+ run('read(eye);sampleColor(eye);paint()')
+ assert.ok(run('!past&&$("notify").textContent.includes("已选 A1")'))
+ assert.ok(run('read(other).includes("E3")&&past&&read(eye).includes("A1")&&past'))
+ run('locate();paint()')
+ assert.ok(run('!past&&hover===-1&&$("notify").textContent.includes("列")'))
+ run('read(focus[0])')
+ assert.ok(run('past'))
+ run('placeTarget();paint()')
+ assert.ok(run('!past&&$("notify").textContent.includes("已拼")'))
+ run('read(other);blockWebSave(storageUnavailable);read(eye);read(other)')
+ assert.ok(run('!past&&$("notify").textContent.includes("请先备份")'))
+})
+
+test('narrow readouts put the exact quantity and offscreen warning ahead of a transient notice',()=>{
+ const run=pattern(Array(8).fill('########'))
+ run(`
+  X=320;Y=164;z=48/fit;nearCenter();chooseTool(2)
+  let priority=false
+  $('info').classList.toggle=(name,on)=>{if(name==='inspecting')priority=on}
+  note('已拼 1 颗');inspectCell(cell(86,94));status(true)
+ `)
+ assert.ok(run('priority&&$("info").textContent.endsWith("64 颗\\n填充预览 · 含画外")'))
+ run('beginStroke(pointer(1,86,94));status(true)')
+ assert.ok(run('priority&&$("info").textContent.endsWith("64 颗\\n松开填入 · 含画外")'))
+ run('endStroke(pointer(1,86,94));status(true)')
+ assert.ok(run('!priority&&$("notify").textContent.includes("填入 64 颗")'))
+})
+
+test('a captured fill released outside the viewport cancels even over the same offscreen region',()=>{
+ const run=pattern(Array(8).fill('########'))
+ run(`
+  X=200;Y=164;z=48/fit;nearCenter();chooseTool(2)
+  const outside=pointer(1,206,106)
+  beginStroke(pointer(1,90,98));moveStroke(outside)
+ `)
+ assert.ok(run('cell(206,106)>=0&&op.region&&!activeRegion()'))
+ run('endStroke(outside)')
+ assert.ok(run('!m.some(Boolean)&&!historyBack.length&&!op'))
+})
+
 test('locate accepts fit, presets, custom magnification and the current scale',()=>{
  const run=studio()
  run('locate();nearCenter()')
@@ -157,6 +970,85 @@ test('locate accepts fit, presets, custom magnification and the current scale',(
  assert.ok(run('Math.abs(z-previousZoom)<.0001'))
 })
 
+test('a swatch after checking the original, demo or chart resumes the board without applying the N preset',()=>{
+ for(const mode of [0,1,2])for(const zoom of [1,3]){
+  const run=studio(2)
+  run(`
+   pixel=true;locateZoom=${zoom};locate();paint();updateLesson();locate();paint()
+   const saved=JSON.stringify(camera()),route=JSON.stringify([focus,skippedStops.length,savedRoute()])
+   const priorSwatch=sel,nextColor=order()[1]
+   locateZoom=2
+   function compareView(){
+    switchTo(${mode});paint()
+    if(mode<2){zoom(1.45,X*.7,Y*.2);paint()}
+   }
+   compareView();chooseColor(priorSwatch);paint()
+  `)
+  assert.ok(run('mode===3&&tool===0&&sel===priorSwatch&&saved===JSON.stringify(camera())'))
+  assert.ok(run('route===JSON.stringify([focus,skippedStops.length,savedRoute()])'))
+  run('compareView();chooseColor(nextColor);paint()')
+  assert.ok(run('mode===3&&sel===nextColor&&saved===JSON.stringify(camera())&&!skippedStops.length&&!filled[st]'))
+  assert.ok(run('focus?d[focus[0]]===sel&&visiblePart(focus)===focus:d[outsideTarget[0]]===sel'))
+  run('locate();paint()')
+  assert.equal(run('z'),2)
+ }
+})
+
+test('a manually zoomed chart keeps its own camera on the very first colour choice',()=>{
+ const run=studio()
+ run(`
+  pixel=true;switchTo(2);paint();zoom(4.2,X*.36,Y*.24);paint()
+  const before=JSON.stringify(camera())
+  chooseColor(order()[2]);paint()
+ `)
+ assert.ok(run('mode===3&&before===JSON.stringify(camera())&&anchored&&z===4.2&&!filled[st]'))
+})
+
+test('a wheel zoom holds the left eyelash through letterboxing, immediate pick, overview and reload',()=>{
+ const run=studio()
+ run(`
+  $('work').getBoundingClientRect=()=>({width:740,height:604});bounds()
+  stage(5);setMode(3);chooseTool(1);home();positionBoard()
+  const eye=51*w+31,x=L+31.5*scale,y=T+51.5*scale
+ `)
+ for(let n=0;n<10;n++){
+  run('zoom(1.19,x,y);positionBoard()')
+  assert.ok(run('cell(x,y)===eye&&hover===eye&&Math.abs(L+31.5*scale-x)<1e-6&&Math.abs(T+51.5*scale-y)<1e-6'))
+ }
+ run('window.onkeydown({key:"i",target:{matches:()=>false},preventDefault(){}})')
+ assert.ok(run('P[sel][0]==="A1"&&tool===0&&!m.some(Boolean)'))
+ run('toggleOverview();positionBoard()')
+ assert.ok(run('z===1&&cx===w/2&&cy===h/2'))
+ run('toggleOverview();positionBoard();const state=snapshot();load(1,state);positionBoard()')
+ assert.ok(run('anchored&&cell(x,y)===eye'))
+ run('for(let n=0;n<10;n++)zoom(1/1.19,x,y)')
+ assert.ok(run('!anchored&&z===1&&cx===w/2&&cy===h/2'))
+})
+
+test('a centred pinch retains the visited route, while two-finger pan starts a new search',()=>{
+ const run=studio()
+ run(`
+  $('work').getBoundingClientRect=()=>({width:740,height:604});bounds()
+  locateZoom=1;locate();positionBoard();locate();positionBoard()
+  const first=focus[0],x=L+(first%w+.5)*scale,y=T+(Math.floor(first/w)+.5)*scale
+  function gesture(before,after,move=0){
+   beginStroke(pointer(1,x-before,y));beginStroke(pointer(2,x+before,y))
+   moveStroke(pointer(1,x-after+move,y));positionBoard()
+   moveStroke(pointer(2,x+after+move,y));positionBoard()
+   endStroke(pointer(1,x-after+move,y));endStroke(pointer(2,x+after+move,y))
+   positionBoard()
+  }
+  gesture(20,36);syncVisibleTarget()
+ `)
+ assert.ok(run('focus[0]===first&&cell(x,y)===first&&skippedStops.length===1&&Math.abs(z-1.8)<1e-6'))
+ run('gesture(36,20)')
+ assert.ok(run('z===1&&cx===w/2&&cy===h/2&&Math.abs(detailView.zoom-1.8)<1e-6'))
+ run('toggleOverview();positionBoard()')
+ assert.ok(run('cell(x,y)===first&&skippedStops.length===1'))
+ run('gesture(36,36,36)')
+ assert.ok(run('!focus&&!skippedStops.length&&!touches.size&&!op&&!m.some(Boolean)'))
+})
+
 test('pointer inspection coalesces events without redrawing the artwork',()=>{
  const run=studio()
  run(`
@@ -170,6 +1062,123 @@ test('pointer inspection coalesces events without redrawing the artwork',()=>{
  assert.equal(run('frames.length'),1)
  run('frames.shift()();inspectCell(6)')
  assert.ok(run('inspected.length===1&&inspected[0]===6&&!frames.length&&!repaints'))
+})
+
+function keyboardStudio(){
+ const run=studio(2)
+ run(`
+  cvs.matches=s=>s===':focus-visible'
+  cvs.focus=()=>{document.activeElement=cvs;cvs.onfocus()}
+  let live=''
+  $('info').setAttribute=(key,value)=>{if(key==='aria-live')live=value}
+  function keyHit(key,extra={}){
+   let handled=false
+   window.onkeydown({key,target:cvs,preventDefault(){handled=true},...extra})
+   return handled
+  }
+  locateZoom=1;locate();updateLesson();paint()
+  const origin=JSON.stringify(camera()),initial=focus[0]
+  cvs.focus();paint()
+ `)
+ return run
+}
+
+test('a canvas resize invalidates both placement shortcuts until the next paint',()=>{
+ for(const key of ['d','Enter']){
+  const run=keyboardStudio()
+  run(`
+   const length=focus[1]-focus[0]+1
+   $('work').getBoundingClientRect=()=>({width:X+2,height:Y+1})
+   bounds();keyHit('${key}')
+  `)
+  assert.ok(run('!filled[st]&&!historyBack.length&&!shownAim&&!paintedTarget'))
+  run(`paint();keyHit('${key}')`)
+  assert.equal(run('filled[st]'),key==='d'?run('length'):1)
+ }
+})
+
+test('Tab reaches the green frame, arrows move one cell, and Enter acts only on a painted cursor',()=>{
+ const run=keyboardStudio()
+ assert.ok(run('live==="polite"&&aiming()&&hover===initial&&shownAim.i===initial&&$("info").textContent.includes("回车拼一颗")'))
+ run('keyHit("ArrowDown");keyHit("Enter")')
+ assert.ok(run('hover===initial+w&&shownAim===null&&!filled[st]'))
+ run('keyHit("ArrowUp");paint();keyHit("Enter",{repeat:true})')
+ assert.ok(run('hover===initial&&!filled[st]&&JSON.stringify(camera())===origin'))
+ run('keyHit("Enter");keyHit("Enter");paint()')
+ assert.ok(run('filled[st]===1&&m[initial]===1&&historyBack.length===1&&$("info").textContent.includes("已拼好")'))
+ run('keyHit("e");keyHit("Enter")')
+ assert.ok(run('m[initial]===1&&tool===3'))
+ run('paint();keyHit("Enter");paint()')
+ assert.ok(run('!filled[st]&&historyBack.length===2&&JSON.stringify(camera())===origin'))
+ run('keyHit("z",{ctrlKey:true});paint()')
+ assert.equal(run('m[initial]'),1)
+ run('keyHit("y",{ctrlKey:true});paint();keyHit("Escape")')
+ assert.ok(run('!filled[st]&&!aiming()&&hover===-1&&live==="off"'))
+})
+
+test('single colour Enter respects the palette, I, pointer handoff and whole-run shortcuts',()=>{
+ const run=keyboardStudio()
+ run(`
+  const other=d.findIndex((c,i)=>c!==sel&&o[i]===st&&i%w>0)
+  inspectCell(other-1);keyHit('ArrowRight');paint();keyHit('Enter')
+ `)
+ assert.ok(run('hover===other&&!filled[st]&&$("info").textContent.includes("按 I 取色")'))
+ run('keyHit("i");keyHit("Enter")')
+ assert.ok(run('sel===d[other]&&!filled[st]&&aiming()'))
+ run('paint();keyHit("Enter");paint()')
+ assert.ok(run('filled[st]===1&&m[other]===1&&JSON.stringify(camera())===origin'))
+ run('inspectCell(other);paint()')
+ assert.ok(run('!aiming()&&!keyHit("Enter")&&live==="off"&&filled[st]===1'))
+ run('keyHit("n");updateLesson();paint()')
+ assert.ok(run('!aiming()&&hover===-1&&!keyHit("Enter")&&filled[st]===1'))
+ run('const length=focus[1]-focus[0]+1;keyHit("d");paint()')
+ assert.equal(run('filled[st]'),run('length+1'))
+})
+
+test('N moves an active keyboard cursor to the new run, retaining the guard until it is visible',()=>{
+ const run=keyboardStudio()
+ run('keyHit("n");keyHit("Enter")')
+ assert.ok(run('aiming()&&hover===focus[0]&&hover!==initial&&!filled[st]&&!shownAim'))
+ run('paint();keyHit("N",{shiftKey:true});keyHit("Enter")')
+ assert.ok(run('aiming()&&hover===initial&&!filled[st]&&!shownAim'))
+ run('paint();keyHit("Enter");paint()')
+ assert.ok(run('m[initial]&&filled[st]===1&&JSON.stringify(camera())===origin'))
+})
+
+test('arrow keys respect board bounds, form controls, dialogs, modifiers, fill and move tools',()=>{
+ const run=keyboardStudio()
+ run(`
+  keyHit('a');inspectCell(0);keyHit('ArrowLeft');keyHit('ArrowUp');paint()
+  const input={matches:()=>true}
+ `)
+ assert.ok(run('!hover&&aiming()&&JSON.stringify(camera())===origin'))
+ for(const flag of ['target:input','metaKey:true','ctrlKey:true','shiftKey:true','altKey:true','isComposing:true']){
+  assert.ok(run('!keyHit("ArrowRight",{'+flag+'})&&!hover'))
+ }
+ run('document.querySelector=()=>({})')
+ assert.ok(run('!keyHit("Enter")&&!keyHit("ArrowRight")&&!filled[st]&&!hover'))
+ run('document.querySelector=()=>null;keyHit("ArrowRight");paint();keyHit("Enter");paint()')
+ assert.ok(run('hover===1&&filled[st]===1&&m[1]===1'))
+ run('cvs.onblur()')
+ assert.ok(run('!aiming()&&live==="off"'))
+ for(const k of ['f','v']){
+  run('keyHit("'+k+'");paint()')
+  assert.ok(run('!keyHit("ArrowRight")&&!keyHit("Enter")&&filled[st]===1'))
+ }
+})
+
+test('arrow keys move the camera only at the viewport edge and keep the new bead clear of rulers',()=>{
+ const run=keyboardStudio()
+ run(`
+  chooseTool(1);zoom(20/fit);paint()
+  const [l,t,r,b]=visibleGrid(),before=camera()
+  inspectCell((t+1)*w+r-2);keyHit("ArrowRight");paint()
+ `)
+ assert.ok(run('hover%w===r-1&&cx===before.x&&cy===before.y'))
+ run('keyHit("ArrowRight");paint()')
+ assert.ok(run('hover%w===r&&cx>before.x&&cy===before.y&&visiblePart([hover,hover])&&z===before.zoom'))
+ run('const nowX=cx;inspectCell(t*w+visibleGrid()[0]);keyHit("ArrowUp");paint()')
+ assert.ok(run('Math.floor(hover/w)===t-1&&T+(t-.5)*scale>=30&&visiblePart([hover,hover])&&z===before.zoom&&cx===nowX'))
 })
 
 test('right click samples the active layer without drawing, right drag only pans',()=>{
@@ -210,6 +1219,56 @@ test('finding three rare cells, cycling colours and returning from another layer
  assert.ok(run('st===1&&sel===rare&&counts[1][rare]===3&&view===JSON.stringify(camera())'))
 })
 
+test('cycling swatches stays by the sampled eye, until a new sample, N or manual pan',()=>{
+ const run=studio(1)
+ run(`
+  locateZoom=1;locate();stage(5);positionBoard()
+  const eye=51*w+31,view=JSON.stringify(camera()),code=name=>P.findIndex(c=>c[0]===name)
+  sampleColor(eye);const first=focus.join()
+  chooseColor(code("E3"))
+ `)
+ assert.ok(run('focus[0]===52*w+32&&palettePoint()===eye'))
+ run('cycleColor(1);chooseColor(code("D7"));chooseColor(code("A1"))')
+ assert.ok(run('focus.join()===first&&palettePoint()===eye&&JSON.stringify(camera())===view'))
+ run('sampleColor(49*w+44);chooseColor(code("D7"))')
+ assert.ok(run('palettePoint()===49*w+44&&focus[0]===49*w+45'))
+ run('chooseColor(code("A1"));locate();positionBoard()')
+ assert.ok(run('palettePoint()===Math.floor((focus[0]+focus[1])/2)'))
+ run('clearTarget();chooseColor(code("E3"))')
+ assert.ok(run('focus.join()===nearbyRun().join()&&!filled[5]'))
+})
+
+test('a freehand stroke and its undo pass their location to the next colour without retaining it after a pan',()=>{
+ const run=studio()
+ run(`
+  locateZoom=1;locate();stage(5);positionBoard();chooseTool(1)
+  const eye=51*w+31,c=P.findIndex(q=>q[0]==='E3')
+  const p={...pointer(1,L+31.5*scale,T+51.5*scale),pointerType:'mouse'}
+  beginStroke(p);endStroke(p)
+ `)
+ assert.ok(run('!focus&&filled[5]===1&&palettePoint()===eye'))
+ run('rewind(historyBack,forward);chooseColor(c)')
+ assert.ok(run('focus[0]===52*w+32&&palettePoint()===eye&&!filled[5]'))
+ run('chooseTool(1);beginStroke(p);endStroke(p);clearTarget()')
+ assert.equal(run('palettePoint()'),undefined)
+})
+
+test('reselecting the current swatch and active tool keeps both skip routes intact',()=>{
+ const run=guidedStudio()
+ for(const key of ['b','f']){
+  run(`press('${key}');press('n');press('n');updateLesson();paint()`)
+  const route=run('JSON.stringify([focus,nextTarget().next,skippedStops.length,workspace()])')
+  assert.ok(run('skippedStops.length>=2'))
+  if(key==='b')run('chooseColor(sel)')
+  run(`press('${key}');updateLesson();paint()`)
+  assert.equal(run('JSON.stringify([focus,nextTarget().next,skippedStops.length,workspace()])'),route)
+  for(const alt of [0,1,2]){
+   run(`switchTo(${alt});paint();press('${key}');updateLesson();paint()`)
+   assert.equal(run('JSON.stringify([focus,nextTarget().next,skippedStops.length,workspace()])'),route)
+  }
+ }
+})
+
 test('navigator dragging is confined to its pointer and never changes a bead',()=>{
  const run=studio()
  run(`
@@ -221,6 +1280,25 @@ test('navigator dragging is confined to its pointer and never changes a bead',()
  assert.ok(run('cx===w/2&&cy===h/4&&z===2'))
  run('map.onpointermove({...event,clientX:1200});map.onpointercancel(event);map.onpointermove(event)')
  assert.ok(run('cx===w&&navigating===null&&!historyBack.length&&filled[st]===0'))
+})
+
+test('thin chart navigators have a draggable margin that stays on one axis across the picture',()=>{
+ for(const tall of [true,false]){
+  const run=pattern(Array(tall?192:8).fill('#'.repeat(tall?8:192)))
+  run(`
+   const mini=$('map'),tall=${tall},width=parseFloat(mini.style.width),height=parseFloat(mini.style.height)
+   mini.getBoundingClientRect=()=>({left:10,top:5,width,height})
+   X=310;Y=285;z=54/fit;cx=w/2;cy=h/2;positionBoard()
+   function at(x,y){return {pointerId:5,button:0,clientX:10+(tall?x:y)*width,clientY:5+(tall?y:x)*height}}
+   const minor=()=>tall?cx:cy,major=()=>tall?cy:cx
+   mini.onpointerdown(at(.02,.25))
+  `)
+  assert.ok(run('Math.min(width,height)===32&&minor()===4&&major()===48'))
+  run('for(const x of [.47,.52,.92]){mini.onpointermove(at(x,.75));positionBoard()}')
+  assert.ok(run('minor()===4&&major()===144&&!filled[st]&&!historyBack.length'))
+  run('mini.onpointerup(at(.92,.75));mini.onpointerdown(at(.52,.5))')
+  assert.ok(run('minor()>4&&major()===96'))
+ }
 })
 
 // Build a small two-colour board without bypassing load, count or tool logic.
@@ -242,6 +1320,23 @@ function pattern(rows){
  return run
 }
 
+test('full view keeps the top and left of a small chart clear of the coordinate rulers',()=>{
+ const run=pattern(Array(20).fill('#'.repeat(20)))
+ for(const size of [16,17,21,24,32]){
+  run(`
+   $('work').getBoundingClientRect=()=>({width:20*${size}+42,height:20*${size}+36})
+   bounds();home();positionBoard();startTarget(true);updateLesson();paint()
+  `)
+  assert.ok(run('z===1&&L>=30&&T>=30&&visibleGrid().join()==="0,0,20,20"'))
+  assert.ok(run('cell(L+scale/2,T+scale/2)===0&&focus.join()==="0,19"'))
+  assert.ok(run('cell(L+19.5*scale,T+19.5*scale)===399'))
+ }
+ run('placeTarget();paint()')
+ assert.ok(run('filled[st]===20&&focus.join()==="20,39"'))
+ run('setMode(1);positionBoard()')
+ assert.ok(run('L===21&&T===18&&cx===10&&cy===10'))
+})
+
 test('the preview, button and N follow the connected C6 rows instead of crossing the board',()=>{
  const run=studio()
  run(`
@@ -262,6 +1357,333 @@ test('the preview, button and N follow the connected C6 rows instead of crossing
  run('nextKey()')
  assert.equal(run('rowPart()'),'22,70,73')
  assert.ok(run('!filled[st]&&!historyBack.length&&!m.some(Boolean)'))
+})
+
+test('the arrow points towards the occupied end of a long run, preserving the actual adjacent row',()=>{
+ const run=guidedStudio()
+ run('for(let k=0;k<91;k++)locate();updateLesson()')
+ assert.ok(run('focus.join()===[106*w,107*w-1].join()&&tour.next.join()===[107*w+58,107*w+62].join()'))
+ assert.equal(run('tour.arrow'),'↘')
+ assert.equal(run('tour.reason'),'接下一行')
+ run('const dir=(a,b)=>{const {dx,dy}=runDirection(a,b);return arrowFor(dx,dy)}')
+ assert.equal(run('dir([96,191],[0,5])'),'↖')
+ assert.equal(run('dir([0,95],[142,145])'),'↓')
+ assert.equal(run('dir([75,77],[96,191])'),'↓')
+ assert.equal(run('dir([72,75],[76,82])'),'→')
+})
+
+test('Shift+N and the back button reverse a tour including wrap without undoing a bead',()=>{
+ const run=pattern(['........','.#.#....','.#......','......#.','......#.','........','...#....','........'])
+ run(`
+  sampleColor(9);updateLesson()
+  document.querySelector=()=>null
+  const path=[],initial=pack()
+  const summary=()=>JSON.stringify([focus,nextTarget().next,tour.arrow,tour.reason])
+  for(let k=0;k<9;k++){path.push(summary());locate();updateLesson()}
+ `)
+ assert.ok(run('!$("previousSpot").hidden&&skippedStops.length===9'))
+ for(let i=8;i>=0;i--){
+  run(i%2?'$("previousSpot").click()':'window.onkeydown({key:"N",shiftKey:true,target:{matches:()=>false},preventDefault(){}})')
+  run('updateLesson()')
+  assert.ok(run('summary()===path['+i+']'))
+ }
+ assert.ok(run('$("previousSpot").hidden&&initial===pack()&&!historyBack.length&&!forward.length'))
+})
+
+test('returning to a skipped fill region restores its next block and a new stroke clears the back button',()=>{
+ const run=pattern(['........','.##...##','.##...##','........','........','.###....','........','........'])
+ run(`
+  sampleColor(9);chooseTool(2);updateLesson()
+  const a=focus.join(),b=nextTarget().next.join()
+  locate();updateLesson();locate();updateLesson();previousSpot();updateLesson()
+ `)
+ assert.ok(run('focus.join()===b&&skippedStops.length===1&&tool===2&&!filled[1]'))
+ run('previousSpot();updateLesson()')
+ assert.ok(run('focus.join()===a&&nextTarget().next.join()===b&&!filled[1]'))
+ run('locate();updateLesson();paintCells(focus[0]);updateLesson()')
+ assert.ok(run('!skippedStops.length&&$("previousSpot").hidden&&historyBack.length===1'))
+})
+
+test('backtracking retains current zoom and clears when changing colour or layer',()=>{
+ const run=guidedStudio()
+ run('press("n");updateLesson();z=1.5;nearCenter();press("N",{shiftKey:true});updateLesson()')
+ assert.ok(run('z===1.5&&focus[0]===15*w+76&&filled[1]===0'))
+ run('press("n");updateLesson();chooseColor(order()[1]);updateLesson()')
+ assert.ok(run('!skippedStops.length&&$("previousSpot").hidden'))
+ run('press("n");updateLesson();stage(2);updateLesson()')
+ assert.ok(run('!skippedStops.length&&$("previousSpot").hidden&&st===2'))
+})
+
+test('hover and keyboard previews agree with N and back, without mutating the route',()=>{
+ const run=guidedStudio()
+ run(`
+  const before=JSON.stringify(snapshot()),seen=encode(tour.seen)
+  const start=$("start"),back=$("previousSpot")
+  start.onpointerenter({pointerType:"touch"})
+ `)
+ assert.equal(run('previewStop()'),null)
+ run('start.onpointerenter({pointerType:"mouse"});status(true);const dest=previewStop()')
+ assert.ok(run('dest===tour.next&&focus!==dest&&seen===encode(tour.seen)&&JSON.stringify(snapshot())===before'))
+ assert.match(run('$("info").textContent'),/下一处 · 17 行 74–78 列/)
+ run('start.onpointerleave();status(true)')
+ assert.ok(run('!previewStop()&&!$("info").textContent.includes("下一处")'))
+ run('start.matches=()=>true;start.onfocus();press("n");updateLesson()')
+ assert.ok(run('!previewStop()&&focus===dest&&skippedStops.length===1'))
+ run('back.onpointerenter({pointerType:"mouse"});status(true)')
+ assert.ok(run('previewStop()[0]===15*w+76&&$("info").textContent.startsWith("上一处")'))
+ run('back.click();updateLesson()')
+ assert.ok(run('!previewStop()&&JSON.stringify(snapshot())===before&&!historyBack.length'))
+})
+
+function touchStops(){
+ const run=guidedStudio()
+ run(`
+  const nextButton=$('start'),prevButton=$('previousSpot'),opening=focus
+  const stay=JSON.stringify(snapshot()),dest=tour.next
+  const contact=(x=60,id=4)=>({pointerType:'touch',isPrimary:true,pointerId:id,clientX:x,clientY:42,detail:1})
+  let timerID=10,show
+  setTimeout=(fn,delay)=>{if(delay===350)show=fn;return ++timerID}
+  for(const button of [nextButton,prevButton]){
+   button.getBoundingClientRect=()=>({left:40,top:26,right:140,bottom:64})
+   button.matches=()=>true
+  }
+  function down(button=nextButton){
+   button.onpointerenter(contact());button.onpointerdown(contact());button.onfocus()
+  }
+  function release(button=nextButton,x=60){
+   button.onpointerup(contact(x));button.onlostpointercapture(contact(x));button.onpointerleave()
+   button.onclick(contact(x));updateLesson();paint()
+  }
+ `)
+ return run
+}
+
+test('hold the next or previous button to check its landing, release to navigate exactly once',()=>{
+ const run=touchStops()
+ run('down();nextButton.onpointermove(contact(220,9))')
+ assert.ok(run('heldStop&&!previewStop()&&focus===opening'))
+ run('show();status(true)')
+ assert.ok(run('previewStop()===dest&&JSON.stringify(snapshot())===stay&&!skippedStops.length'))
+ assert.match(run('$("info").textContent'),/17行 74–78列\n松开前往 滑出取消/)
+ run('release()')
+ assert.ok(run('focus===dest&&!previewStop()&&!heldStop&&skippedStops.length===1&&!filled[st]'))
+ run('down(prevButton);show()')
+ assert.ok(run('previewStop()===opening&&focus===dest'))
+ run('release(prevButton)')
+ assert.ok(run('!previewStop()&&!heldStop&&JSON.stringify(snapshot())===stay&&!skippedStops.length'))
+ run('down();const late=show;release();late()')
+ assert.ok(run('focus.join()===dest.join()&&!previewStop()&&skippedStops.length===1&&!filled[st]'))
+})
+
+test('sliding away, interruption or stale touch timers never advance the route or swallow a later activation',()=>{
+ const run=touchStops()
+ for(const cancel of ['nextButton.onpointermove(contact(39))','nextButton.onpointercancel(contact())',
+   'nextButton.onlostpointercapture(contact())','nextButton.onblur()','window.onblur()','press("Escape")']){
+  run('down();show();'+cancel+';release()')
+  assert.ok(run('!heldStop&&!previewStop()&&JSON.stringify(snapshot())===stay&&!skippedStops.length'),cancel)
+ }
+ run('down();show();release(nextButton,140)')
+ assert.ok(run('focus===opening&&!skippedStops.length'))
+ run('down();const stale=show;nextButton.onpointercancel(contact());down();stale()')
+ assert.ok(run('heldStop&&!previewStop()'))
+ run('show();document.hidden=true;release();document.hidden=false')
+ assert.ok(run('focus===opening&&!heldStop&&!previewStop()'))
+ run('nextButton.onclick({detail:0});updateLesson();paint()')
+ assert.ok(run('focus===dest&&skippedStops.length===1'))
+ run('down(prevButton);show();release(prevButton)')
+ assert.equal(run('JSON.stringify(snapshot())'),run('stay'))
+})
+
+test('the blue preview spans precisely the cells that N will visit, even for a single small bead',()=>{
+ const run=studio()
+ run(`
+  let line
+  const g={save(){},restore(){},beginPath(){},
+   moveTo(x,y){line=[x,y]},lineTo(x,y){line.push(x,y)},
+   stroke(){if(this.strokeStyle===previewBlue)line.push(this.lineWidth)}}
+  setMode(3);X=780;Y=528;L=T=12.5
+  function centred(s,n){
+   scale=s
+   const first=20*w+12
+   drawPreview(g,[first,first+n-1])
+   const [left,y,right,v,width]=line
+   return width>0&&width<s&&y===v&&Math.abs(y-T-20.5*s)<1e-8&&
+    Math.abs(left-width/2-L-12*s)<1e-8&&Math.abs(right+width/2-L-(12+n)*s)<1e-8
+  }
+ `)
+ for(const s of [.75,1,1.25,2,2.75,3.75,5,7.99,9.9]){
+  for(const n of [1,2,4,13])assert.ok(run('centred('+s+','+n+')'))
+ }
+})
+
+test('preview arrows follow the destination while D still places the current frame',()=>{
+ const run=studio()
+ run(`
+  locateZoom=1;locate();updateLesson();paint()
+  const current=focus,next=nextTarget().next,marksBefore=pack()
+  const ticks=[],nativeTicks=drawTargetTicks
+  drawTargetTicks=(g,avoid,dest)=>{
+   nativeTicks(g,avoid,dest)
+   ticks.push({avoid,dest,ink:g.strokeStyle})
+  }
+  $('start').onpointerenter({pointerType:'mouse'});paint()
+ `)
+ assert.ok(run('ticks.length===1&&ticks[0].dest===next&&ticks[0].avoid===current&&ticks[0].ink===previewBlue'))
+ assert.ok(run('paintedTarget===current&&focus===current&&pack()===marksBefore'))
+ run('placeTarget();updateLesson();paint()')
+ assert.ok(run('filled[st]===1&&m[current[0]]&&!m[next[0]]&&focus===next&&!previewStop()'))
+ assert.ok(run('!ticks[1].dest&&ticks[1].ink==="#05665a"'))
+})
+
+test('repeated navigation shows the landing first, then the next preview only while watched',()=>{
+ const run=guidedStudio()
+ run(`
+  const waiting=new Map(),start=$('start'),back=$('previousSpot')
+  let sequence=0,cancelled=0
+  setTimeout=(fn,ms)=>{const id=++sequence;if(ms===350)waiting.set(id,fn);return id}
+  clearTimeout=id=>waiting.delete(id)
+  function dwell(){for(const [id,f] of waiting){waiting.delete(id);f()}}
+  start.onpointerenter({pointerType:'mouse'})
+  const first=previewStop()
+  start.click();updateLesson();paint()
+  const state=JSON.stringify(snapshot())
+ `)
+ assert.ok(run('focus===first&&!previewStop()&&waiting.size===1'))
+ run('dwell()')
+ assert.ok(run('previewStop()===tour.next&&state===JSON.stringify(snapshot())'))
+ run('press("n");updateLesson();press("n");updateLesson();press("n",{repeat:true})')
+ assert.ok(run('!previewStop()&&waiting.size===1&&skippedStops.length===3'))
+ run('start.onpointerleave();dwell()')
+ assert.ok(run('!previewStop()&&!waiting.size'))
+ run('back.matches=()=>true;back.onfocus();press("N",{shiftKey:true});updateLesson();dwell()')
+ assert.ok(run('previewStop()===skippedStops.at(-1).focus&&skippedStops.length===2'))
+ run('back.click();updateLesson();inspectCell(focus[0]);dwell()')
+ assert.ok(run('!previewStop()&&!waiting.size&&skippedStops.length===1'))
+ run(`
+  start.onpointerenter({pointerType:'touch'});start.click();updateLesson();dwell()
+  for(const button of [start,back,$('place')]){
+   button.matches=()=>false
+   press('Enter',{target:button,repeat:true,preventDefault(){cancelled++}})
+  }
+ `)
+ assert.ok(run('!previewStop()&&!filled[st]&&cancelled===3'))
+})
+
+test('a preview of an offscreen stop never moves the picture, and yields to the canvas pointer',()=>{
+ const run=pattern(['........','..#.....','........','........','........','........','..#.....','........'])
+ run(`
+  X=240;Y=184;z=48/fit;locateZoom=0;cx=3;cy=2;nearCenter()
+  sampleColor(10);updateLesson()
+  const view=JSON.stringify(camera())
+  $("start").onpointerenter({pointerType:"mouse"});status(true)
+ `)
+ assert.ok(run('previewStop()[0]===50&&$("info").textContent.endsWith("画外")&&view===JSON.stringify(camera())'))
+ run('inspectCell(10)')
+ assert.ok(run('!previewStop()&&focus[0]===10&&!m.some(Boolean)'))
+})
+
+function guidedStudio(index=1){
+ const run=studio(index)
+ run(`
+  document.querySelector=()=>null
+  function press(key,extra={}){
+   window.onkeydown({key,code:'Key'+key.toUpperCase(),target:{matches:()=>false},preventDefault(){},...extra})
+  }
+  Object.assign(ctx,{beginPath(){},closePath(){},moveTo(){},lineTo(){},stroke(){},rect(){},fill(){}})
+  paintInspection=()=>{}
+  locateZoom=1;locate();updateLesson();paint()
+ `)
+ return run
+}
+
+test('the guide practices N, D and Shift+N on three isolated rows, even during a real tour',()=>{
+ const run=guidedStudio()
+ run(`
+  press("d");updateLesson();paint();press("n");updateLesson();paint()
+  const exerciseState=()=>JSON.stringify([snapshot(),historyBack,forward,skippedStops,focus,tour.next,sel,tool,z])
+  const before=exerciseState()
+  document.querySelector=()=>$("modal").open?$("modal"):null
+  function tryKey(key,extra={}){
+   const e={key,target:{matches:()=>false},preventDefault(){},...extra}
+   $("modal").onkeydown(e);window.onkeydown(e)
+  }
+  press("?")
+ `)
+ assert.ok(run('$("modal").open&&!$("how").hidden&&$("manage").hidden'))
+ assert.equal(run('$("practiceAmount").textContent'),'拼 3 颗')
+ run('tryKey("n");tryKey("n",{repeat:true});tryKey("d",{ctrlKey:true})')
+ assert.ok(run('$("practiceCount").textContent==="已拼 0 / 9 颗"&&$("practiceAmount").textContent==="拼 4 颗"'))
+ run('tryKey("N",{shiftKey:true})')
+ assert.equal(run('$("practiceAmount").textContent'),'拼 3 颗')
+ run('$("practiceNext").click();tryKey("d");tryKey("d",{repeat:true})')
+ assert.ok(run('$("practiceCount").textContent==="已拼 4 / 9 颗"&&$("practiceAmount").textContent==="拼 2 颗"'))
+ run('tryKey("n",{shiftKey:true});$("practicePlace").click()')
+ assert.ok(run('$("practiceNext").disabled&&$("practiceAmount").textContent==="拼 3 颗"'))
+ run('tryKey("d");tryKey("d");tryKey("n")')
+ assert.ok(run('$("practicePlace").disabled&&$("practiceCount").textContent==="已拼 9 / 9 颗"'))
+ run('$("practiceReset").click();tryKey("d");$("close").click();press("？")')
+ assert.ok(run('$("practiceCount").textContent==="已拼 0 / 9 颗"&&exerciseState()===before'))
+ run('$("modal").close();dialog(false);tryKey("d");$("modal").close()')
+ assert.ok(run('$("practiceCount").textContent==="已拼 0 / 9 颗"&&exerciseState()===before'))
+})
+
+test('focus mode keeps the save action and preview, and Escape returns to the workbench',()=>{
+ const run=guidedStudio(2)
+ run(`
+  const disk=$('disk');disk.dataset.state='bad'
+  press('q');updateLesson();paint()
+  const inked=pack(),row=focus,next=nextTarget().next,history=historyBack.length
+  $('work').getBoundingClientRect=()=>({width:375,height:expanded?512:340})
+  const old=scale
+  press('x');paint()
+ `)
+ assert.ok(run('expanded&&!$("focusHeader").hidden&&$("focusHeader").lastChild===disk&&disk.dataset.state==="bad"'))
+ assert.ok(run('scale>old&&z===1&&focus===row&&nextTarget().next===next&&spotlight'))
+ assert.ok(run('pack()===inked&&historyBack.length===history'))
+ run('press("d");updateLesson();paint();press("Escape");paint()')
+ assert.ok(run('!expanded&&$("focusHeader").hidden&&$("size").previousSibling===disk&&disk.dataset.state==="bad"'))
+ assert.ok(run('scale===old&&focus===next&&filled[st]===row[1]-row[0]+1'))
+ run('press("x");switchTo(1)')
+ assert.ok(run('!expanded&&mode===1'))
+})
+
+test('D and the visible count button place exactly one displayed row and follow the N preview',()=>{
+ const run=guidedStudio()
+ assert.equal(run('$("place").textContent'),'拼 1 颗')
+ run('const second=nextTarget().next;press("d");press("d");updateLesson()')
+ assert.ok(run('filled[1]===1&&historyBack.length===1&&focus===second'))
+ assert.equal(run('$("place").textContent'),'拼 5 颗')
+ run('paint();press("d",{repeat:true});press("d",{isComposing:true});press("d",{ctrlKey:true})')
+ assert.equal(run('filled[1]'),1)
+ run('const third=nextTarget().next;$("place").onclick();updateLesson();paint()')
+ assert.ok(run('filled[1]===6&&historyBack.length===2&&focus===third'))
+ run('const next=nextTarget().next;press("n");updateLesson();paint()')
+ assert.ok(run('filled[1]===6&&focus===next'))
+ run('press("q");updateLesson();paint()')
+ assert.match(run('$("place").title'),/黄框/)
+ run('const count=focus[1]-focus[0]+1;press("d")')
+ assert.ok(run('filled[1]===6+count&&historyBack.length===3'))
+ run('rewind(historyBack,forward)')
+ assert.equal(run('filled[1]'),6)
+})
+
+test('D never places hidden, out-of-view, already changed or unconfirmed beads',()=>{
+ const run=guidedStudio(2)
+ run(`
+  const shown=focus
+  guide=false;press('d');guide=true
+  tool=2;press('d');tool=0
+  mode=2;press('d');mode=3
+  space=true;press('d');space=false
+  document.querySelector=()=>({});press('d');document.querySelector=()=>null
+  m[shown[0]]=1;press('d');m[shown[0]]=0
+  focus=null;outsideTarget=shown;press('d');updateLesson()
+ `)
+ assert.ok(run('!m.some(Boolean)&&!historyBack.length&&$("place").disabled'))
+ run('focus=shown;outsideTarget=null;L+=X;press("d")')
+ assert.ok(run('!m.some(Boolean)&&!historyBack.length'))
+ run('paint();press("d")')
+ assert.ok(run('historyBack.length===1&&filled[st]===shown[1]-shown[0]+1'))
 })
 
 test('finishing C6 row 22 in either direction follows the N preview, including after undo and redo',()=>{
@@ -342,7 +1764,7 @@ test('small-scale detail shows the whole suggested row and separately brackets t
  assert.equal(run('frames.at(-1)[0]'),'#ffcf43')
 })
 
-test('tiny target markers clear near the pointer, during a stroke, with guides off and at larger zoom',()=>{
+test('tiny target markers clear on the target, during a stroke, with guides off and at larger zoom',()=>{
  const run=studio(2)
  run(`
   locateZoom=1;locate();cx=w/2;cy=h/2;nearCenter()
@@ -357,6 +1779,80 @@ test('tiny target markers clear near the pointer, during a stroke, with guides o
  assert.equal(run('ticks.length'),2)
  run('scale=2;spotlight=true;paintInspection()')
  assert.equal(run('ticks.at(-1)'),'#ffcf43')
+})
+
+test('tiny markers stay after finishing an adjacent row and yield only the obstructed side',()=>{
+ const run=studio(2)
+ run(`
+  setMode(3);L=T=0;focus=[50*w+18,50*w+20];scale=2
+  const tips=[]
+  const markers={save(){},restore(){},beginPath(){tips.length=0},moveTo(){},lineTo(x,y){tips.push([x,y])},stroke(){}}
+  function hintsAt(i){tips.length=0;hover=i;drawTargetTicks(markers,null);return tips.length/2}
+ `)
+ assert.equal(run('hintsAt(focus[0]-w)'),2)
+ assert.equal(run('hintsAt(focus[0]-4)'),1)
+ assert.ok(run('tips.every(([x])=>x>42)'))
+ assert.equal(run('hintsAt(focus[1]+4)'),1)
+ assert.ok(run('tips.every(([x])=>x<36)'))
+ assert.equal(run('hintsAt(focus[0]+1)'),0)
+})
+
+test('small target chevrons avoid the planned or previewed row including their white outline',()=>{
+ const run=studio()
+ run(`
+  setMode(3);L=T=0;hover=-1
+  const lines=[],markers={
+   beginPath(){lines.length=0},save(){},restore(){},stroke(){},
+   moveTo(x,y){lines.push([[x,y]])},lineTo(x,y){lines.at(-1).push([x,y])}
+  }
+  function clearOf(x,y,length){
+   const stop=[w*y+x,w*y+x+length-1]
+   drawTargetTicks(markers,stop)
+   return lines.length===2&&lines.every(line=>{
+    const xs=line.map(p=>p[0]),ys=line.map(p=>p[1])
+    return Math.max(...xs)+2<=scale*x||Math.min(...xs)-2>=scale*(x+length)||
+      Math.max(...ys)+2<=scale*y||Math.min(...ys)-2>=scale*(y+1)
+   })
+  }
+ `)
+ for(const s of [1,2.25,3.2,4,5.5,7.99]){
+  run('scale='+s+';focus=[48*w+43,48*w+43]')
+  assert.ok(run('clearOf(45,48,1)&&clearOf(40,48,2)&&clearOf(40,49,5)&&clearOf(32,47,24)'))
+ }
+})
+
+test('Q arrows avoid all unfinished cells, leave room for the mint edge, and return when a gap opens',()=>{
+ const run=pattern(Array(32).fill('#'.repeat(32)))
+ run(`
+  L=T=24;X=Y=176;scale=4;spotlight=true;hover=-1
+  const target=16*w+16,other=16*w+17
+  focus=[target,target]
+  const lines=[],g={save(){},restore(){},beginPath(){},stroke(){},
+   moveTo(x,y){lines.push([[x,y]])},lineTo(x,y){lines.at(-1).push([x,y])}}
+  function check(peek=false){
+   lines.length=0
+   if(peek)drawTargetTicks(g,focus,[other,other])
+   else drawTargetTicks(g,[other,other])
+   for(const line of lines){
+    const xs=line.map(p=>p[0]),ys=line.map(p=>p[1])
+    for(let j=0;j<m.length;j++)if(!m[j]){
+     const x=L+j%w*scale,y=T+Math.floor(j/w)*scale,r=2+scale*.475
+     if(Math.max(...xs)+r>x&&Math.min(...xs)-r<x+scale&&
+      Math.max(...ys)+r>y&&Math.min(...ys)-r<y+scale)throw Error('covered '+j)
+    }
+   }
+   return lines.length
+  }
+ `)
+ assert.equal(run('check()'),0)
+ run('m.fill(1);m.fill(0,target-5,target+6)')
+ assert.equal(run('check()'),2)
+ assert.ok(run('lines.every(([a,,b])=>a[1]===b[1])'))
+ assert.ok(run('check(true)===2&&g.strokeStyle===previewBlue'))
+ run('m.fill(0);for(let y=0;y<h;y++)m.fill(1,y*w+18,(y+1)*w)')
+ assert.ok(run('check()===1&&lines[0][1][0]>L+17*scale'))
+ run('m.fill(1);m[target]=m[other]=0')
+ assert.ok(run('check()===2&&g.strokeStyle==="#ffcf43"'))
 })
 
 test('sample locally, finish a partial frame and continue down without moving the camera',()=>{
@@ -402,6 +1898,114 @@ test('finishing a run in pieces keeps deliberate N skips until the other stops a
  assert.ok(run('focus[0]===9&&nextTarget().only&&counts[st][sel]===1'))
 })
 
+test('a middle dab finishes both ends before the following row, across undo, redo and reload',()=>{
+ const run=pattern(['...#....','..#####.','..#####.','........','........','........','........','........'])
+ run('sampleColor(3);updateLesson();locate();updateLesson();paintCells(12);updateLesson()')
+ assert.ok(run('focus.join()==="13,14"&&nextTarget().next.join()==="10,11"&&tour.first[0]===3'))
+ assert.equal(run('tour.reason'),'接完这一段')
+ run('const saved=snapshot(),view=JSON.stringify(camera());paintCells(13,14);updateLesson()')
+ assert.equal(run('focus.join()'),'10,11')
+ run('rewind(historyBack,forward);updateLesson()')
+ assert.ok(run('focus.join()==="13,14"&&nextTarget().next.join()==="10,11"&&tour.first[0]===3'))
+ run('rewind(forward,historyBack);updateLesson()')
+ assert.ok(run('focus.join()==="10,11"&&nextTarget().next.join()==="18,22"&&view===JSON.stringify(camera())'))
+ run('load(0,saved);nearCenter();updateLesson()')
+ assert.ok(run('focus.join()==="13,14"&&nextTarget().next.join()==="10,11"&&tour.first[0]===3'))
+ run('locate();updateLesson();paintCells(10,11);updateLesson()')
+ assert.ok(run('focus.join()==="18,22"&&!m[3]&&!m[13]&&!m[14]&&!splitFrame'))
+})
+
+test('freehand work and unrelated or malformed saved spans cannot redirect the green frame',()=>{
+ const run=pattern(['........','..#####.','..#####.','........','........','..#####.','........','........'])
+ run('sampleColor(11);updateLesson();paintCells(12);updateLesson();const saved=snapshot()')
+ for(const bad of [[10,18],[0,10000],[42,46],[9,14],['10',14],[-1,14],null]){
+  run('saved.workspace.split='+JSON.stringify(bad)+';load(0,saved);nearCenter();updateLesson()')
+  assert.ok(run('!splitFrame&&pack()===saved.placed'))
+ }
+ run('saved.workspace.split=[10,14];load(0,saved);nearCenter();updateLesson();paintCells(42);updateLesson()')
+ assert.ok(run('!splitFrame&&focus.join()==="43,46"'))
+})
+
+test('undoing a guided stroke after a pan never moves the camera back to a distant frame',()=>{
+ const run=pattern(['.###....','........','........','........','........','........','........','...###..'])
+ run(`
+  sampleColor(2);updateLesson();paintCells(1,2,3)
+  X=230;Y=164;z=52/fit;cx=4;cy=7;nearCenter()
+  const view=JSON.stringify(camera())
+  rewind(historyBack,forward);updateLesson()
+ `)
+ assert.ok(run('view===JSON.stringify(camera())&&focus[0]>=56&&!m[1]'))
+})
+
+test('fill preview counts unplaced cells, shows offscreen coverage and matches the committed stroke',()=>{
+ const run=guidedStudio()
+ run(`
+  press('d');updateLesson();paint()
+  press('d');updateLesson();paint()
+  chooseTool(2);updateLesson();paint()
+  const anchor=focus[0],area=activeRegion()
+  function over(i,kind,source='mouse'){
+   return {...pointer(7,L+(i%w+.5)*scale,T+(Math.floor(i/w)+.5)*scale,kind),pointerType:source}
+  }
+ `)
+ assert.ok(run('filled[1]===6&&area.ids.length===6023&&area===regionAt(area.ids.at(-1))'))
+ assert.match(run('$("lesson").textContent'),/6,023 颗/)
+ assert.equal(run('regionCount(area)'),'6,023 颗')
+ assert.equal(run('z=2;nearCenter();regionCount(area)'),'6,023 颗（含画外）')
+ run(`
+  z=1;nearCenter()
+  beginStroke(over(anchor,'pointerdown'));moveStroke(over(area.ids[5],'pointermove'))
+ `)
+ assert.ok(run('op.region===area&&!op.ids.length&&filled[1]===6&&!m[anchor]'))
+ run('endStroke(over(area.ids[5],"pointerup"))')
+ assert.ok(run('filled[1]===6029&&area.ids.every(i=>m[i])&&historyBack.length===3&&!regionAt(anchor)'))
+ run('rewind(historyBack,forward)')
+ assert.ok(run('filled[1]===6&&regionAt(anchor)!==area&&regionAt(anchor).ids.length===6023'))
+})
+
+test('releasing outside a fill or pressing Escape never marks the original or neighbouring patch',()=>{
+ const run=guidedStudio()
+ run(`
+  chooseTool(2);updateLesson();paint()
+  const origin=focus[0],other=d.findIndex(c=>c!==d[origin])
+  function hit(i,kind,source){
+   return {...pointer(2,L+(i%w+.5)*scale,T+(Math.floor(i/w)+.5)*scale,kind),pointerType:source}
+  }
+  for(const source of ['mouse','pen','touch']){
+   beginStroke(hit(origin,'pointerdown',source))
+   moveStroke(hit(other,'pointermove',source))
+   if(activeRegion())throw Error('wrong preview while cancelling')
+   endStroke(hit(other,'pointerup',source))
+  }
+  beginStroke(hit(origin,'pointerdown','mouse'));press('Escape')
+  endStroke(hit(origin,'pointerup','mouse'))
+ `)
+ assert.ok(run('!op&&!touches.size&&!m.some(Boolean)&&!historyBack.length'))
+ assert.match(run('$("notify").textContent'),/取消填充/)
+})
+
+test('fill outlines reproduce holes, borders and diagonal contacts in every 3 × 3 mask',()=>{
+ const run=studio()
+ assert.ok(run(`
+  w=h=3
+  function matchesMask(bits){
+   const mask=Uint8Array.from({length:w*h},(_,i)=>bits>>i&1)
+   const ids=Array.from(mask.keys()).filter(i=>mask[i]),covered=new Uint8Array(w*h)
+   for(const path of regionLoops({mask,ids})){
+    for(let j=0;j<path.length;j+=2){
+     const x=path[j],y=path[j+1],u=path[(j+2)%path.length],v=path[(j+3)%path.length]
+     if(x!==u&&y!==v||x<0||x>w||y<0||y>h)return false
+     // A ray from a cell centre crosses an odd number of vertical edges inside.
+     for(let row=Math.min(y,v);row<Math.max(y,v);row++)
+      for(let col=0;col<x;col++)covered[row*w+col]^=1
+    }
+   }
+   return covered.every((n,i)=>n===mask[i])
+  }
+  Array.from({length:512},(_,i)=>i).every(matchesMask)
+ `))
+})
+
 test('fill navigation skips whole four-connected regions, without marking diagonals or wrapping a row',()=>{
  const run=pattern(['.......#','##.....#','.##.....','...#....','........','........','........','........'])
  run('chooseTool(2);cx=7.5;cy=.5;locate();updateLesson()')
@@ -414,6 +2018,51 @@ test('fill navigation skips whole four-connected regions, without marking diagon
  assert.ok(run('filled[1]===2&&m[7]&&m[15]&&!m[8]&&counts[1][0]===5'))
  run('rewind(historyBack,forward)')
  assert.ok(run('!m.some(Boolean)&&counts[1][0]===7&&focus[0]===7'))
+})
+
+test('reopening a long N tour restores the same row, next direction and Q highlight',()=>{
+ const run=guidedStudio()
+ run(`
+  press('q')
+  for(let i=0;i<92;i++){press('n');updateLesson();paint()}
+  const before=JSON.stringify([focus,tour.first,tour.next,tour.arrow])
+  const saved=JSON.parse(JSON.stringify(snapshot()))
+ `)
+ assert.equal(run('focus.join()'),[107*96+58,107*96+62].join())
+ assert.equal(run('tour.next.join()'),[107*96+66,107*96+95].join())
+ assert.ok(run('saved.workspace.route.bits.length<saved.placed.length/8'))
+ run('load(1,saved);updateLesson();paint()')
+ assert.ok(run('spotlight&&JSON.stringify([focus,tour.first,tour.next,tour.arrow])===before'))
+ run('press("n");updateLesson();paint()')
+ assert.ok(run('focus[0]===107*w+66&&focus[1]===107*w+95&&!filled[st]'))
+})
+
+test('a saved offscreen target stays offscreen until N, and broken routes cannot alter progress',()=>{
+ const row='.'.repeat(10)+'#'+'.'.repeat(8)+'#.#'+'.'.repeat(10)
+ const run=pattern([row,...Array(7).fill('.'.repeat(32))])
+ run(`
+  locateZoom=0;z=42/fit;cx=15.5;cy=.5;nearCenter()
+  sampleColor(19);paintCells(19);$('spot').onclick()
+  const saved=JSON.parse(JSON.stringify(snapshot()))
+  load(0,saved);nearCenter()
+ `)
+ assert.ok(run('!focus&&spotlight&&outsideTarget[0]===21&&filled[st]===1'))
+ run('locate()')
+ assert.equal(run('focus[0]'),21)
+ run(`
+  for(const bits of ['!','/w==','A'.repeat(1000)]){
+   saved.workspace.route={first:[10,10],start:0,bits}
+   saved.workspace.focus=[19,19]
+   saved.workspace.outside=[21,21]
+   load(0,saved)
+   if(pack()!==saved.placed||focus||outsideTarget?.[0]!==21||tour)throw Error('invalid skips')
+   saved.workspace.outside=[21,32]
+   load(0,saved)
+   if(pack()!==saved.placed||focus||outsideTarget||tour)throw Error('invalid workspace')
+  }
+  delete saved.workspace;load(0,saved)
+ `)
+ assert.ok(run('filled[st]===1&&m[19]&&pack()===saved.placed&&!spotlight&&z===1'))
 })
 
 test('a clipped long run continues at its visible edge with no overlaps, even when starting in the middle',()=>{
@@ -434,18 +2083,71 @@ test('a clipped long run continues at its visible edge with no overlaps, even wh
  assert.equal(run('focus.join()===first'),true)
 })
 
+test('a narrower window resumes at the saved row and zoom, with minimal camera movement',()=>{
+ const run=pattern(Array(96).fill('#'.repeat(64)))
+ run(`
+  let width=816
+  $('work').getBoundingClientRect=()=>({width,height:520})
+  bounds();z=5;cx=30.5;cy=32.5;positionBoard()
+  const savedRow=[35*w+20,35*w+22]
+  focus=savedRow;updateLesson();paint()
+  const before=snapshot()
+  width=311;load(0,before);paint()
+ `)
+ assert.ok(run('focus?.join()===savedRow.join()&&visiblePart(focus)===focus&&z===5'))
+ assert.ok(run('cy===32.5&&cx>23&&cx<30.5&&!filled[1]'))
+ run('const narrow=camera();bounds();paint()')
+ assert.ok(run('JSON.stringify(narrow)===JSON.stringify(camera())'))
+ run('placeTarget();paint()')
+ assert.ok(run('filled[1]===3&&savedRow.every(i=>m[i])'))
+ run('before.workspace.outside=before.workspace.focus;delete before.workspace.focus;load(0,before);paint()')
+ assert.ok(run('!focus&&outsideTarget.join()===savedRow.join()&&cx===30.5&&cy===32.5&&z===5'))
+})
+
+test('resizing gives the active one-bead cursor priority over the suggested row',()=>{
+ const run=pattern(Array(96).fill('#'.repeat(64)))
+ run(`
+  let width=816
+  $('work').getBoundingClientRect=()=>({width,height:520})
+  bounds();z=5;cx=30.5;cy=32.5;positionBoard()
+  focus=[35*w+39,35*w+41];updateLesson()
+  const chosen=35*w+20
+  aimAt(chosen);paint()
+  width=311;bounds();paint()
+ `)
+ assert.ok(run('aiming()&&hover===chosen&&shownAim?.i===chosen&&visiblePart([chosen,chosen])'))
+ assert.ok(run('cy===32.5&&z===5&&!filled[1]'))
+})
+
+test('a narrow resize clips the current row without losing skipped stops or its unseen ends',()=>{
+ const run=pattern(['.'.repeat(15)+'#'+'.'.repeat(16),'#'.repeat(32),'#'.repeat(32),...Array(5).fill('.'.repeat(32))])
+ run(`
+  X=520;Y=320;locateZoom=0;z=12/fit;cx=16;cy=4;nearCenter()
+  sampleColor(15);updateLesson();locate();nearCenter();updateLesson()
+ `)
+ assert.ok(run('focus.join()==="32,63"&&skippedStops.length===1'))
+ run('X=192;nearCenter();syncVisibleTarget()')
+ assert.ok(run('focus.join()==="40,55"&&tour.first[0]===15&&skippedStops.length===1'))
+ assert.ok(run('tour.seen[15]&&tour.seen[40]&&!tour.seen[39]&&!tour.seen[56]'))
+ assert.ok(run('Math.floor(nextTarget().next[0]/w)===1'))
+ run('previousSpot();nearCenter();updateLesson()')
+ assert.ok(run('focus[0]===15&&Math.abs(z*fit-12)<1e-9&&!skippedStops.length&&!filled[1]'))
+})
+
 test('the spotlight draws one contrasting cursor at the actual full-board stop',()=>{
  const run=studio()
  run(`
   const boxes=[],noop=()=>{}
   Object.assign(ctx,{clearRect:noop,save:noop,restore:noop,beginPath:noop,rect:noop,stroke:noop,fill:noop,
-   strokeRect(...box){if(this.strokeStyle==='#ffcf43')boxes.push(box)}})
+   strokeRect(...box){if(this.strokeStyle==='#ffcf43')boxes.push([...box,this.lineWidth])}})
   $('overlay').getContext=()=>({clearRect:noop,save:noop,restore:noop,beginPath:noop,moveTo:noop,lineTo:noop,stroke:noop})
   function frame(){
    paint()
-   const [x,y,width,height]=boxes.at(-1)
-   return Math.round((x+2-L)/scale)===focus[0]%w&&Math.round((y+2-T)/scale)===Math.floor(focus[0]/w)
-    &&Math.round((width-4)/scale)===focus[1]-focus[0]+1&&Math.round((height-4)/scale)===1
+   const [x,y,width,height,line]=boxes.at(-1)
+   const left=L+focus[0]%w*scale,top=T+Math.floor(focus[0]/w)*scale
+   const right=L+(focus[1]%w+1)*scale,bottom=top+scale
+   // The wider contrast stroke extends one line width in each direction.
+   return [left-x,top-y,x+width-right,y+height-bottom].every(p=>p>=-1e-6&&p+line<scale/2)
   }
   locateZoom=1;locate();$('spot').onclick();updateLesson()
  `)
@@ -455,6 +2157,23 @@ test('the spotlight draws one contrasting cursor at the actual full-board stop',
  assert.ok(run('frame()&&boxes.length===2&&focus===dest&&z===1&&!filled[st]'))
  run('$("spot").onclick();paint()')
  assert.equal(run('boxes.length'),2)
+})
+
+test('spotlight rings only isolated, unframed stops and keeps nearby runs at true size',()=>{
+ const run=studio()
+ run(`
+  setMode(3);tool=0;guide=spotlight=true
+  const circles=[],rects=[]
+  ctx.arc=(x,y,r)=>circles.push([x,y,r])
+  ctx.rect=(x,y,width,height)=>rects.push([x,y,width,height])
+  L=T=0;scale=3
+  const group=[[2,2],[4,4],[16,16],[19+w,19+w],[30,31],[40,40],[55,57]]
+  focus=group[5]
+  runsIn=()=>group;counts[st][sel]=10
+  drawMatches(ctx,0,0,w,h)
+ `)
+ assert.ok(run('circles.length===1&&circles[0][0]===93&&circles[0][1]===1.5'))
+ assert.ok(run('rects.length===group.length&&rects.every(([x,y,r,t],i)=>x===group[i][0]%w*3&&r===(group[i][1]-group[i][0]+1)*3&&t===3)'))
 })
 
 test('an offscreen continuation uses the last bead until a deliberate pan changes the origin',()=>{
@@ -485,9 +2204,56 @@ test('only one remaining location stays actionable and completion still moves to
  run('locate();updateLesson()')
  assert.match(run('$("notify").textContent'),/只剩这一块/)
  run('bulk(true);updateLesson()')
- assert.match(run('$("start").textContent'),/前往未完成图层/)
+ assert.match(run('$("start").textContent'),/开始第 02 层/)
  run('locate()')
- assert.ok(run('st===2&&!focus&&!tour&&!outsideTarget'))
+ assert.ok(run('st===2&&tool===2&&focus[0]===0&&focus[1]===0&&!outsideTarget&&!filled[st]'))
+})
+
+test('reviewing a finished layer opens at this step even with later layers placed',()=>{
+ const run=studio()
+ run(`
+  stage(3);bulk(true);stage(1);bulk(true)
+  const old=JSON.stringify(snapshot()),past=historyBack.length
+  $('reviewHere').click()
+ `)
+ assert.ok(run('$("viewer").open&&reviewLayer()===1&&reviewStops.join()==="1,3"'))
+ run('$("viewer").close();$("review").click()')
+ assert.ok(run('reviewLayer()===3&&st===1&&historyBack.length===past&&JSON.stringify(snapshot())===old'))
+})
+
+test('N starts the next unfinished layer with its opening frame, skipping completed ones and wrapping',()=>{
+ const run=studio()
+ run(`
+  setMode(3);locateZoom=1;stage(2);bulk(true)
+  stage(3);bulk(true);stage(2);updateLesson()
+ `)
+ assert.equal(run('$("startLabel").textContent'),'开始第 04 层')
+ assert.match(run('$("start").title'),/侧身的轮廓/)
+ run('locate();updateLesson();paint()')
+ assert.ok(run('st===4&&mode===3&&tool===0&&guide&&z===1&&focus.join()==="5127,5128"'))
+ assert.ok(run('snapshots[key].stage===4&&snapshots[key].workspace.focus===focus&&historyBack.length===2'))
+ run('placeTarget()')
+ assert.ok(run('filled[4]===2&&historyBack.length===3'))
+ run('stage(8);bulk(true);updateLesson()')
+ assert.equal(run('$("startDirection").textContent'),'↺')
+ run('locate();updateLesson();paint()')
+ assert.ok(run('st===1&&focus[0]===15*w+76&&!filled[1]&&z===1'))
+})
+
+test('continuation names a partial layer, keeps the chosen zoom and leads to review at the end',()=>{
+ const run=studio()
+ run(`
+  setMode(3);stage(2);nearCenter();chooseTool(0);paint();placeTarget()
+  const placed=filled[2]
+  stage(1);bulk(true);locateZoom=1.5;updateLesson()
+ `)
+ assert.equal(run('$("startLabel").textContent'),'继续第 02 层')
+ run('locate();updateLesson();paint()')
+ assert.ok(run('placed>0&&st===2&&filled[2]===placed&&focus&&!m[focus[0]]&&Math.abs(z-1.5)<.0001'))
+ run('for(let s=2;s<=N;s++){stage(s);bulk(true)}updateLesson()')
+ assert.equal(run('$("startLabel").textContent'),'欣赏我的作品')
+ run('locate()')
+ assert.ok(run('$("viewer").open&&filled[st]===steps[st]&&st===N'))
 })
 
 test('visible steps leave the picture still, while offscreen targets and a chosen zoom recenter',()=>{
@@ -512,14 +2278,72 @@ test('changing between single and fill keeps the active area, away from the view
  assert.ok(run('focus.join()==="1,3"&&nextTarget().next.join()==="9,11"&&!filled[1]'))
 })
 
+test('Q after fill restores the entire visible single-colour run and D waits for the new frame',()=>{
+ const run=guidedStudio()
+ run(`
+  press('n');updateLesson();paint()
+  const row=focus.join(),next=nextTarget().next.join(),view=JSON.stringify(camera())
+  press('f');updateLesson();paint()
+ `)
+ assert.ok(run('tool===2&&focus[0]===focus[1]&&focus[0]===16*w+75'))
+ run('press("q");press("d");updateLesson()')
+ assert.ok(run('spotlight&&guide&&tool===0&&!filled[1]&&focus.join()===row&&nextTarget().next.join()===next'))
+ assert.equal(run('$("place").textContent'),'拼 5 颗')
+ run('paint();press("d");updateLesson();paint()')
+ assert.ok(run('filled[1]===5&&historyBack.length===1&&focus.join()===next&&JSON.stringify(camera())===view'))
+})
+
+test('switching tools and finding the colour preserve a pending offscreen stop without panning',()=>{
+ const row='.'.repeat(10)+'#'+'.'.repeat(8)+'#.###'+'.'.repeat(8)
+ const run=pattern([row,...Array(7).fill('.'.repeat(32))])
+ run(`
+  locateZoom=0;z=42/fit;cx=15.5;cy=.5;nearCenter()
+  sampleColor(19);paintCells(19);const view=JSON.stringify(camera())
+  chooseTool(2)
+ `)
+ assert.ok(run('!focus&&outsideTarget.join()==="22,22"&&!tour'))
+ run('$("spot").onclick()')
+ assert.ok(run('spotlight&&!focus&&outsideTarget.join()==="21,23"&&JSON.stringify(camera())===view'))
+ run('locate()')
+ assert.ok(run('focus.join()==="21,23"&&filled[1]===1'))
+})
+
 test('a placed bead separates fill targets, and a single region is never skipped twice',()=>{
  const run=pattern(['........','........','........','.#####..','........','........','........','........'])
  run('sampleColor(27);paintCells(27);sampleColor(25);chooseTool(2);updateLesson()')
  assert.ok(run('focus[0]===25&&nextTarget().next[0]===28&&filled[1]===1'))
- run('locate();paintCells(focus[0]);updateLesson()')
+ run('locate();const wrapped=nextTarget().next.join();paintCells(focus[0]);updateLesson()')
  assert.ok(run('m[27]&&m[28]&&m[29]&&!m[25]&&!m[26]&&nextTarget().only'))
  run('rewind(historyBack,forward);updateLesson()')
- assert.ok(run('!nextTarget().wrap&&filled[1]===1&&focus[0]===28'))
+ assert.ok(run('filled[1]===1&&focus[0]===28&&nextTarget().wrap&&nextTarget().next.join()===wrapped&&wrapped==="25,25"'))
+})
+
+test('undo and redo of a suggested fill retain skipped regions and the exact N preview',()=>{
+ const run=guidedStudio()
+ run(`
+  press('f');updateLesson();press('n');updateLesson();paint()
+  function route(){return JSON.stringify([focus,nextTarget().next,tour.arrow,tour.reason,sel,pack(),camera()])}
+  const pre=route(),i=focus[0],x=L+(i%w+.5)*scale,y=T+(Math.floor(i/w)+.5)*scale
+  beginStroke(pointer(1,x,y));endStroke(pointer(1,x,y));updateLesson();paint()
+  const post=route()
+ `)
+ assert.ok(run('filled[1]===11&&Math.floor(focus[0]/w)===38&&!skippedStops.length'))
+ run('press("z",{ctrlKey:true});updateLesson();paint()')
+ assert.ok(run('!filled[1]&&route()===pre'))
+ run('press("z",{ctrlKey:true,shiftKey:true});updateLesson();paint()')
+ assert.ok(run('filled[1]===11&&route()===post'))
+})
+
+test('a free fill follows the tap, even after hovering the opposite end of the same region',()=>{
+ const run=pattern(['........','#......#','........','########','........','........','....#...','........'])
+ run(`
+  sampleColor(52);chooseTool(2);updateLesson()
+  const cached=regionAt(24),p=pointer(1,L+6.5*scale,T+3.5*scale)
+  beginStroke(p);endStroke(p);updateLesson()
+ `)
+ assert.ok(run('cached.ids[0]===24&&historyBack[0].anchor===30&&filled[1]===8&&focus[0]===15'))
+ run('rewind(historyBack,forward);updateLesson()')
+ assert.ok(run('!filled[1]&&focus[0]===30'))
 })
 
 test('a stale tab cannot overwrite a newer saved book',()=>{
@@ -600,8 +2424,201 @@ test('one queued write commits the most recent strokes under a shared lock',()=>
   bulk(false);bulk(false)
  `)
  assert.ok(run('webDirty&&webWriting&&queue.length===1&&lastWebText===null'))
+ assert.ok(run('$("disk").dataset.state==="busy"&&$("disk").textContent.includes("正在保存")'))
+ assert.ok(run('const event={preventDefault(){this.blocked=true}};events.beforeunload(event);event.blocked'))
  run('queue.shift()()')
  assert.ok(run('!webWriting&&!webDirty&&decodeBook(lastWebText).works[workID].boards[key].placed===pack()'))
+ assert.ok(run('$("disk").dataset.state==="ok"&&$("disk").textContent.includes("已存浏览器")'))
+ assert.ok(run('event.blocked=false;events.beforeunload(event);!event.blocked'))
+})
+
+test('a rejected lock cannot replace a conflict warning or hide the recovery action',async()=>{
+ const run=studio()
+ run(`
+  let reject
+  navigator.locks={request:()=>new Promise((_,fail)=>{reject=fail})}
+  const waiting=saveWeb(true)
+  const remote=decodeBook(encodeBook()),bits=decode(pack())
+  bits[0]=1
+  remote.works[workID].boards[key].placed=encode(bits)
+  localStorage.setItem(webKey,JSON.stringify(remote))
+  events.storage({key:webKey})
+ `)
+ await run('reject(Error("cancelled"));waiting')
+ assert.ok(run('webBlocked&&webDirty&&!webWriting&&!$("refreshBook").hidden&&$("retryWrite").hidden'))
+ assert.ok(run('$("saveWarning").textContent.startsWith(changedElsewhere)&&localStorage.getItem(webKey)===JSON.stringify(remote)'))
+})
+
+test('failure to start a web lock is recoverable with the same marks',async()=>{
+ const run=studio()
+ run('loading=false;navigator.locks={request(){throw Error("not available")}};bulk(false)')
+ assert.ok(run('webDirty&&!webWriting&&!$("retryWrite").hidden&&$("disk").dataset.state==="bad"'))
+ await run('delete navigator.locks;$("retryWrite").onclick()')
+ assert.ok(run('!webDirty&&$("disk").dataset.state==="ok"&&decodeBook(lastWebText).works[workID].boards[key].placed===pack()'))
+})
+
+function fileStudio(){
+ const run=studio(0,true)
+ run(`
+  let diskProgress=lastText=encodeBook(),attempts=0,writes=0,aborts=0,permission="granted"
+  let fail=false,interrupt=false,queued
+  rootDir={requestPermission:async()=>permission}
+  navigator.locks={request(_,fn){attempts++;return queued=Promise.resolve().then(fn)}}
+  handle={
+   getFile:async()=>({size:diskProgress.length,text:async()=>diskProgress}),
+   async createWritable({mode}){
+    if(mode!=="exclusive")throw Error()
+    if(interrupt==="open")diskProgress+=" "
+    let text
+    return {
+     async write(data){if(fail)throw Error("test failure");text=data;if(interrupt==="write")diskProgress+=" "},
+     async close(){writes++;diskProgress=text;if(interrupt==="verify")diskProgress+=" "},
+     async abort(){aborts++}
+    }
+   }
+  }
+  loading=false
+ `)
+ return run
+}
+
+test('offline writes retain queued changes on failure, with a backup and retry in focus mode',async()=>{
+ const run=fileStudio()
+ run('setMode(3);setExpanded(true);fail=true;bulk(false);bulk(false)')
+ assert.ok(run('busy&&$("disk").dataset.state==="busy"&&pending===encodeBook()'))
+ await run('queued.catch(()=>{})')
+ assert.ok(run('aborts===1&&!busy&&pending&&diskProgress===lastText&&!$("retryWrite").hidden'))
+ assert.ok(run('$("disk").click();$("modal").open&&!$("manage").hidden&&!$("saveWarning").hidden'))
+ await run('fail=false;$("retryWrite").onclick()')
+ assert.ok(run('!busy&&!pending&&!fileBlocked&&writes===1&&diskProgress===encodeBook()&&$("disk").dataset.state==="ok"'))
+})
+
+test('an external file change pauses writes through more strokes, undo and denied permission',async()=>{
+ const run=fileStudio()
+ run('interrupt="open";bulk(false)')
+ await run('queued.catch(()=>{})')
+ assert.ok(run('fileBlocked&&pending&&writes===0&&aborts===1&&attempts===1'))
+ run('interrupt=false;const other=diskProgress;bulk(false);rewind(historyBack,forward)')
+ assert.ok(run('attempts===1&&pending===encodeBook()&&diskProgress===other'))
+ await run('permission="denied";$("retryWrite").onclick()')
+ assert.ok(run('fileBlocked&&attempts===1&&$("saveWarning").textContent.includes(fileChanged)'))
+ await run('permission="granted";pending=lastText;$("retryWrite").onclick()')
+ assert.ok(run('attempts===2&&fileBlocked&&pending&&diskProgress===other&&writes===0'))
+ await run('diskProgress=lastText;save();$("retryWrite").onclick()')
+ assert.ok(run('!fileBlocked&&!pending&&writes===1&&diskProgress===encodeBook()'))
+})
+
+test('offline writes recheck the file after staging and again after replacement',async()=>{
+ for(const phase of ['write','verify']){
+  const run=fileStudio()
+  run('interrupt="'+phase+'";bulk(false)')
+  await run('queued.catch(()=>{})')
+  assert.ok(run('fileBlocked&&pending&&$("disk").dataset.state==="bad"'))
+  if(phase==='write')assert.ok(run('aborts===1&&writes===0&&diskProgress===lastText+" "'))
+  else assert.ok(run('writes===1&&lastError===verificationFailed&&diskProgress===pending+" "'))
+ }
+})
+
+function webLibrary(active){
+ const run=studio()
+ run(`
+  const saved=ART,other={...ART,id:'other-work'}
+  let local,remote
+  const publication={works:[saved],published:true},personal={works:[other],published:false}
+  publishedArt=()=>new Promise(resolve=>remote=resolve)
+  personalArt=()=>new Promise(resolve=>local=resolve)
+  if(${JSON.stringify(active)}==='local')selectWork(other)
+  bulk(false)
+  const count=filled[st],started=workID
+  localStorage.setItem(webKey,${JSON.stringify(active)}==='new'?JSON.stringify({format,active:'',works:{}}):encodeBook())
+  ART=null;catalog.clear();ready=false;loading=true
+  const opening=webStart()
+ `)
+ return run
+}
+
+test('web startup resumes personal work before the network and does not replace late edits',async()=>{
+ const run=webLibrary('local')
+ await run('local(personal);opening')
+ assert.ok(run('ready&&webRemainder&&workID===started&&filled[st]===count&&catalog.size===1'))
+ await run('bulk(false);const nextCount=filled[st];remote(publication);webRemainder')
+ assert.ok(run('catalog.size===2&&filled[st]===nextCount&&nextCount>count&&workID===started&&!webBlocked'))
+})
+
+test('the published default does not wait for a slow optional library, and a blocked library is visible',async()=>{
+ for(const active of ['new','public']){
+  const run=webLibrary(active)
+  await run('remote(publication);opening')
+  assert.ok(run('ready&&webRemainder&&workID===started&&catalog.size===1'))
+  assert.equal(run('filled[st]'),active==='new'?0:run('count'))
+  await run('local({works:[],warning:"本机作品库无法读取"});webRemainder')
+  assert.ok(run('!webRemainder&&$("galleryHint").textContent.includes("无法读取")&&!webBlocked'))
+ }
+})
+
+test('a missing publication preserves prior progress while opening another local board',async()=>{
+ const run=webLibrary('public')
+ await run('remote({works:[],published:true,warning:"在线作品未加载"});local(personal);opening')
+ assert.ok(run('ready&&workID===identity(other)&&book.works[started]&&$("notify").textContent.includes("已保留")'))
+ run('bulk(false)')
+ assert.ok(run('beadCount(decodeBook(localStorage.getItem(webKey)).works[started].boards[key])===count'))
+})
+
+test('a blocked IndexedDB request rejects immediately and a late unlock cannot commit the refused write',async()=>{
+ const run=studio()
+ const job=run(`
+  let closed=0,writes=0
+  const req={result:{close(){closed++},transaction(){writes++}}}
+  const indexedDB={open(){return req}}
+  const wait=userArt(ART);req.onblocked();wait
+ `)
+ await assert.rejects(job,/被占用/)
+ run('req.onsuccess()')
+ assert.ok(run('!writes&&closed===1'))
+})
+
+function quickStudio(){
+ const run=studio()
+ run(`
+  let calls=0,downloaded,answer
+  const original=ART.reference,full={...ART,reference:'data:image/png;base64,BBB='}
+  deferredArt.set(ART,{file:'fixture.bead.json',failed:false,pending:null})
+  const fetch=()=>{calls++;return new Promise(resolve=>answer=v=>resolve({ok:true,json:async()=>v}))}
+  saveJSON=(value,name)=>{downloaded={value,name}}
+  dialog(false)
+ `)
+ return run
+}
+test('reference and backup share one verified original and never mix incompatible boards',async()=>{
+ for(const change of [
+  'other.palette[1][2]="001122"',
+  'other.boards[0].layers[0]=encode(new Uint8Array(other.boards[0].w*other.boards[0].h))',
+  'other.revision++'
+ ]){
+  const run=quickStudio()
+  run(`const other=JSON.parse(JSON.stringify(full));${change}
+   const wait=Promise.all([loadOriginal(ART),$("portable").onclick()])
+   answer(other)`)
+  await run('wait')
+  assert.ok(run('calls===1&&!downloaded&&ART.reference===original&&deferredArt.get(ART).mismatch'))
+  assert.match(run('$("fileMessage").textContent'),/版本不同/)
+  await run('const retry=$("portable").onclick();answer(full);retry')
+  assert.ok(run('calls===2&&downloaded.value.art.reference===full.reference&&!deferredArt.has(ART)'))
+  await run('$("packArt").onclick()')
+  assert.ok(run('calls===2&&downloaded.value===ART&&downloaded.name.endsWith(".bead")'))
+ }
+})
+
+test('a delayed artwork download cannot act on a reopened save dialog',async()=>{
+ const run=quickStudio()
+ await run(`
+  const job=$("packArt").onclick();$("modal").close();dialog(false)
+  $("fileMessage").textContent="下一次打开"
+  answer(full);job
+ `)
+ assert.ok(run('!downloaded&&$("modal").open&&!$("portable").disabled&&$("fileMessage").textContent==="下一次打开"'))
+ await run('$("portable").onclick()')
+ assert.ok(run('calls===1&&downloaded.value.format===backupFormat&&downloaded.value.art.reference===full.reference'))
 })
 
 test('a portable backup round trip restores only the chosen sizes and can be reverted',()=>{
@@ -663,6 +2680,7 @@ test('the restore form previews, cancels, restores and rolls back the selected d
   bulk(true)
   const full=pack()
   const form=$('importSizes')
+  dialog(false)
   form.querySelectorAll=selector=>form.children.map(label=>label.children[0].children[0])
    .filter(box=>selector==='input'||box.checked)
   const chooseFile=()=>$('input').onchange({target:{files:[{size:json.length,text:async()=>json}]}})
@@ -677,12 +2695,12 @@ test('the restore form previews, cancels, restores and rolls back the selected d
  await run('chooseFile()')
  await run('$("confirmImport").onclick()')
  assert.ok(run('pack()===original&&!reviewing&&recovery.size===1'))
- run('$("recover").onclick()')
+ run('dialog(false);$("recover").onclick()')
  await run('$("confirmImport").onclick()')
  assert.ok(run('pack()===full&&!webBlocked&&!webDirty'))
- run('const confirm=()=>true;$("reset").onclick()')
+ run('const confirm=()=>true;dialog(false);$("reset").onclick()')
  assert.ok(run('filled[1]===0&&recovery.get(workID).boards[key].placed===full'))
- run('$("recover").onclick()')
+ run('dialog(false);$("recover").onclick()')
  await run('$("confirmImport").onclick()')
  assert.ok(run('pack()===full&&filled[1]===13824'))
 })

@@ -1,20 +1,62 @@
-const $=id=>document.getElementById(id), cvs=$('canvas'),ctx=cvs.getContext('2d'),ref=new Image(),pad=n=>('0'+n).slice(-2),fmt=n=>n.toLocaleString('en-US'), decode=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0)),encode=a=>{let t='';for(let i=0;i<a.length;i+=16384)t+=String.fromCharCode(...a.subarray(i,i+16384));return btoa(t)}, make=(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h})
+const $=id=>document.getElementById(id),cvs=$('canvas'),ctx=cvs.getContext('2d'),ref=new Image()
+const pad=n=>('0'+n).slice(-2),fmt=n=>n.toLocaleString('en-US')
+const make=(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h})
+function decode(text){
+ const raw=atob(text),bytes=new Uint8Array(raw.length)
+ for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i)
+ return bytes
+}
+function encode(bytes){
+ let raw=''
+ for(let i=0;i<bytes.length;i+=16384)raw+=String.fromCharCode(...bytes.subarray(i,i+16384))
+ return btoa(raw)
+}
+function colorBytes(palette){
+ return palette.map(c=>c[2].match(/../g).map(v=>parseInt(v,16)))
+}
+// Make a one-pixel-per-cell image in a single upload. An empty cell keeps
+// the previous layer, or remains transparent on a standalone layer icon.
+function paintGrid(canvas,grids,colors=paletteRGB){
+ const g=canvas.getContext('2d'),image=g.createImageData(canvas.width,canvas.height)
+ const pixels=image.data
+ for(const cells of grids)for(let i=0;i<cells.length;i++){
+  if(cells[i]===255)continue
+  const rgb=colors[cells[i]],p=4*i
+  pixels[p]=rgb[0];pixels[p+1]=rgb[1];pixels[p+2]=rgb[2];pixels[p+3]=255
+ }
+ g.putImageData(image,0,0)
+}
 const online=/^https?:$/.test(location.protocol)
 let pixel=false,spotlight=false,pendingOnly=false
 try{pixel=localStorage.getItem('BeadStudio:style')==='pixel'}catch{}
+try{pendingOnly=localStorage.getItem('BeadStudio:pendingOnly')==='1'}catch{}
 function styleChange(value,initial=false){
  pixel=value;active('styles',pixel?1:0)
  if(initial)return
  try{localStorage.setItem('BeadStudio:style',pixel?'pixel':'bead')}catch{}
  if(!ART)return
- beads=css.map(bead);finished=null;ui()
+ beads=css.map(bead);ui()
  if(mode===0||mode===2)note('已切换，成品和拼板中可查看效果')
 }
 $('round').onclick=()=>styleChange(false)
 $('square').onclick=()=>styleChange(true)
 styleChange(pixel,true)
-let ART,P,lessons,css,ink,hintInk,base,beads,N,workID
+let ART,P,lessons,css,paletteRGB,ink,hintInk,pixelInk,base,beads,N,workID
 const sizeID=b=>b.w+'x'+b.h, identity=a=>a.id+'@'+a.revision
+const mutedInk='#40524f'
+function labelInk(alpha){
+ return paletteRGB.map(color=>{
+  const rgb=color.map((v,i)=>{
+   const c=Math.round(v*alpha+[251,251,247][i]*(1-alpha))/255
+   return c<=.04045?c/12.92:((c+.055)/1.055)**2.4
+  })
+  const luminance=.2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2]
+  // Keep the regular ink above 4.5:1. On midtones choose black or white
+  // against the actual composite, including the hint's paper backing.
+  if(luminance>=.235)return '#171e21'
+  return (luminance+.05)/.05>=1.05/(luminance+.05)?'#000':'#fff'
+ })
+}
 function selectWork(a){
  if(ART)commitView()
  ART=a;workID=identity(a);P=a.palette;lessons=[[],...a.lessons];N=a.lessons.length
@@ -23,17 +65,8 @@ function selectWork(a){
  $('size').replaceChildren(...a.boards.map((b,j)=>new Option(b.w+' × '+b.h+'　'+(b.name||''),j)))
  ref.src=a.reference
  css=P.map(q=>'#'+q[2])
- function labelInk(alpha){
-  // Contrast against the actual composited hint, including its paper backing.
-  return P.map(q=>{
-   const rgb=q[2].match(/../g).map((v,i)=>{
-    let c=(parseInt(v,16)*alpha+[251,251,247][i]*(1-alpha))/255
-    return c<=.04045?c/12.92:((c+.055)/1.055)**2.4
-   })
-   return .2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2]>.19?'#171e21':'#fff'
-  })
- }
- ink=labelInk(1);hintInk=labelInk(.77)
+ paletteRGB=colorBytes(P)
+ ink=labelInk(1);hintInk=labelInk(.77);pixelInk=labelInk(.52)
 
  beads=css.map(bead)
  let entry=book.works[workID]||{current:'',boards:{}}
@@ -41,25 +74,58 @@ function selectWork(a){
  let index=ART.boards.findIndex(b=>sizeID(b)===entry.current)
  load(index<0?a.defaultSize:index);bounds()
 }
-function bead(c){
- const a=make(72,72),g=a.getContext('2d');if(pixel){g.fillStyle=c;g.fillRect(0,0,72,72);return a}g.translate(36,36)
- function ring(r,s,f){g.fillStyle=f;g.beginPath();g.arc(0,0,r,0,Math.PI*2);g.arc(0,0,s,0,Math.PI*2,true);g.fill('evenodd')}
- function shade(x,y,u,v,list){let z=g.createLinearGradient(x,y,u,v);list.forEach(([i,f])=>z.addColorStop(i,f));return z}
- ring(35,9,c);ring(35,10,shade(-20,-29,19,31,[[0,'#ffffff94'],[.12,'#ffffff19'],[.46,'#ffffff00'],[.82,'#0000000c'],[1,'#1f111380']]))
- ring(13,8,shade(-7,-10,9,11,[[0,'#1a101486'],[.58,'#31202044'],[1,'#ffffff85']]))
- ring(9,0,'#342c2cc2');return a
+const shadowRGB=[31,26,35]
+function drawBead(g,c,x,y,size){
+ // Draw once at the target sprite size so small beads keep a readable rim.
+ g.save()
+ g.translate(x+size/2,y+size/2);g.scale(size/72,size/72)
+ function disk(r,fill){g.fillStyle=fill;g.beginPath();g.arc(0,0,r,0,Math.PI*2);g.fill()}
+ function shade(x,y,u,v,stops){
+  const gradient=g.createLinearGradient(x,y,u,v)
+  for(const [pos,color] of stops)gradient.addColorStop(pos,color)
+  return gradient
+ }
+ function tone(amount){
+  return 'rgb('+paletteRGB[c].map((v,i)=>Math.round(v*amount+shadowRGB[i]*(1-amount))).join(',')+')'
+ }
+ disk(35.3,tone(.49))
+ disk(34,css[c])
+ disk(34,shade(-18,-29,18,30,[[0,'#ffffff8f'],[.2,'#ffffff19'],[.53,'#ffffff00'],[.78,'#2d101710'],[1,'#230e237f']]))
+ g.beginPath();g.arc(0,0,30,3.6,4.7)
+ g.lineCap='round';g.lineWidth=2;g.strokeStyle='#ffffff42';g.stroke()
+ disk(12,shade(-3,-10,3,11,[[0,'#20172f7a'],[.6,'#2c182623'],[1,'#ffffff8f']]))
+ disk(9,tone(.25))
+ disk(8,shade(0,-7,0,8,[[0,'#1717235f'],[1,'#ffffff10']]))
+ g.restore()
+}
+function bead(color,c){
+ const a=make(72,72),g=a.getContext('2d')
+ if(pixel){g.fillStyle=color;g.fillRect(0,0,72,72)}
+ else drawBead(g,c,0,0,72)
+ return a
 }
 
-let w,h,d,o,m,counts,nums,steps,filled,st,sel,mode=1,tool=0,solo=false,guide=true,historyBack=[],forward=[],key,snapshots={},X,Y,z,cx,cy,scale,L,T,fit,raf=0,hover=-1,focus=null,op=null,space=false,timer,finished
+let w,h,d,o,m,counts,nums,steps,filled,st,sel,mode=1,tool=0,solo=false,guide=true,historyBack=[],forward=[],key,snapshots={},X,Y,z,cx,cy,scale,L,T,fit,raf=0,hover=-1,focus=null,op=null,space=false,timer
+let noticeCell=null
 function clearNote(){
  clearTimeout(timer)
- $('notify').textContent=''
+ noticeCell=null
+ $('notify').textContent=$('notify').title=''
 }
 function note(text){
  const el=$('notify')
- el.textContent=text
+ noticeCell=null
+ el.classList.toggle('past',false)
+ el.textContent=el.title=text
  clearTimeout(timer)
- timer=setTimeout(()=>el.textContent='',2400)
+ timer=setTimeout(clearNote,2400)
+}
+// A narrow status bar has room for one message. Keep the result under a
+// stationary pointer, then give the next bead priority over that result.
+// Save warnings and other notices do not follow the pointer.
+function boardNote(text){
+ note(text)
+ noticeCell=hover
 }
 let layers,marks,total,finalGrid,colorCount
 function pack(){
@@ -96,6 +162,7 @@ function convert(a){
 function selectLayer(s){st=s;d=layers[s];m=marks[s];o=d.map(c=>c===255?0:s);clearTarget()}
 function topAt(i,k,placed){for(let j=k;j>0;j--)if(layers[j][i]!==255&&(!placed||marks[j][i]))return layers[j][i];return 255}
 function load(index,custom){
+ setExpanded(false)
  clearNote()
  spotlight=false
  clearTimeout(viewTimer);viewTimer=0
@@ -109,19 +176,20 @@ function load(index,custom){
  let bits=decode(a.placed)
  for(let s=1;s<=N;s++)marks[s].forEach((_,i)=>marks[s][i]=bits[i+((s-1)>>3)*w*h]>>((s-1)%8)&1)
  }
- $('map').style.height=Math.min(90,58*h/w)+'px'
- $('map').style.width=Math.min(58,90*w/h)+'px'
- $('map').height=Math.round(192*h/w)
+ sizeMap()
  bounds(false)
  $('colors').scrollTop=0
  selectLayer(a?a.stage:1);historyBack=[];forward=[];hover=-1;sel=-1;mode=marks.some(q=>q&&q.some(Boolean))||a?.workspace?.painting===true?3:1;tool=0;solo=false;guide=true
- finished=null;nums=Array.from({length:N+1},()=>P.map(()=>0));steps=nums.map(()=>0)
+ nums=Array.from({length:N+1},()=>P.map(()=>0));steps=nums.map(()=>0)
  for(let s=1;s<=N;s++)layers[s].forEach(c=>{if(c!==255){nums[s][c]++;steps[s]++}})
  total=steps.reduce((a,b)=>a+b)
  $('layers').replaceChildren()
  for(let s=1;s<=N;s++){
  let btn=document.createElement('button');btn.className='layer';btn.innerHTML='<i>'+pad(s)+'</i><canvas></canvas><div><b></b><small></small></div><em></em>'
- btn.querySelector('b').textContent=lessons[s][0];let a=btn.querySelector('canvas');a.style.objectFit='contain';a.width=w;a.height=h;let g=a.getContext('2d');layers[s].forEach((c,i)=>{if(c!==255){g.fillStyle=css[c];g.fillRect(i%w,Math.floor(i/w),1,1)}})
+ btn.querySelector('b').textContent=lessons[s][0]
+ const icon=btn.querySelector('canvas')
+ icon.style.objectFit='contain';icon.width=w;icon.height=h
+ paintGrid(icon,[layers[s]])
  btn.onclick=()=>stage(s);$('layers').append(btn)
  }
  recalc();pick();guide=filled[st]!==steps[st]
@@ -139,15 +207,27 @@ function revealInList(list,el){
  if(item.top<box.top)list.scrollTop+=item.top-box.top-6
  else if(item.bottom>box.bottom)list.scrollTop+=item.bottom-box.bottom+6
 }
-function stage(s){
+// Continue forwards through unfinished layers. If the last one is done,
+// wrap back to anything skipped earlier.
+function nextOpenLayer(){
+ for(let i=1;i<N;i++){
+  const s=(st+i-1)%N+1
+  if(filled[s]<steps[s])return s
+ }
+ return 0
+}
+function stage(s,start=false){
  if(op||s<1||s>N)return
  if(st===s&&mode>=2)return
  clearNote()
- setMode(mode===3?3:2)
+ setMode(start||mode===3?3:2)
  selectLayer(s);pick()
  if(tool===3||tool===4)tool=0
  guide=steps[st]!==filled[st]
  hover=-1
+ // Only the explicit continue action moves to a new starting point.
+ // Browsing layers still keeps the camera and the full lesson text.
+ if(start)startTarget(!filled[st])
  save();ui()
  revealInList($('layers'),$('layers').children[s-1])
 }
@@ -167,17 +247,21 @@ function active(id,n){
   el.setAttribute('aria-pressed',i===n)
  })
 }
-let paletteLayer=null,paletteStyle=null,lastSelection=-1
+let paletteLayer=null,paletteStyle=null,lastSelection=-1,lastRemaining=-1
 function updatePalette(){
  const wrap=$('colors')
- const filtering=pendingOnly&&filled[st]<steps[st]
+ const left=counts[st].filter(n=>n>0).length,filtering=pendingOnly&&left>0
  wrap.classList.toggle('pending',filtering)
- $('pendingOnly').disabled=filled[st]===steps[st]
+ $('pendingOnly').disabled=!left
  $('pendingOnly').classList.toggle('on',filtering)
  $('pendingOnly').setAttribute('aria-pressed',filtering)
- // Reuse the buttons (including keyboard focus and scroll) across strokes.
- if(paletteLayer!==d||paletteStyle!==pixel){
-  paletteLayer=d;paletteStyle=pixel;lastSelection=-1
+ $('pendingOnly').title=filtering?'显示全部颜色':'只显示还没拼完的颜色'
+ $('pendingOnly').setAttribute('aria-label','仅待拼，本层还剩 '+left+' 色')
+ if(lastRemaining!==left)$('pendingColors').textContent=left+' 色'
+ // Keep focus and scroll across strokes and style changes. A new layer
+ // needs new controls, a style change only needs new swatch pictures.
+ if(paletteLayer!==d){
+  paletteLayer=d;paletteStyle=null;lastSelection=-1
   wrap.replaceChildren()
   wrap.scrollTop=wrap.scrollLeft=0
   for(const c of order()){
@@ -185,7 +269,6 @@ function updatePalette(){
    b.className='sw'
    b.dataset.color=c
    b.title='#'+P[c][2].toUpperCase()+' · 本层共 '+fmt(nums[st][c])+' 颗'
-   a.getContext('2d').drawImage(beads[c],0,0)
    const code=document.createElement('b'),name=document.createElement('span')
    code.textContent=P[c][0];name.textContent=P[c][1];name.className='colorName'
    b.append(a,code,name,document.createElement('small'))
@@ -195,24 +278,61 @@ function updatePalette(){
  }
  for(const b of wrap.children){
   const c=+b.dataset.color,remaining=counts[st][c]
-  b.classList.toggle('on',c===sel)
-  b.setAttribute('aria-pressed',c===sel)
+  if(paletteStyle!==pixel){
+   const g=b.firstChild.getContext('2d')
+   g.clearRect(0,0,72,72);g.drawImage(beads[c],0,0)
+  }
+  if(lastSelection!==sel&&(lastSelection<0||c===sel||c===lastSelection)){
+   b.classList.toggle('on',c===sel)
+   b.setAttribute('aria-pressed',c===sel)
+  }
+  if(+b.dataset.remaining===remaining)continue
+  b.dataset.remaining=remaining
   b.disabled=!remaining
-  b.setAttribute('aria-label',P[c][0]+' '+P[c][1]+' '+(remaining?fmt(remaining)+' 颗':'已完成'))
-  b.lastChild.textContent=remaining?fmt(remaining)+' 颗':'✓ 已完成'
+  const amount=remaining?fmt(remaining)+' 颗':'已完成'
+  b.setAttribute('aria-label',P[c][0]+' '+P[c][1]+' '+amount)
+  b.lastChild.textContent=(remaining?'':'✓ ')+amount
  }
- if(lastSelection!==sel){
+ paletteStyle=pixel
+ if(lastSelection!==sel||filtering&&lastRemaining!==left){
   revealInList(wrap,wrap.querySelector('.on'))
   lastSelection=sel
  }
+ lastRemaining=left
+}
+// Keep a run of swatch changes centred on the hand. A suggested colour
+// can be far away. Its proposed stop is not a new starting point until
+// the user goes there. A new frame, pan or layer invalidates this anchor.
+let paletteOrigin=null
+function palettePoint(){
+ const target=focus||outsideTarget
+ if(mode!==3||!guide)return
+ if(paletteOrigin&&paletteOrigin.target===target){
+  const i=paletteOrigin.index
+  if(i==null||visiblePart([i,i]))return i
+ }
+ if(focus)return Math.floor((focus[0]+focus[1])/2)
+}
+function rememberColorPoint(index){
+ paletteOrigin={target:focus||outsideTarget,index}
 }
 function chooseColor(c,anchor){
- if(op||!counts[st][c])return
+ if(op||touches.size||!counts[st][c])return
+ // Only a fresh start from the demo or original needs the opening zoom.
+ // A chart already has a camera. Comparing a reference parks one, too.
+ if(mode<2&&!drawingView){
+  sel=c;tool=0;clearTarget();locate();return
+ }
+ if(guide&&c===sel&&anchor==null&&(focus||outsideTarget)){
+  chooseTool(0);return
+ }
+ setMode(3)
+ const point=anchor??palettePoint()
  sel=c;tool=0;guide=true
- if(mode!==3){clearTarget();locate();return}
- suggestTarget(anchor)
+ suggestTarget(point)
+ rememberColorPoint(point)
  ui();rememberView()
- if(!focus&&z>1)note(P[c][0]+' 在画面外，点「定位下一处」')
+ if(!focus&&z>1)boardNote(P[c][0]+' 在画面外，点「定位下一处」')
 }
 function ui(){
  const done=filled.reduce((a,b)=>a+b,0),remaining=steps[st]-filled[st]
@@ -223,7 +343,7 @@ function ui(){
  $('saved').hidden=done>0
  active('layers',st-1);active('modes',mode);active('brushes',tool)
  if(!remaining||tool!==0||!guide)spotlight=false
- $('spot').hidden=mode!==3
+ $('spot').hidden=mode!==3||!remaining
  $('spot').disabled=!remaining
  $('spot').textContent=spotlight?'退出查找':'找本色'
  for(const [id,on] of [['solo',solo],['hide',!guide],['spot',spotlight]]){
@@ -242,50 +362,106 @@ function ui(){
  $('number').textContent='第 '+pad(st)+' / '+pad(N)+' 层'
  $('title').textContent=lessons[st][0]
  const color=P[sel][0]+' '+P[sel][1]
- updateLesson(remaining,done,color)
+ $('expand').hidden=mode!==3
+ $('focusLayer').textContent=pad(st)+' · '+lessons[st][0]
+ $('focusLayer').title='第 '+st+' 层 · '+fmt(filled[st])+' / '+fmt(steps[st])+' 颗'
+ $('focusColor').textContent=remaining?color+' · 余 '+fmt(counts[st][sel]):'本层完成 ✓'
+ $('focusColor').style.setProperty('--swatch',css[sel])
+ updateLesson(remaining,color)
  $('kit').hidden=mode!==3
- $('bucket').hidden=mode===3
- $('hint').textContent=[color+' · 余 '+fmt(counts[st][sel]),'拖动自动匹配颜色','点一格填相连同色','仅擦除本层','拖动画布'][tool]
- $('fillColor').disabled=!remaining;$('fillLayer').disabled=!remaining
- $('fillColor').textContent=remaining?'填满本色 '+P[sel][0]:'本色已完成'
- $('fillLayer').textContent=remaining?'填满本层':'本层已完成'
+ cvs.tabIndex=canAim()?0:-1
+ $('bucket').hidden=mode===3||!remaining
+ $('reviewHere').hidden=!!remaining
+ if(!remaining){
+  const end=done===total&&st===N
+  $('reviewHere').textContent=end?'存档与导出':'回看这一步'
+  $('reviewHere').title=end?'保存完整备份或导出作品':'查看拼到「'+lessons[st][0]+'」的画面'
+ }
+ $('hint').textContent=!remaining&&tool<=2?'本层完成 ✓':[color+' · 余 '+fmt(counts[st][sel]),'拖动自动匹配颜色','按住预览 · 移出取消','仅擦除本层','拖动画布'][tool]
+ $('fillColor').hidden=$('fillLayer').hidden=!remaining
+ $('fillColor').textContent='填满本色 '+P[sel][0]
  $('counts').textContent=remaining?'还差 '+fmt(remaining)+' 颗':'本层完成 ✓'
  updatePalette()
  status();draw()
 }
-function updateLesson(remaining=steps[st]-filled[st],done=filled.reduce((a,b)=>a+b,0),color=P[sel][0]+' '+P[sel][1]){
+function updateLesson(remaining=steps[st]-filled[st],color=P[sel][0]+' '+P[sel][1]){
  let lesson=lessons[st][1]
  if(mode===3&&focus&&tool<=2&&guide){
   let [f,j]=focus,x=f%w+1,y=Math.floor(f/w)+1
-  if(tool===2)lesson='点第 '+y+' 行、第 '+x+' 列的绿框，填满相连的 '+color+'。'
+  if(tool===2){
+   const area=regionAt(f)
+   if(area)lesson='点绿框可填入相连的 '+fmt(area.ids.length)+' 颗 '+color+'。按 N 找下一块。'
+  }
   else lesson='第 '+y+' 行，第 '+x+(j===f?' 列。点绿框放一颗':' 至 '+(j%w+1)+' 列。沿绿框拖动，放 '+(j-f+1)+' 颗')+' '+color+'。'
  }
  if(mode===3&&spotlight)lesson='亮框标出剩余的 '+fmt(counts[st][sel])+' 颗 '+color+'。'+(focus?'黄框是当前位置，按 N 找下一处。':'切换色卡可继续查找。')
  if(mode===3&&guide&&outsideTarget)lesson='第 '+(Math.floor(outsideTarget[0]/w)+1)+' 行的 '+P[sel][0]+' 在画面外。点「'+(tool===2?'定位下一块':'定位下一处')+'」或按 N 继续。'
- if(!remaining)lesson=done===total?'全部 '+fmt(total)+' 颗已拼好。可以在「存档与导出」保存你的作品。':'本层 '+fmt(steps[st])+' 颗已拼好。点「回看作品」欣赏画面，或继续下一层。'
+ if(!remaining){
+  const next=nextOpenLayer()
+  lesson=next?'本层 '+fmt(steps[st])+' 颗已拼好。可先回看作品，或按 N '+(filled[next]?'继续':'开始')+'第 '+next+' 层「'+lessons[next][0]+'」。':
+   '全部 '+fmt(total)+' 颗已拼好。按 N 回看作品，导出自己拼好的画面。'
+ }
  $('lesson').textContent=lesson
  $('lesson').title=lesson
- updateStart(remaining,done,color)
+ updateStart(remaining,color)
+}
+function chartState(i){
+ if(o[i]!==st)return solo?'本层空格':'下层参考'
+ return m[i]?'已拼':d[i]===sel?'本色待拼':'待拼'
 }
 function status(pointerOnly=false){
+ const compact=X<440
+ const colorName=c=>P[c][0]+(compact&&P[c][1].length>4?'':' '+P[c][1])
  const isHover=hover>=0&&mode>=2&&o[hover]===st&&(mode===2||m[hover]||guide)
  const target=mode===3&&tool<=2&&guide&&focus?focus:null
  const index=isHover?hover:target?.[0]
  let text=['作品参考','成品示范 · '+colorCount+' 色',solo?'仅本层 · 放大看色号':'本层蓝图 · 下层淡显',
   steps[st]===filled[st]?'本层已完成 · '+fmt(steps[st])+' 颗':guide?(z*fit<10&&tool!==2?smallBoardHint():pixel?'实色为已拼 · 色号为提示':'方格为提示 · 圆豆已拼'):'已拼至本层 · 提示关闭'][mode]
- if(index!=null){
+ if(aiming()||mode===2&&hover>=0){
+  const coords=(1+Math.floor(hover/w))+' 行 · '+(1+hover%w)+' 列'
+  const name=o[hover]===st?(mode===2&&!compact?colorName(d[hover]):P[d[hover]][0])+' · ':''
+  text=coords+(compact?'\n':'　')+name+(mode===2?chartState(hover):aimHint())
+ }else if(index!=null){
   const end=!isHover&&target[1]!==index?'–'+(target[1]%w+1):''
-  text=(1+Math.floor(index/w))+' 行 · '+(index%w+1)+end+' 列　'+P[d[index]][0]+' '+P[d[index]][1]
+  text=(1+Math.floor(index/w))+' 行 · '+(index%w+1)+end+' 列　'+colorName(d[index])
+ }else if(mode===2){
+  const pick=(window.matchMedia?.('(pointer: coarse)').matches?'长按':'右键')+'取色开拼'
+  const key='绿边 '+P[sel][0]+(filled[st]?scale<9?' · 已拼淡显':' · 圆格已拼':'')
+  text=filled[st]===steps[st]?'本层已拼完 · 全部色号':key+(compact?'\n':' · ')+pick
  }
- if($('info').textContent!==text)$('info').textContent=text
+ const area=activeRegion()
+ if(area&&compact){
+  text=P[area.color][0]+' · '+fmt(area.ids.length)+' 颗\n'+(op?'松开填入':'填充预览')+(regionClipped(area)?' · 含画外':'')
+ }else if(area)text=colorName(area.color)+' · '+(op?'松开填入 ':'将填 ')+regionCount(area)
+ else if(op?.region)text='已移出范围 · 松开取消'
+ if(op?.picking){
+  const c=d[hover]
+  text=hover<0?'已移出画布 · 松开取消':c===255?'本层空格 · 滑动选色':
+   colorName(c)+' · '+(counts[st][c]?'松开取色':'本色已完成')
+ }
+ const preview=previewStop()
+ if(preview){
+  const [a,b]=preview,cols=(a%w+1)+(a===b?'':'–'+(b%w+1))
+  const row=Math.floor(a/w)+1,away=!visiblePart(preview)
+  text=heldStop?row+'行 '+cols+'列\n'+(away?'画外 · ':'松开前往 ')+'滑出取消':
+   previewLabel()+' · '+row+' 行 '+cols+' 列'+(away?' · 画外':'')
+ }
+ $('info').classList.toggle('preview',!!preview)
+ $('info').classList.toggle('inspecting',!!(aiming()||preview||op?.picking||op?.region||area&&hover>=0))
+ if(noticeCell!=null&&hover!==noticeCell&&(isHover||mode===2&&hover>=0)){
+  $('notify').classList.toggle('past',true)
+  noticeCell=null
+ }
+ if($('info').textContent!==text)$('info').textContent=$('info').title=text
  if(pointerOnly)return
- $('fit').textContent=z>1?Math.round(z*100)+'% · 全图':detailView?'返回细节':'全图'
+ $('viewZoom').textContent=z>1?Math.round(z*100)+'%':''
+ $('fitLabel').textContent=z===1&&detailView?'返回细节':'全图'
  $('fit').disabled=z===1&&!detailView
  $('minus').disabled=z<=1
  $('plus').disabled=z*fit>=53.99
 }
 function smallBoardHint(){
  if(tool===4)return '拖动画布 · 双指或滚轮缩放'
- if(window.matchMedia?.('(pointer: coarse)').matches)return '轻点格子放大 · 双指缩放'
- return tool===3?'拖动擦除 · 滚轮缩放':'拖动连拼 · 滚轮缩放'
+ if(window.matchMedia?.('(pointer: coarse)').matches)return tool<=1?'轻点放大 · 长按取色':'轻点格子放大 · 双指缩放'
+ return tool===3?'拖动擦除 · 方向键微调':'拖动连拼 · 方向键微调'
 }

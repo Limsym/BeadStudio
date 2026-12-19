@@ -1,5 +1,28 @@
 // Keep the drawing camera independent of the full-size reference and demo.
-let drawingView=null, detailView=null, viewTimer=0
+let drawingView=null,detailView=null,viewTimer=0,anchored=false
+let expanded=false
+// Move the real save indicator, including its warning state and click action.
+// Focus mode is temporary and never changes a work's saved preferences.
+function setExpanded(on){
+ if(expanded===on)return
+ expanded=on
+ document.body.classList.toggle('expanded',on)
+ $('focusHeader').hidden=!on
+ if(on)$('focusHeader').append($('disk'))
+ else $('size').before($('disk'))
+ const label=on?'退出专注':'专注拼制'
+ $('expand').title=label+(on?' (Esc)':' (X)')
+ $('expand').setAttribute('aria-pressed',on)
+ $('expand').setAttribute('aria-label',label)
+ $('expandName').textContent=on?'退出':'专注'
+}
+function toggleExpanded(){
+ if(mode!==3||op||touches.size||navigating!==null)return
+ setExpanded(!expanded)
+ hover=-1
+ clearNote();bounds()
+}
+$('expand').onclick=toggleExpanded
 const zoomKey='BeadStudio:locateZoom'
 // Zero means keep the current camera scale. Other values are relative to fit.
 let locateZoom=2,pendingZoom
@@ -8,9 +31,9 @@ try{
  if(raw==='0'||(+raw>=1&&+raw<=20))locateZoom=+raw
 }catch{}
 function zoomLabel(){
- const label=locateZoom?'视野 '+locateZoom+'×':'保持当前'
- $('zoomPref').textContent=label
- $('zoomPref').setAttribute('aria-label','定位视野 · '+label)
+ $('zoomPrefix').hidden=!locateZoom
+ $('zoomLevel').textContent=locateZoom?locateZoom+'×':'保持'
+ $('zoomPref').setAttribute('aria-label','定位视野 · '+(locateZoom?locateZoom+'×':'保持当前'))
 }
 function selectZoom(value){
  pendingZoom=value
@@ -40,6 +63,7 @@ $('applyZoom').onclick=()=>{
  if(mode>=2&&locateZoom){
   if(z>1&&locateZoom===1)detailView=camera()
   z=locateScale()
+  anchored=false
   if(focus){
    cx=focus[0]%w+(focus[1]-focus[0]+1)/2
    cy=Math.floor(focus[0]/w)+.5
@@ -51,7 +75,7 @@ $('applyZoom').onclick=()=>{
 }
 zoomLabel()
 function camera(){
- return {x:cx,y:cy,zoom:z,cell:z>1?z*fit:0}
+ return {x:cx,y:cy,zoom:z,cell:z>1?z*fit:0,anchored:anchored&&z>1||undefined}
 }
 function applyCamera(view){
  const valid=view&&Number.isFinite(view.x)&&Number.isFinite(view.y)&&
@@ -60,6 +84,7 @@ function applyCamera(view){
  // Existing snapshots stored only the cell size in CSS pixels.
  const ratio=valid&&Number.isFinite(view.zoom)?view.zoom:view?.cell/fit
  z=valid?Math.max(1,Math.min(54/fit,ratio)):1
+ anchored=z>1&&view.anchored===true
  cx=z===1?w/2:view.x
  cy=z===1?h/2:view.y
  hover=-1
@@ -83,6 +108,7 @@ function toggleOverview(){
 }
 function setMode(next){
  if(next===mode)return
+ if(next!==3)setExpanded(false)
  if(mode>=2&&next<2){
   drawingView={camera:camera(),detail:detailView}
   detailView=null
@@ -94,11 +120,15 @@ function setMode(next){
  }
  hover=-1
  mode=next
+ // A tool, swatch or undo can use the restored camera immediately, before
+ // the next animation frame has a chance to recalculate visible cells.
+ if(mode>=2)positionBoard()
 }
 // Extra fields are optional, so an older progress file still opens at full view.
 function workspace(){
  const view=drawingView?.camera||camera()
- return {view,painting:mode===3,detail:drawingView?drawingView.detail:detailView,sel,tool,guide,solo,focus}
+ return {view,painting:mode===3,detail:drawingView?drawingView.detail:detailView,sel,tool,guide,solo,
+  focus,outside:outsideTarget||undefined,split:splitFrame||undefined,spotlight:spotlight||undefined,route:savedRoute()}
 }
 function restoreWorkspace(state){
  drawingView=detailView=null
@@ -110,12 +140,12 @@ function restoreWorkspace(state){
  if(Number.isInteger(state.tool)&&state.tool>=0&&state.tool<=4)tool=state.tool
  guide=state.guide!==false
  solo=state.solo===true
- if(Array.isArray(state.focus)){
-  let [i,j]=state.focus
-  if(Number.isInteger(i)&&Number.isInteger(j)&&i>=0&&j>=i&&j<d.length&&
-    Math.floor(i/w)===Math.floor(j/w)&&d.subarray(i,j+1).every(c=>c===sel)&&
-    !m.subarray(i,j+1).some(Boolean))focus=[i,j]
- }
+ if(tool>2||!counts[st][sel])return
+ spotlight=state.spotlight===true&&guide&&tool===0&&sel===state.sel
+ focus=validTarget(state.focus)
+ if(!focus)outsideTarget=validTarget(state.outside)
+ if(sel===state.sel&&tool===state.tool)restoreSequence(state)
+ keepCurrentInView()
 }
 function rememberView(){
  if(mode!==3||loading||!ready)return
@@ -129,9 +159,9 @@ function commitView(){
  if(!op&&mode===3)save(true)
 }
 window.addEventListener('pagehide',commitView)
-document.addEventListener('visibilitychange',()=>{if(document.hidden)commitView()})
-function viewChanged(){
- hover=-1
+document.addEventListener('visibilitychange',()=>{if(document.hidden){endPreview();commitView()}})
+function viewChanged(index=-1){
+ hover=index
  updateLesson()
  draw()
  status()
@@ -141,6 +171,8 @@ function bounds(refresh=true){
  let r=$('work').getBoundingClientRect()
  X=r.width;Y=r.height
  let dpi=Math.min(2,devicePixelRatio||1)
+ // Assigning canvas dimensions clears the pixels immediately, before RAF.
+ paintedTarget=paintedRegion=shownAim=null
  for(const surface of [cvs,$('overlay')]){
   surface.width=Math.round(X*dpi);surface.height=Math.round(Y*dpi)
   surface.getContext('2d').setTransform(dpi,0,0,dpi,0,0)
@@ -148,18 +180,69 @@ function bounds(refresh=true){
  fit=Math.max(.25,Math.min((X-42)/w,(Y-36)/h))
  if(z>1)z=Math.max(1,Math.min(z,54/fit))
  if(w&&refresh){
+  keepCurrentInView()
   updateLesson();status();draw()
   revealInList($('layers'),$('layers').children[st-1])
   revealInList($('colors'),$('colors').querySelector('.on'))
  }
 }
-function zoom(f,x=X/2,y=Y/2){
- const old=z
- z=Math.max(1,Math.min(Math.max(1,54/fit),z*f))
- if(z===1&&old>1)detailView={x:cx,y:cy,zoom:old,cell:old*fit}
+// Wheel and pinch zoom should keep one bead under the pointer, even when
+// one axis of the picture still fits. Allow at most the original full-view
+// margin on either side. Guided jumps still centre the shorter axis.
+function positionBoard(){
+ scale=z*fit
+ const inset=mode>=2&&scale>=16?30:0
+ function limit(v,span,n){
+  // A fitted chart has 42 × 36 px to spare. Leave 30 px for each
+  // ruler and 3 px on both sides for a frame around an edge cell.
+  if(z===1)return inset?Math.min(n/2,(span/2-inset-3)/scale):n/2
+  if(!anchored&&span-2*inset>=n*scale)return n/2
+  const half=Math.max(0,(span/2-inset-6)/scale)
+  const low=anchored?Math.min(half,n/(2*z)):half
+  return Math.max(low,Math.min(n-low,v))
+ }
+ cx=limit(cx,X,w);cy=limit(cy,Y,h)
+ L=X/2-cx*scale;T=Y/2-cy*scale
+ return inset
+}
+// A saved stop or keyboard cursor can fall behind a ruler on a narrower
+// screen. Reveal it along the affected axis, keeping the same magnification.
+function keepCurrentInView(){
+ if(mode!==3||z<=1||op||pinch)return
+ const target=aiming()?[hover,hover]:guide&&focus
+ if(!target)return
+ positionBoard()
+ revealRun(target)
+}
+function revealRun([i,j]){
+ const inset=scale>=16?30:0
+ function shift(start,end,span){
+  if(start>=inset&&end<span)return 0
+  const pad=Math.min(scale*1.5,(span-inset-(end-start))/2)
+  // Keep an oversized row where it is if part of it is still visible.
+  if(pad<=0)return end>=inset&&start<span?0:(start+end-inset-span)/(2*scale)
+  return (start<inset?start-inset-pad:end-span+pad)/scale
+ }
+ const y=T+(Math.floor(i/w)+.5)*scale
+ const dx=shift(L+(i%w+.5)*scale,L+(j%w+.5)*scale,X),dy=shift(y,y,Y)
+ if(!dx&&!dy)return false
+ cx+=dx;cy+=dy
+ positionBoard()
+ return true
+}
+function boundedZoom(value){
+ return value<=1+1e-8?1:Math.min(Math.max(1,54/fit),value)
+}
+function zoom(f,x,y){
+ const old=z,atPointer=x!=null&&y!=null
+ const next=boundedZoom(z*f)
+ if(next===1&&old>1)detailView=camera()
+ z=next
+ anchored=z>1&&(anchored||atPointer)
  const q=(1/old-1/z)/fit
- cx+=(x-X/2)*q;cy+=(y-Y/2)*q
- viewChanged()
+ if(atPointer){cx+=(x-X/2)*q;cy+=(y-Y/2)*q}
+ positionBoard()
+ viewChanged(atPointer&&mode>=2?cell(x,y):-1)
 }
 function cell(x,y){
  let u=Math.floor((x-L)/scale),v=Math.floor((y-T)/scale)

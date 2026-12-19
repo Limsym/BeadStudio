@@ -39,6 +39,11 @@
   markSeen()
  }
  button.onclick=$('allUpdates').onclick=()=>show(false)
+ const practice=$('tryPractice')
+ if(practice)practice.onclick=()=>{
+  dialog.close()
+  $('help').click()
+ }
  $('closeUpdates').onclick=$('dismissUpdates').onclick=()=>dialog.close()
  dialog.addEventListener('close',()=>{
   if(location.hash==='#updates'){
