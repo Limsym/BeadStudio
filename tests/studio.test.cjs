@@ -403,6 +403,52 @@ test('detail repaints snap adjacent cell borders to the very same device pixel',
  assert.ok(run('boxes.every(r=>r.every(v=>Math.abs(v*devicePixelRatio-Math.round(v*devicePixelRatio))<1e-8))'))
 })
 
+test('detail draws each visible bead colour at the screen resolution and reuses it across pans',()=>{
+ const run=studio()
+ run(`
+  setMode(1);devicePixelRatio=1.25;scale=17.6;L=T=0
+  const rendered=[],originalDraw=drawBead
+  drawBead=(g,c,x,y,s)=>{rendered.push([c,s]);originalDraw(g,c,x,y,s)}
+  paintDetail(ctx,false,0,0,8,1)
+  const visible=new Set([...surface.cells].filter(c=>c>=0))
+  const stamp=surface.stamps
+ `)
+ assert.ok(run('visible.size>0&&rendered.length===visible.size&&rendered.every(([c,s])=>visible.has(c)&&s===22)'))
+ run('rendered.length=0;L=-.25;paintDetail(ctx,false,0,0,8,1)')
+ assert.ok(run('surface.stamps===stamp&&!rendered.length'))
+ run('scale=19.2;paintDetail(ctx,false,0,0,8,1)')
+ assert.ok(run('surface.stamps!==stamp&&rendered.length===visible.size&&rendered.every(([,s])=>s===24)'))
+ run('rendered.length=0;scale=46;paintDetail(ctx,false,0,0,8,1)')
+ assert.ok(run('!rendered.length'))
+ run('scale=16;styleChange(true);paintDetail(ctx,false,0,0,8,1)')
+ assert.ok(run('!rendered.length&&!surface.stamps'))
+ run('styleChange(false);setMode(2);paintDetail(ctx,false,0,0,8,1)')
+ assert.ok(run('!rendered.length&&!surface.stamps'))
+})
+
+test('PNG stamps only include placed colours and stay independent of zoom and palette changes',()=>{
+ const run=studio()
+ run(`
+  const calls=[],originalDraw=drawBead
+  drawBead=(g,c,x,y,s)=>{calls.push([c,s]);originalDraw(g,c,x,y,s)}
+  result(true)
+ `)
+ assert.ok(run('!calls.length'))
+ run(`
+  m[0]=1;recalc()
+  const first=d[0],mask=pack()
+  result(true);result(true)
+  const downloaded=exportSprites
+ `)
+ assert.ok(run('calls.length===1&&calls[0].join()===[first,16].join()'))
+ run('setMode(3);guide=false;scale=24;L=T=0;paintDetail(ctx,false,0,0,8,1);result(true)')
+ assert.ok(run('calls.length===2&&calls[1][1]===24&&exportSprites===downloaded&&surface.stamps!==exportSprites'))
+ run('result(true,N,8);result(true,N,8)')
+ assert.ok(run('calls.length===3&&calls[2][1]===8&&exportSprites!==downloaded'))
+ run('styleChange(true);result(true);styleChange(false);result(true,N,8)')
+ assert.ok(run('calls.length===4&&calls[3][1]===8&&exportSprites.beads===beads&&pack()===mask'))
+})
+
 test('shared shadows appear only between placed beads and clear on undo',()=>{
  const run=studio()
  run(`

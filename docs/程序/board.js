@@ -106,6 +106,19 @@ function bead(color,c){
  else drawBead(g,c,0,0,72)
  return a
 }
+// Draw holes and highlights at the destination resolution. A partial
+// layer or a close-up usually needs just a few colours from the palette.
+function beadStamps(size){
+ const images=[]
+ return {beads,size,get(c){
+  if(!images[c]){
+   const a=make(size,size)
+   drawBead(a.getContext('2d'),c,0,0,size)
+   images[c]=a
+  }
+  return images[c]
+ }}
+}
 
 let w,h,d,o,m,counts,nums,steps,filled,st,sel,mode=1,tool=0,solo=false,guide=true,historyBack=[],forward=[],key,snapshots={},X,Y,z,cx,cy,scale,L,T,fit,raf=0,hover=-1,focus=null,op=null,space=false,timer
 let noticeCell=null
