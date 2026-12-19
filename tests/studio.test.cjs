@@ -19,7 +19,8 @@ function studio(index=1,offline=false){
  function element(){
   const pixels=(w,h)=>({data:new Uint8ClampedArray(4*w*h)})
   const context={fillRect:noop,strokeRect:noop,clearRect:noop,setTransform:noop,drawImage:noop,fillText:noop,
-   save:noop,restore:noop,beginPath:noop,rect:noop,clip:noop,moveTo:noop,lineTo:noop,stroke:noop,
+   save:noop,restore:noop,beginPath:noop,rect:noop,roundRect:noop,clip:noop,moveTo:noop,lineTo:noop,stroke:noop,
+   translate:noop,fill:noop,
    createImageData:pixels,getImageData:(x,y,w,h)=>pixels(w,h),putImageData:noop}
   return {children:[],dataset:{},style:{setProperty:noop},classList:{toggle:noop},addEventListener:noop,setPointerCapture:noop,
    append(...nodes){this.children.push(...nodes);this.lastChild=nodes.at(-1);this.firstChild=this.children[0]},
@@ -32,7 +33,7 @@ function studio(index=1,offline=false){
  }
  const context=vm.createContext({
   art:{...structuredClone(art),reference:'data:image/png;base64,AA=='},index,atob,btoa,Image:class {},Option:class {},devicePixelRatio:1,location:{protocol:offline?'file:':'https:'},
-  document:{body:element(),addEventListener:noop,createElement:element,getElementById(id){
+  document:{body:element(),addEventListener:noop,querySelector:()=>null,createElement:element,getElementById(id){
    if(!nodes.has(id)){
     const node=element()
     if(id==='start')Object.defineProperty(node,'textContent',{get(){
@@ -360,6 +361,70 @@ test('a small board keeps the crosshair and draws on the first mouse or pen pres
   run('chooseTool(4)')
   assert.equal(run('canvasCursor()'),'grab')
  }
+})
+
+function touchSampler(){
+ const run=pattern(Array(8).fill('#.#.#.#.'))
+ run(`
+  let fire
+  setTimeout=(cb,t)=>{if(t===400)fire=cb;return 1}
+  fit=2;cx=4;cy=4;nearCenter()
+  function finger(x=2,y=3,id=1){return pointer(id,L+(x+.5)*scale,T+(y+.5)*scale)}
+  function hold(x=2){beginStroke(finger(x));fire();paintInspection()}
+ `)
+ return run
+}
+
+test('holding and sliding a finger picks the last displayed colour without moving or drawing',()=>{
+ for(const start of [0,1]){
+  const run=touchSampler()
+  run('chooseTool('+start+');const original=camera();hold()')
+  assert.ok(run('op.picking&&op.shown===26&&$("info").textContent.includes("松开取色")'))
+  run('moveStroke(finger(3));paintInspection()')
+  assert.ok(run('op.shown===27&&sel===0&&!historyBack.length'))
+  // Releasing one cell to the right (2 px) cannot sample a different colour.
+  run('endStroke(finger(4))')
+  assert.ok(run('sel===1&&focus[0]===27&&tool===0&&guide&&hover===-1'))
+  assert.ok(run('!op&&!touches.size&&!historyBack.length&&!m.some(Boolean)&&JSON.stringify(camera())===JSON.stringify(original)'))
+ }
+})
+
+test('picking cancels on a second finger, escape, leave, loss of focus and capture',()=>{
+ for(const cancel of [
+  'beginStroke(finger(4,3,2));endStroke(finger(4,3,2))',
+  'window.onkeydown({key:"Escape",preventDefault(){}})',
+  'endStroke(pointer(1,-3,20))',
+  'window.onblur()',
+  'endStroke({...finger(3),type:"lostpointercapture"})'
+ ]){
+  const run=touchSampler()
+  run('hold(3);'+cancel+';endStroke(finger(3));fire()')
+  assert.ok(run('!op&&!pinch&&!touches.size&&sel===0&&z===1&&!m.some(Boolean)&&!historyBack.length'),cancel)
+ }
+})
+
+test('ordinary touch drags preempt sampling, and a swipe at overview never zooms on release',()=>{
+ const run=touchSampler()
+ run('beginStroke(finger());moveStroke(finger(6));moveStroke(finger(-6));fire();endStroke(finger())')
+ assert.ok(run('z===1&&!m.some(Boolean)&&sel===0'))
+ run('z=12;nearCenter();chooseTool(1);beginStroke(finger());moveStroke(finger(6));fire();endStroke(finger(6))')
+ assert.ok(run('filled[1]===5&&historyBack.length===1&&tool===1'))
+ run('const stale=fire;beginStroke(finger(1));stale()')
+ assert.ok(run('op.pending&&!op.picking'))
+ run('endStroke(finger(1));fire()')
+ assert.ok(run('!op&&filled[1]===6&&historyBack.length===2'))
+})
+
+test('a captured fill released outside the viewport cancels even over the same offscreen region',()=>{
+ const run=pattern(Array(8).fill('########'))
+ run(`
+  X=200;Y=164;z=48/fit;nearCenter();chooseTool(2)
+  const outside=pointer(1,206,106)
+  beginStroke(pointer(1,90,98));moveStroke(outside)
+ `)
+ assert.ok(run('cell(206,106)>=0&&op.region&&!activeRegion()'))
+ run('endStroke(outside)')
+ assert.ok(run('!m.some(Boolean)&&!historyBack.length&&!op'))
 })
 
 test('locate accepts fit, presets, custom magnification and the current scale',()=>{

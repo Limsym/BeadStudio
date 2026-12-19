@@ -96,7 +96,26 @@ for(const id of ['layers','colors']){
 // touch also rolls back any uncommitted marks made by the first finger.
 const touches=new Map()
 let pinch=null
+// A held finger in single or follow mode can sample like a mouse right click.
+// Keep the timer with this contact, never with a later stroke or pinch.
+function stopHold(){
+ if(op?.hold){clearTimeout(op.hold);op.hold=0}
+}
+function visibleCellAt(x,y){
+ return x>=0&&x<X&&y>=0&&y<Y?cell(x,y):-1
+}
+function holdToPick(stroke){
+ stroke.hold=setTimeout(()=>{
+  if(op!==stroke||!stroke.hold||!stroke.pending||touches.size!==1||
+     document.hidden||document.querySelector('dialog[open]'))return
+  stroke.hold=0
+  stroke.picking=true
+  const p=touches.get(stroke.id)
+  clearNote();inspectCell(visibleCellAt(p.x,p.y));draw()
+ },400)
+}
 function rollback(){
+ stopHold()
  if(op?.ids)for(const i of op.ids)m[i]=1-m[i]
  if(op?.ids?.length)fillCache=null
  op=null
@@ -139,6 +158,7 @@ function beginStroke(e){
  if(!pan||sample)inspectCell(i)
  const straight=e.shiftKey&&!pan&&e.pointerType!=='touch'&&tool!==2&&i>=0
  op={id:e.pointerId,pan,enlarge,sample,ids:[],i,x,y,cx,cy,pending:e.pointerType==='touch',axis:straight?'pending':null}
+ if(op.pending&&!pan&&tool<=1&&i>=0)holdToPick(op)
  if(!pan&&tool===2){clearNote();op.region=regionAt(i)}
  if(pan||tool===2)draw()
  if(!op.pending)cvs.setPointerCapture(e.pointerId)
@@ -151,13 +171,18 @@ function moveStroke(e){
   if(pinch){if(touches.size>=2)movePinch();return}
  }
  if(op&&op.id!==e.pointerId)return
+ if(op?.picking){inspectCell(visibleCellAt(x,y));return}
+ if(op?.hold&&Math.hypot(x-op.x,y-op.y)>=4)stopHold()
  if(op?.pan){
   if(op.sample&&Math.hypot(x-op.x,y-op.y)<4)return
   op.sample=false
   cx=op.cx-(x-op.x)/scale;cy=op.cy-(y-op.y)/scale
   clearTarget();hover=-1;draw();return
  }
- if(op?.enlarge)return
+ if(op?.enlarge){
+  if(Math.hypot(x-op.x,y-op.y)>12)op.moved=true
+  return
+ }
  if(op?.axis){
   if(op.axis==='pending'){
    const dx=Math.abs(x-op.x),dy=Math.abs(y-op.y)
@@ -170,7 +195,7 @@ function moveStroke(e){
   if(op.axis==='row')y=op.y
   else x=op.x
  }
- const i=cell(x,y)
+ const i=op&&tool===2?visibleCellAt(x,y):cell(x,y)
  if(op&&tool!==2){
   if(op.pending){
    if(Math.hypot(x-op.x,y-op.y)<4)return
@@ -191,12 +216,20 @@ function endStroke(e){
  if(!op||op.id!==e.pointerId)return
  if(e.type!=='pointerup'){rollback();return}
  const a=op
+ stopHold()
+ if(a.picking){
+  op=null;hover=-1
+  // At full view one pixel of lift-off jitter can cross a colour boundary.
+  // A release outside the board cancels. Inside, honour the last preview.
+  if(a.shown>=0&&visibleCellAt(e.offsetX,e.offsetY)>=0)sampleColor(a.shown)
+  draw();return
+ }
  // A quick drag can end between two pointermove events. Process the final
  // segment while the original tool and undo group are still active.
  if(!a.enlarge&&(a.pan||tool!==2)&&Number.isFinite(e.offsetX)&&Number.isFinite(e.offsetY)&&
     (e.offsetX!==a.x||e.offsetY!==a.y))moveStroke(e)
  if(!a.pan&&!a.enlarge&&tool===2){
-  const end=cell(e.offsetX,e.offsetY)
+  const end=visibleCellAt(e.offsetX,e.offsetY)
   if(a.region&&!a.region.mask[end]){
    op=null;hover=end;draw();note('已移出范围，取消填充');return
   }
@@ -211,6 +244,9 @@ function endStroke(e){
  }
  if(a.pan){viewChanged();return}
  if(a.enlarge){
+  if(a.moved||Math.hypot(e.offsetX-a.x,e.offsetY-a.y)>12||visibleCellAt(e.offsetX,e.offsetY)<0){
+   hover=-1;draw();return
+  }
   z=30/fit;cx=a.i%w+.5;cy=Math.floor(a.i/w)+.5
   clearTarget();viewChanged();return
  }
@@ -308,6 +344,7 @@ $('fillColor').onclick=()=>bulk(false)
 $('bucket').onclick=()=>chooseTool(2)
 
 window.onkeydown=e=>{
+ if(e.key==='Escape'&&op?.picking){e.preventDefault();hover=-1;rollback();note('已取消取色');return}
  if(e.key==='Escape'&&op?.region){e.preventDefault();rollback();note('已取消填充');return}
  if(!ready||op||touches.size||e.isComposing||document.querySelector('dialog[open]')||
     e.target.matches('select,input,textarea,[contenteditable]')||e.altKey)return

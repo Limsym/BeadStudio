@@ -317,6 +317,11 @@ function status(pointerOnly=false){
  const area=activeRegion()
  if(area)text=P[area.color][0]+' '+P[area.color][1]+' · '+(op?'松开填入 ':'将填 ')+regionCount(area)
  else if(op?.region)text='已移出范围 · 松开取消'
+ if(op?.picking){
+  const c=d[hover]
+  text=hover<0?'已移出画布 · 松开取消':c===255?'本层空格 · 滑动选色':
+   P[c][0]+' '+P[c][1]+' · '+(counts[st][c]?'松开取色':'本色已完成')
+ }
  const preview=previewStop()
  if(preview){
   const [a,b]=preview,cols=(a%w+1)+(a===b?'':'–'+(b%w+1))
@@ -332,6 +337,6 @@ function status(pointerOnly=false){
 }
 function smallBoardHint(){
  if(tool===4)return '拖动画布 · 双指或滚轮缩放'
- if(window.matchMedia?.('(pointer: coarse)').matches)return '轻点格子放大 · 双指缩放'
+ if(window.matchMedia?.('(pointer: coarse)').matches)return tool<=1?'轻点放大 · 长按取色':'轻点格子放大 · 双指缩放'
  return tool===3?'拖动擦除 · 滚轮缩放':'拖动连拼 · 滚轮缩放'
 }

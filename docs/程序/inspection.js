@@ -30,6 +30,7 @@ function paintInspection(){
   drawPreview(g,preview)
   g.restore();return
  }
+ if(op?.picking)op.shown=hover
  if(hover<0||op?.pan||space)return
  const s=scale,x=L+hover%w*s,y=T+Math.floor(hover/w)*s
  g.save()
@@ -56,6 +57,52 @@ function paintInspection(){
  g.strokeRect(x-1,y-1,s+2,s+2)
  g.strokeStyle='#143c3b';g.lineWidth=s<8?1:1.8
  g.strokeRect(x,y,s,s)
+ g.restore()
+ if(op?.picking)drawSampler(g,hover)
+}
+
+// Keep the small sampling card clear of the finger. Short landscape
+// canvases can leave more room beside the contact than above or below.
+function samplerBounds(i){
+ const x=L+(i%w+.5)*scale,y=T+(Math.floor(i/w)+.5)*scale
+ const step=Y<238?10:14,width=step*5+88,height=step*5+14,gap=34
+ let left=x-width/2,top=y-height/2
+ // Keep the card on the same side during fine adjustments near the top.
+ if(y>=height+gap+4&&(op?.below!==true||Y-y<height+gap+4))top=y-height-gap
+ else if(Y-y>=height+gap+4)top=y+gap
+ else if(Math.max(x,X-x)-width>=Math.max(y,Y-y)-height)left=x>X/2?x-width-gap:x+gap
+ else top=y>Y/2?4:Y-height-4
+ return {x:Math.round(Math.max(4,Math.min(X-width-4,left))),
+  y:Math.round(Math.max(4,Math.min(Y-height-4,top))),width,height,step}
+}
+function drawSampler(g,i){
+ const {x,y,width,height,step}=samplerBounds(i)
+ op.below=y>T+(Math.floor(i/w)+.5)*scale
+ const mid=7+2*step,tx=width-41
+ const c=d[i],empty=c===255,available=!empty&&counts[st][c]>0
+ g.save()
+ g.translate(x,y)
+ g.shadowColor='#142e3659';g.shadowBlur=12;g.shadowOffsetY=3
+ g.fillStyle='#fffefa';g.beginPath();g.roundRect(0,0,width,height,11);g.fill()
+ g.shadowColor='transparent'
+ g.lineWidth=1;g.strokeStyle='#18363840';g.stroke()
+ // All five cells across are shown at their true palette colours, including
+ // other colours dimmed by the single-colour guide on the main board.
+ for(let v=-2;v<=2;v++)for(let u=-2;u<=2;u++){
+  const col=i%w+u,row=Math.floor(i/w)+v
+  const a=col<0||col>=w||row<0||row>=h?255:d[row*w+col]
+  g.fillStyle=a===255?'#e5eae5':css[a]
+  g.fillRect(mid+u*step,mid+v*step,step-1,step-1)
+ }
+ g.strokeStyle='white';g.lineWidth=4;g.strokeRect(mid-1,mid-1,step+1,step+1)
+ g.strokeStyle='#123f42';g.lineWidth=2;g.strokeRect(mid-1,mid-1,step+1,step+1)
+ g.textAlign='center';g.textBaseline='middle'
+ g.fillStyle='#153d3e';g.font='bold 16px Consolas,monospace'
+ g.fillText(empty?'—':P[c][0],tx,step+6,66)
+ g.font='12px "Microsoft YaHei UI",sans-serif';g.fillStyle='#465e5d'
+ g.fillText(empty?'本层空格':available?'余 '+fmt(counts[st][c])+' 颗':'本色已完成',tx,height/2,68)
+ g.fillStyle=available?'#08665b':'#59706d';g.font='bold 12px "Microsoft YaHei UI",sans-serif'
+ g.fillText(available?'松开取色':'滑动选色',tx,height-step-5)
  g.restore()
 }
 
