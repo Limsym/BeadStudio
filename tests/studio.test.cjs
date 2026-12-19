@@ -925,6 +925,34 @@ test('a new bead takes the narrow readout back from the last action, never from 
  assert.ok(run('!past&&$("notify").textContent.includes("请先备份")'))
 })
 
+test('pointing at a gap shows its own coordinates, leaving the board restores the recommended span',()=>{
+ for(const width of [320,840]){
+  const run=studio()
+  run(`
+   X=${width};locateZoom=1;stage(5);locate();paint()
+   const eye=51*w+31,gap=w*h-1
+   $('detail').clientWidth=220
+   let past=false
+   $('notify').classList.toggle=(name,on)=>{if(name==='past')past=on}
+   function read(i){inspectCell(i);paintInspection();return $('info').textContent}
+   read(eye);sampleColor(eye);paint()
+   const original=focus,planned=nextTarget().next
+  `)
+  assert.ok(run('d[gap]===255&&original[1]>original[0]&&!past'))
+  assert.match(run('read(gap)'),/144 行 · 96 列\s+本层空格$/)
+  assert.ok(run('past&&$("where").textContent==="144 行 · 96 列"&&!$("cellCode").textContent'))
+  assert.match(run('read(-1)'),/52 行 · 30–35 列\s+绿框 A1/)
+  run('$("spot").click();paint()')
+  assert.match(run('read(gap)'),/144 行 · 96 列\s+本层空格$/)
+  assert.match(run('read(-1)'),/52 行 · 30–35 列\s+黄框 A1/)
+  assert.ok(run('focus===original&&tour.next===planned&&!filled[st]'))
+  run('blockWebSave(storageUnavailable);read(gap);read(eye)')
+  assert.ok(run('!past&&$("notify").textContent.includes("请先备份")'))
+  run('guide=false;spotlight=false;paint()')
+  assert.equal(run('read(gap)'),run('read(eye)'))
+ }
+})
+
 test('narrow readouts put the exact quantity and offscreen warning ahead of a transient notice',()=>{
  const run=pattern(Array(8).fill('########'))
  run(`
