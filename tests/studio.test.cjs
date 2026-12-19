@@ -20,7 +20,7 @@ function studio(index=1,offline=false){
   const pixels=(w,h)=>({data:new Uint8ClampedArray(4*w*h)})
   const context={fillRect:noop,strokeRect:noop,clearRect:noop,setTransform:noop,drawImage:noop,fillText:noop,
    save:noop,restore:noop,beginPath:noop,rect:noop,roundRect:noop,clip:noop,moveTo:noop,lineTo:noop,stroke:noop,
-   translate:noop,fill:noop,
+   translate:noop,scale:noop,fill:noop,
    createImageData:pixels,getImageData:(x,y,w,h)=>pixels(w,h),putImageData:noop}
   return {children:[],dataset:{},style:{setProperty:noop},classList:{toggle:noop},addEventListener:noop,setPointerCapture:noop,
    append(...nodes){this.children.push(...nodes);this.lastChild=nodes.at(-1);this.firstChild=this.children[0]},
@@ -231,6 +231,58 @@ test('review skips blank layers and exports the newest step even before the next
  assert.ok(run('frames.size===0&&renders.join()==="3"&&file.canvas.through===3&&file.name.includes("至第03层")'))
  assert.ok(run('$("earlier").click();$("resume").click();!frames.size&&!$("frame").firstChild'))
  assert.ok(run('before===JSON.stringify(snapshot())'))
+})
+
+function pngStudio(){
+ const run=studio(2)
+ run(`
+  let next,outputFile
+  requestAnimationFrame=fn=>{fn();return 0}
+  setTimeout=(fn,ms)=>{if(!ms)fn();return 1}
+  result=()=>make(5,5)
+  download=(blob,name)=>{outputFile={blob,name}}
+  const delayed={toBlob:f=>{next=f}}
+  dialog(false)
+ `)
+ return run
+}
+
+test('a declined chart retries at a smaller size, retaining the legend and identifying the fallback',async()=>{
+ const run=pngStudio()
+ await run(`
+  const large=chart(0),small=chart(0,true),calls=[]
+  chart=(s,compact)=>{calls.push([s,compact]);return {toBlob:cb=>cb(compact?small:null)}}
+  output(0)
+ `)
+ assert.ok(run('large.height>4096&&small.width<=4096&&small.height<=4096&&small.width*small.height<12050000'))
+ assert.ok(run('calls.length===2&&calls[1][1]&&outputFile.blob===small&&outputFile.name.endsWith("-小图.png")'))
+ assert.ok(run('!$("modal").open&&!$("imageGrid").disabled&&$("notify").textContent.includes("格数不变")'))
+})
+
+test('PNG failures stay in the correct dialog and never close a subsequent one',async()=>{
+ const run=pngStudio()
+ await run('const bad=savePng(()=>delayed,"bad");Promise.resolve()')
+ assert.ok(run('$("imageGrid").disabled&&$("imageStyle").textContent.includes("正在生成")'))
+ await run('next(null);bad')
+ assert.ok(run('!outputFile&&$("modal").open&&!$("imageGrid").disabled&&$("fileMessage").textContent.includes("未能导出")'))
+ await run('const stale=savePng(()=>delayed,"old");Promise.resolve()')
+ await run('$("modal").close();dialog(true);next({});stale')
+ assert.ok(run('!outputFile&&$("modal").open&&$("manage").hidden'))
+ await run('$("modal").close();dialog(false);const prior=savePng(()=>delayed,"prior");Promise.resolve()')
+ await run('$("modal").close();dialog(false);next({});prior')
+ assert.ok(run('!outputFile&&$("modal").open&&!$("manage").hidden&&!$("imageGrid").disabled'))
+})
+
+test('a failed review export remains retryable without overwriting progress',async()=>{
+ const run=pngStudio()
+ await run(`
+  $("modal").close();bulk(true);const stateBefore=JSON.stringify(snapshot())
+  openReview();const failed=savePng(delayed,"test",{review:true})
+  next(null);failed
+ `)
+ assert.ok(run('!outputFile&&$("viewer").open&&!$("exportView").disabled&&$("viewMessage").textContent.includes("未能导出")'))
+ await run('const retry=savePng(delayed,"retry",{review:true});next({});retry')
+ assert.ok(run('outputFile.name==="retry.png"&&$("viewer").open&&!$("viewMessage").textContent&&stateBefore===JSON.stringify(snapshot())'))
 })
 
 test('reviewing only one non-empty layer shows the real layer name without a dead slider',()=>{

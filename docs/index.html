@@ -168,6 +168,7 @@
   <label><span class="viewStep"><span id="viewLayer"></span><span id="viewAdded"></span></span><input id="through" type="range" min="1" aria-label="逐层回看已拼内容"></label>
   <button id="later" aria-label="回看下一层">›</button>
  </div>
+ <p id="viewMessage" role="status"></p>
  <div class="line viewActions"><button id="resume">继续创作</button><button id="exportView" class="primary">导出当前画面 PNG</button></div>
 </dialog>
 <dialog id="modal" aria-labelledby="caption"><div class="line"><h2 id="caption"></h2><button id="close" aria-label="关闭">✕</button></div>
@@ -200,12 +201,12 @@
  <input type="file" hidden id="input" accept=".json">
  <p id="fileMessage" role="status"></p>
  <div class="line"><h3>导出图片</h3><small id="imageStyle"></small></div>
- <div class="fileGrid">
+ <fieldset class="fileGrid" id="imageGrid" aria-label="导出图片">
   <button id="mine" title="只导出已经拼好的部分">我的作品</button>
   <button id="demo">完整示范</button>
   <button id="one">本层蓝图</button>
   <button id="all">整幅色号图</button>
- </div>
+ </fieldset>
  <div class="line resetRow">
   <button id="reset">清空本尺寸进度</button>
   <button id="recover" hidden>撤回上次替换</button>

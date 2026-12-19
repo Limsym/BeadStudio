@@ -131,6 +131,8 @@ section{flex:1;min-width:0}
 #viewer[open]{display:flex;flex-direction:column;gap:12px}
 #viewer h2{font-size:17px;margin:1px 0;overflow-wrap:anywhere}
 #viewStats{color:#b7d3cd}
+#viewMessage{margin:0;color:#ffe5be}
+#viewMessage:empty{display:none}
 #viewer .line{gap:12px}
 #viewer button{color:white;background:#2c4b4a;min-height:40px}
 #viewer button:enabled:hover{background:#3a6260}
@@ -248,6 +250,7 @@ dialog h3{font-size:14px;color:var(--green);margin:15px 0 2px}
 #filedesc{padding-bottom:12px;border-bottom:1px solid var(--edge)}
 #manage .line h3{margin:0}
 .fileGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0 18px}
+#imageGrid{border:0;padding:0;min-width:0}
 .fileGrid button:not(.primary),#retryWrite,#refreshBook,#recover{color:var(--green);background:#edf5f1;font-weight:600}
 .fileGrid button{padding:11px 4px;font-size:13px}
 .fileGrid #one[hidden]+#all{grid-column:1/-1}

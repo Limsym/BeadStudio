@@ -12,7 +12,7 @@ function showSaveOptions(){
  resetArtDownloads()
  const done=filled.reduce((a,b)=>a+b,0)
  $('filedesc').textContent=ART.title+' · '+w+' × '+h+' · 已拼 '+fmt(done)+' / '+fmt(total)+' 颗'
- $('imageStyle').textContent=(pixel?'方块像素':'拼豆')+' · PNG'
+ pngBusy(false,false)
  $('one').textContent='第 '+pad(st)+' 层蓝图'
  $('one').hidden=N===1
  $('mine').disabled=$('reset').disabled=!done
@@ -20,9 +20,8 @@ function showSaveOptions(){
  $('recover').hidden=!recovery.has(workID)
 }
 function saveJSON(value,name){
- const url=URL.createObjectURL(new Blob([JSON.stringify(value)],{type:'application/json'}))
- download(url,name+'.json')
- setTimeout(()=>URL.revokeObjectURL(url),60000)
+ download(new Blob([JSON.stringify(value)],{type:'application/json'}),name+'.json')
+ $('modal').close()
 }
 function compatibleBoards(a,b){
  if(identity(a)!==identity(b)||a.palette.length!==b.palette.length||a.boards.length!==b.boards.length)return false
