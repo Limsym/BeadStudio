@@ -385,7 +385,7 @@ function previousSpot(){
  }else showTarget(target,true)
  restoreSequence(stop)
  if(tour&&target!==stop.focus)tour.seen.fill(0,stop.focus[0],stop.focus[1]+1)
- note('已返回 · '+(Math.floor(focus[0]/w)+1)+' 行 '+(focus[0]%w+1)+' 列')
+ boardNote('已返回 · '+(Math.floor(focus[0]/w)+1)+' 行 '+(focus[0]%w+1)+' 列')
  ui();rememberView()
 }
 $('outside').onclick=()=>{
@@ -427,7 +427,7 @@ function locate(){
    if(skippedStops.length>300)skippedStops.shift()
   }
   showTarget(plan.next,Math.abs(sc-z*fit)<1e-6)
-  note(plan.reason+' · '+(Math.floor(focus[0]/w)+1)+' 行 '+(focus[0]%w+1)+' 列')
+  boardNote(plan.reason+' · '+(Math.floor(focus[0]/w)+1)+' 行 '+(focus[0]%w+1)+' 列')
   advanceTour(plan,false)
   z=Math.max(1,sc/fit)
  }else startTarget(start)

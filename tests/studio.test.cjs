@@ -900,6 +900,31 @@ test('a held chart preview works independently of the last tool and keeps pan, p
  }
 })
 
+test('a new bead takes the narrow readout back from the last action, never from a save alert',()=>{
+ const run=studio()
+ run(`
+  stage(5);paint()
+  const eye=51*w+31,other=52*w+32,bg=d.indexOf(255)
+  let past=false
+  $('notify').classList.toggle=(name,on)=>{if(name==='past')past=on}
+  function read(i){inspectCell(i);paintInspection();return $('info').textContent}
+  read(bg);sampleColor(bg);read(bg)
+ `)
+ assert.ok(run('!past&&$("notify").textContent.includes("没有本层")'))
+ assert.ok(run('read(other).includes("E3")&&past'))
+ run('read(eye);sampleColor(eye);paint()')
+ assert.ok(run('!past&&$("notify").textContent.includes("已选 A1")'))
+ assert.ok(run('read(other).includes("E3")&&past&&read(eye).includes("A1")&&past'))
+ run('locate();paint()')
+ assert.ok(run('!past&&hover===-1&&$("notify").textContent.includes("列")'))
+ run('read(focus[0])')
+ assert.ok(run('past'))
+ run('placeTarget();paint()')
+ assert.ok(run('!past&&$("notify").textContent.includes("已拼")'))
+ run('read(other);blockWebSave(storageUnavailable);read(eye);read(other)')
+ assert.ok(run('!past&&$("notify").textContent.includes("请先备份")'))
+})
+
 test('narrow readouts put the exact quantity and offscreen warning ahead of a transient notice',()=>{
  const run=pattern(Array(8).fill('########'))
  run(`

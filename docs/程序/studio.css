@@ -82,7 +82,7 @@ section{flex:1;min-width:0}
 #info.preview,#detail.preview #pickHint{color:#264caa;font-weight:bold}
 #info.inspecting+#notify,#notify:empty{display:none}
 @container controls (max-width:620px){
- .readout:has(#notify:not(:empty)) #info:not(.inspecting){display:none}
+ .readout:has(#notify:not(:empty):not(.past)) #info:not(.inspecting),#notify.past{display:none}
 }
 @container controls (min-width:621px){
  #notify:not(:empty){padding-left:16px;border-left:1px solid var(--edge)}

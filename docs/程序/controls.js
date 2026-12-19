@@ -33,7 +33,7 @@ function completeStroke(ids,action,anchor=tool===2?ids[0]:ids.at(-1)){
  if(complete)text='本层完成 · '+text
  else if(before!==sel&&(tool===0||tool===2))text+=' · 已换到 '+P[sel][0]
  else if(outsideTarget)text+=' · 画外 '+directionTo(outsideTarget)+' 按 N'
- note(text)
+ boardNote(text)
  save();ui()
 }
 // Only accept the actual visible run. A repeated key, a pending repaint or
@@ -41,7 +41,7 @@ function completeStroke(ids,action,anchor=tool===2?ids[0]:ids.at(-1)){
 function placeTarget(){
  if(!ready||mode!==3||tool!==0||!guide||op||space||touches.size||navigating!==null)return
  if(!focus){
-  if(filled[st]!==steps[st])note('先按 N 定位，再按 D 拼这段')
+  if(filled[st]!==steps[st])boardNote('先按 N 定位，再按 D 拼这段')
   return
  }
  if(focus!==paintedTarget||visiblePart(focus)!==focus)return
@@ -85,7 +85,7 @@ function rewind(src,dest){
  if(!changedLayer&&tool===entry.tool&&entry.anchor!=null)rememberColorPoint(entry.anchor)
  save();ui()
  if(changedLayer)revealInList($('layers'),$('layers').children[st-1])
- note((src===historyBack?'已撤销':'已重做')+' · '+fmt(entry.ids.length)+' 颗')
+ boardNote((src===historyBack?'已撤销':'已重做')+' · '+fmt(entry.ids.length)+' 颗')
 }
 
 // On narrow windows the two lists scroll horizontally, including with a mouse.
@@ -254,7 +254,7 @@ function endStroke(e){
  if(!a.pan&&!a.enlarge&&tool===2){
   const end=visibleCellAt(e.offsetX,e.offsetY)
   if(a.region&&!a.region.mask[end]){
-   op=null;hover=end;draw();note('已移出范围，取消填充');return
+   op=null;hover=end;draw();boardNote('已移出范围，取消填充');return
   }
   if(a.region)dab(a.i)
   else draw()
@@ -280,8 +280,8 @@ function endStroke(e){
   // A component may be cached from an earlier hover far from the tap.
   // Free fills should continue from the actual contact, not that cache seed.
   completeStroke(a.ids,tool===3?'擦除':tool===2?'填入':'已拼',tool===2?a.i:a.ids.at(-1))
- }else if(a.i>=0&&o[a.i]!==st)note('这里没有本层的格子')
- else if(a.i>=0&&tool===0&&d[a.i]!==sel&&!m[a.i])note('这里需要 '+P[d[a.i]][0]+' · 可切换「跟色」')
+ }else if(a.i>=0&&o[a.i]!==st)boardNote('这里没有本层的格子')
+ else if(a.i>=0&&tool===0&&d[a.i]!==sel&&!m[a.i])boardNote('这里需要 '+P[d[a.i]][0]+' · 可切换「跟色」')
 }
 cvs.onpointerdown=beginStroke
 cvs.onpointermove=moveStroke
@@ -318,11 +318,11 @@ function chooseTool(i){
 }
 function sampleColor(i){
  if(mode<2||op||i<0)return
- if(o[i]!==st){note('这里没有本层的格子');return}
+ if(o[i]!==st){boardNote('这里没有本层的格子');return}
  const c=d[i]
- if(!counts[st][c]){note(P[c][0]+' 已完成');return}
+ if(!counts[st][c]){boardNote(P[c][0]+' 已完成');return}
  chooseColor(c,i)
- note('已选 '+P[c][0]+' '+P[c][1]+' · 余 '+fmt(counts[st][c])+' 颗')
+ boardNote('已选 '+P[c][0]+' '+P[c][1]+' · 余 '+fmt(counts[st][c])+' 颗')
 }
 $('undo').onclick=()=>rewind(historyBack,forward)
 $('redo').onclick=()=>rewind(forward,historyBack)
@@ -358,7 +358,7 @@ $('spot').onclick=()=>{
   if(!focus&&!outsideTarget)suggestTarget()
   clearNote();ui();rememberView()
  }
- if(spotlight&&!focus)note('下一处在画面外，点「定位下一处」')
+ if(spotlight&&!focus)boardNote('下一处在画面外，点「定位下一处」')
 }
 function cycleColor(delta){
  const colors=order().filter(c=>counts[st][c])
@@ -388,8 +388,8 @@ $('fillColor').onclick=()=>bulk(false)
 $('bucket').onclick=()=>chooseTool(2)
 
 window.onkeydown=e=>{
- if(e.key==='Escape'&&op?.picking){e.preventDefault();hover=-1;rollback();note('已取消取色');return}
- if(e.key==='Escape'&&op?.region){e.preventDefault();rollback();note('已取消填充');return}
+ if(e.key==='Escape'&&op?.picking){e.preventDefault();hover=-1;rollback();boardNote('已取消取色');return}
+ if(e.key==='Escape'&&op?.region){e.preventDefault();rollback();boardNote('已取消填充');return}
  if(!ready||op||touches.size||e.isComposing||document.querySelector('dialog[open]')||
     e.target.matches('select,input,textarea,[contenteditable]')||e.altKey)return
  const k=e.key.toLowerCase()

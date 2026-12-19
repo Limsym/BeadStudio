@@ -106,15 +106,26 @@ function bead(color,c){
 }
 
 let w,h,d,o,m,counts,nums,steps,filled,st,sel,mode=1,tool=0,solo=false,guide=true,historyBack=[],forward=[],key,snapshots={},X,Y,z,cx,cy,scale,L,T,fit,raf=0,hover=-1,focus=null,op=null,space=false,timer
+let noticeCell=null
 function clearNote(){
  clearTimeout(timer)
+ noticeCell=null
  $('notify').textContent=$('notify').title=''
 }
 function note(text){
  const el=$('notify')
+ noticeCell=null
+ el.classList.toggle('past',false)
  el.textContent=el.title=text
  clearTimeout(timer)
  timer=setTimeout(clearNote,2400)
+}
+// A narrow status bar has room for one message. Keep the result under a
+// stationary pointer, then give the next bead priority over that result.
+// Save warnings and other notices do not follow the pointer.
+function boardNote(text){
+ note(text)
+ noticeCell=hover
 }
 let layers,marks,total,finalGrid,colorCount
 function pack(){
@@ -323,7 +334,7 @@ function chooseColor(c,anchor){
  suggestTarget(point)
  rememberColorPoint(point)
  ui();rememberView()
- if(!focus&&z>1)note(P[c][0]+' 在画面外，点「定位下一处」')
+ if(!focus&&z>1)boardNote(P[c][0]+' 在画面外，点「定位下一处」')
 }
 function ui(){
  const done=filled.reduce((a,b)=>a+b,0),remaining=steps[st]-filled[st]
@@ -437,6 +448,10 @@ function status(pointerOnly=false){
  }
  $('info').classList.toggle('preview',!!preview)
  $('info').classList.toggle('inspecting',!!(aiming()||preview||op?.picking||op?.region||area&&hover>=0))
+ if(noticeCell!=null&&hover!==noticeCell&&(isHover||mode===2&&hover>=0)){
+  $('notify').classList.toggle('past',true)
+  noticeCell=null
+ }
  if($('info').textContent!==text)$('info').textContent=$('info').title=text
  if(pointerOnly)return
  $('viewZoom').textContent=z>1?Math.round(z*100)+'%':''
