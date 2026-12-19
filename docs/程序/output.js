@@ -60,8 +60,8 @@ function chart(s,compact=false){
  return canvas
 }
 let exportSprites
-function result(placed,through=N){
- const s=16,canvas=make(w*s,h*s),g=canvas.getContext('2d')
+function result(placed,through=N,s=16){
+ const canvas=make(w*s,h*s),g=canvas.getContext('2d')
  const grid=placed?finalGrid.map((_,i)=>topAt(i,through,true)):finalGrid
  g.fillStyle='#f7f4ea';g.fillRect(0,0,canvas.width,canvas.height)
  if(pixel){
@@ -70,13 +70,13 @@ function result(placed,through=N){
   g.imageSmoothingEnabled=false
   g.drawImage(small,0,0,canvas.width,canvas.height)
  }else{
-  if(exportSprites?.beads!==beads){
+  if(exportSprites?.beads!==beads||exportSprites.s!==s){
    const stamps=P.map((_,c)=>{
     const a=make(s,s)
     drawBead(a.getContext('2d'),c,0,0,s)
     return a
    })
-   exportSprites={beads,stamps}
+   exportSprites={beads,s,stamps}
   }
   drawGaps(g,grid,0,0,s)
   grid.forEach((c,i)=>{
@@ -97,12 +97,13 @@ function pngBlob(canvas){
 }
 function pngBusy(review,busy){
  const controls=$(review?'exportView':'imageGrid')
- controls.disabled=busy
+ if(review)reviewSaving=busy
+ controls.disabled=busy||review&&(reviewFailed||reviewHold!==null)
  controls.setAttribute('aria-busy',busy)
  if(review)controls.textContent=busy?'正在生成…':'导出当前画面 PNG'
  else $('imageStyle').textContent=busy?'正在生成 PNG…':(pixel?'方块像素':'拼豆')+' · PNG'
 }
-async function savePng(source,name,{review=false,blueprint=false}={}){
+async function savePng(source,name,{review=false,smaller=false,retry}={}){
  const visit=review?reviewVisit:fileVisit
  const active=()=>review?visit===reviewVisit&&$('viewer').open:
   visit===fileVisit&&$('modal').open&&!$('manage').hidden&&!$('importReview').open
@@ -114,19 +115,23 @@ async function savePng(source,name,{review=false,blueprint=false}={}){
   // already has the exact frame selected at the time of the click.
   if(!review)await new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)))
   if(!active())return
-  let blob,canvas,smaller=false
+  let blob,canvas
   try{
    canvas=review?source:source()
    blob=await pngBlob(canvas)
   }catch(e){
-   if(!blueprint||!active())throw e
-   if(canvas)canvas.width=canvas.height=0
-   blob=await pngBlob(source(true));smaller=true
+   if(!retry||!active())throw e
+   if(!review&&canvas)canvas.width=canvas.height=0
+   blob=await pngBlob(retry());smaller=true
   }
   if(!active())return
   download(blob,name+(smaller?'-小图':'')+'.png')
   if(!review)$('modal').close()
-  if(smaller)note('已改用较小尺寸导出 · 格数不变')
+  if(smaller){
+   const text='已改用较小尺寸导出 · 格数不变'
+   if(review)message.textContent=text
+   else note(text)
+  }
  }catch{
   if(active()){
    message.textContent='未能导出 PNG。可重试，或先备份进度，换设备导出。'
@@ -139,22 +144,55 @@ async function savePng(source,name,{review=false,blueprint=false}={}){
 function styleSuffix(){return pixel?'-方块像素':'-拼豆'}
 function output(s){
  const name=s<0?(s===-1?'我的作品':'完整示范')+styleSuffix():s?pad(s)+lessons[s][0]:'总图'
- return savePng(small=>s<0?result(s===-1):chart(s,small),base+'-'+w+'-'+name,{blueprint:s>=0})
+ const image=small=>s<0?result(s===-1,N,small?8:16):chart(s,small)
+ return savePng(image,base+'-'+w+'-'+name,{retry:()=>image(true)})
 }
 
 // Use exactly the same composite for viewing and exporting. The timeline is
 // independent of the drawing layer, camera, tools and undo history.
 let reviewStops=[],reviewFrame=0,displayedLayer=0,reviewVisit=0
 let reviewHold=null,otherFrame=null
+let reviewSmall=false,reviewFailed=false,reviewSaving=false
 function reviewLayer(){return reviewStops[+$('through').value-1]}
 function viewedLayer(){return reviewHold===null?reviewLayer():reviewStops[+$('through').value-2]}
+function reviewCanvas(layer){
+ if(otherFrame?.layer===layer)return otherFrame.canvas
+ otherFrame=null
+ if(!reviewSmall){
+  try{return result(true,layer)}
+  catch{
+   // Let go of the large frame before retrying at half the linear size.
+   reviewSmall=true;displayedLayer=0
+   $('frame').replaceChildren()
+   $('viewStats').textContent+=' · 小图'
+  }
+ }
+ return result(true,layer,8)
+}
 function paintReview(){
  reviewFrame=0
  const layer=viewedLayer()
  if(!layer||displayedLayer===layer)return
  // Keep only the other side of a comparison. Repeated press and release
  // swaps the two canvases without re-rendering the entire work.
- const canvas=otherFrame?.layer===layer?otherFrame.canvas:result(true,layer)
+ let canvas
+ try{canvas=reviewCanvas(layer)}
+ catch{
+  // Never label or download the previous frame as the newly selected step.
+  displayedLayer=0;reviewFailed=true;otherFrame=null
+  const retry=document.createElement('button')
+  retry.textContent='重新生成预览'
+  retry.onclick=()=>{if(!reviewFrame)reviewFrame=requestAnimationFrame(paintReview)}
+  $('frame').replaceChildren(retry)
+  $('viewMessage').textContent='这一步暂时无法显示。请重试，或选择其他步骤。'
+  $('exportView').disabled=true
+  return
+ }
+ if(reviewFailed){
+  reviewFailed=false
+  $('viewMessage').textContent=''
+  $('exportView').disabled=reviewSaving||reviewHold!==null
+ }
  otherFrame=displayedLayer?{layer:displayedLayer,canvas:$('frame').firstChild}:null
  canvas.setAttribute('aria-label',base+'，已拼至第 '+layer+' 层')
  canvas.classList.toggle('pixel',pixel)
@@ -173,8 +211,8 @@ function updateReview(hold=null){
  $('compare').setAttribute('aria-pressed',comparing)
  $('compare').textContent=hold==='toggle'?'返回本层':comparing?'松开返回':'按住对比'
  $('frame').classList.toggle('comparable',!first)
- if(wasHeld||comparing)$('exportView').disabled=comparing
- $('viewStats').textContent=w+'×'+h+' · '+fmt(count)+' 颗 · '+(pixel?'方块像素':'拼豆')
+ if(wasHeld||comparing)$('exportView').disabled=comparing||reviewFailed||reviewSaving
+ $('viewStats').textContent=w+'×'+h+' · '+fmt(count)+' 颗 · '+(pixel?'方块像素':'拼豆')+(reviewSmall?' · 小图':'')
  $('viewLayer').textContent=name
  $('viewLayer').title=name
  $('viewAdded').textContent=comparing?'上一步':'+'+fmt(filled[layer])+' 颗'
@@ -182,13 +220,15 @@ function updateReview(hold=null){
  if(!reviewFrame)reviewFrame=requestAnimationFrame(paintReview)
 }
 function openReview(through){
- if(op||!filled.some(Boolean))return
+ if(op||touches.size||!filled.some(Boolean))return
  reviewVisit++
+ reviewSmall=reviewFailed=false
+ reviewHold=otherFrame=null
  pngBusy(true,false)
  $('viewMessage').textContent=''
  // A layer with no placed beads would repeat the previous image.
  reviewStops=filled.map((count,i)=>count?i:0).filter(Boolean)
- displayedLayer=0;reviewHold=otherFrame=null
+ displayedLayer=0
  const single=reviewStops.length===1
  $('through').max=reviewStops.length
  $('through').value=reviewStops.indexOf(through)+1||reviewStops.length
@@ -243,11 +283,15 @@ $('viewer').onkeydown=e=>{
  e.preventDefault();$(e.key==='ArrowLeft'?'earlier':'later').click()
 }
 $('exportView').onclick=()=>{
- if(reviewHold!==null)return
+ if(reviewHold!==null||reviewSaving)return
  // A scrub and a click can arrive within the same animation frame.
  const layer=reviewLayer()
  if(reviewFrame){cancelAnimationFrame(reviewFrame);paintReview()}
- return savePng($('frame').firstChild,base+'-'+w+'-我的作品'+(layer<N?'-至第'+pad(layer)+'层':'')+styleSuffix(),{review:true})
+ if(reviewFailed||displayedLayer!==layer)return
+ const name=base+'-'+w+'-我的作品'+(layer<N?'-至第'+pad(layer)+'层':'')+styleSuffix()
+ return savePng($('frame').firstChild,name,{
+  review:true,smaller:reviewSmall,retry:reviewSmall?null:()=>result(true,layer,8)
+ })
 }
 $('resume').onclick=$('closeView').onclick=()=>$('viewer').close()
 $('viewer').onclose=()=>{

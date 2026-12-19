@@ -455,6 +455,59 @@ test('a failed review export remains retryable without overwriting progress',asy
  assert.ok(run('outputFile.name==="retry.png"&&$("viewer").open&&!$("viewMessage").textContent&&stateBefore===JSON.stringify(snapshot())'))
 })
 
+test('review never reuses the wrong layer after a canvas failure and retries at a smaller size',async()=>{
+ const run=pngStudio()
+ run(`
+  $('modal').close();bulk(true);stage(2);bulk(true);stage(5);bulk(false)
+  const before=JSON.stringify(snapshot()),renders=[]
+  let refuse=false
+  result=(placed,layer,size=16)=>{
+   renders.push([layer,size])
+   if(refuse)throw Error('out of memory')
+   const a=make(w*size,h*size)
+   a.toBlob=cb=>cb({layer,size})
+   return a
+  }
+  openReview()
+  refuse=true
+  $('through').value=2;$('through').oninput()
+  $('exportView').onclick()
+ `)
+ assert.ok(run('renders.join()==="5,16,2,16,2,8"&&!outputFile&&reviewFailed&&!displayedLayer'))
+ assert.ok(run('$("exportView").disabled&&$("viewMessage").textContent&&$("frame").firstChild.textContent.includes("重")'))
+ run('refuse=false;$("frame").firstChild.click()')
+ assert.ok(run('!reviewFailed&&displayedLayer===2&&!$("exportView").disabled&&$("frame").firstChild.width===w*8'))
+ await run('$("exportView").onclick()')
+ assert.ok(run('outputFile.blob.layer===2&&outputFile.blob.size===8&&outputFile.name.endsWith("小图.png")'))
+ run('$("viewer").close();openReview()')
+ assert.ok(run('!reviewSmall&&displayedLayer===5&&$("frame").firstChild.width===w*16&&before===JSON.stringify(snapshot())'))
+})
+
+test('a failed PNG encoding keeps the clicked layer during further scrubbing and preserves the preview',async()=>{
+ const run=pngStudio()
+ await run(`
+  $('modal').close();bulk(true);stage(3);bulk(true);stage(6);bulk(false)
+  result=(placed,layer,size=16)=>{
+   const a=make(w*size,h*size)
+   a.toBlob=cb=>{if(size===16)next=cb;else cb({placed,layer,size})}
+   return a
+  }
+  openReview()
+  const first=$('frame').firstChild
+  const exporting=$('exportView').onclick()
+  $('through').value=2;$('through').oninput()
+  next(null);exporting
+ `)
+ assert.ok(run('outputFile.blob.layer===6&&outputFile.name.includes("至第06层")&&outputFile.name.endsWith("小图.png")'))
+ assert.ok(run('first.width===w*16&&displayedLayer===3&&!reviewSmall&&!$("exportView").disabled'))
+ await run(`
+  $('viewer').close();dialog(false);outputFile=null
+  const work=output(-1);Promise.resolve().then(()=>next(null))
+  work
+ `)
+ assert.ok(run('outputFile.blob.placed&&outputFile.blob.layer===N&&outputFile.name.endsWith("小图.png")'))
+})
+
 test('holding the artwork compares only with the previous occupied layer and reuses both frames',()=>{
  const run=studio()
  run(`
