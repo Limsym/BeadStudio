@@ -144,6 +144,7 @@ function restoreWorkspace(state){
  spotlight=state.spotlight===true&&guide&&tool===0&&sel===state.sel
  focus=validTarget(state.focus)
  if(!focus)outsideTarget=validTarget(state.outside)
+ if(!focus&&!outsideTarget){resumeCoveredTarget(state);return}
  if(sel===state.sel&&tool===state.tool)restoreSequence(state)
  keepCurrentInView()
 }

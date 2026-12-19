@@ -9,12 +9,12 @@ function clearTarget(){
 function containsRun(frame,run){
  return frame&&run&&run[0]>=frame[0]&&run[1]<=frame[1]
 }
-function validTarget(value,allowPlaced=false){
+function validTarget(value,allowPlaced=false,color=sel){
  if(!Array.isArray(value)||value.length!==2)return null
  const [i,j]=value
  if(!Number.isInteger(i)||!Number.isInteger(j)||i<0||j<i||j>=d.length||
     Math.floor(i/w)!==Math.floor(j/w)||tool===2&&i!==j)return null
- for(let k=i;k<=j;k++)if(d[k]!==sel||!allowPlaced&&m[k])return null
+ for(let k=i;k<=j;k++)if(d[k]!==color||!allowPlaced&&m[k])return null
  return [i,j]
 }
 // Save only unfinished skips. Trim empty bytes from both ends so skipping a
@@ -31,8 +31,8 @@ function savedRoute(){
  }
  if(end)return {first:tour.first,start,bits:encode(bytes.subarray(start,end))}
 }
-function restoreRoute(route){
- const current=focus||outsideTarget,first=validTarget(route?.first)
+function restoreRoute(route,current=focus||outsideTarget){
+ const first=validTarget(route?.first)
  if(!current||!first||tool>2)return
  const {start,bits}=route,limit=Math.ceil(d.length/8)
  if(!Number.isInteger(start)||start<0||start>=limit||typeof bits!=='string'||
@@ -43,8 +43,8 @@ function restoreRoute(route){
  const seen=new Uint8Array(d.length)
  for(let k=0;k<bytes.length*8;k++)if(bytes[k>>3]&(1<<(k&7))){
   const i=start*8+k
-  if(d[i]!==sel||m[i])return
-  seen[i]=1
+  if(d[i]!==sel)return
+  if(!m[i])seen[i]=1
  }
  for(let i=first[0];i<=first[1];i++)if(!seen[i])return
  tour={first,current,tool,seen}
@@ -53,6 +53,29 @@ function restoreSequence(state){
  const frame=tool===0&&validTarget(state.split,true)
  if(containsRun(frame,focus||outsideTarget))splitFrame=frame
  restoreRoute(state.route)
+}
+// A merged save can have new beads inside a previously valid suggestion.
+// Keep any unfinished pieces together and leave offscreen ones for N.
+function resumeCoveredTarget(state){
+ if(!guide||state.tool!==tool||!Number.isInteger(state.sel)||!nums[st][state.sel]||
+    state.focus&&state.outside)return
+ const old=validTarget(state.focus||state.outside,true,state.sel)
+ if(!old)return
+ if(sel===state.sel){
+  restoreRoute(state.route,old)
+  tour?.seen.fill(0,old[0],old[1]+1)
+  const split=tool===0&&validTarget(state.split,true)
+  if(tool===0)splitFrame=containsRun(split,old)?split:old
+ }
+ let run=remainingInFrame(old,tour?.seen)||nearestRun(runsIn(0,0,w,h,tour?.seen),old)
+ if(!run&&tour){run=tour.first;tour=null}
+ if(!run)return
+ positionBoard()
+ focus=visiblePart(fitTarget(run,targetWidth(scale),old))
+ if(!focus)outsideTarget=fitTarget(run,targetWidth(fit*locateScale()),old)
+ const current=focus||outsideTarget
+ if(!containsRun(splitFrame,current))splitFrame=null
+ if(tour)tour.current=current
 }
 function matchesTarget(ids){
  if(!focus)return false
@@ -269,6 +292,11 @@ function runDirection([i,j],[a,b]){
  const dx=!gap&&Math.abs(side)>=3?Math.sign(side)*Math.min(Math.abs(side),Math.abs(dy)):gap
  return {dx,dy,touching:Math.abs(gap)+Math.abs(dy)===1}
 }
+function remainingInFrame(from,seen){
+ if(tool!==0||!containsRun(splitFrame,from))return null
+ const [a,b]=splitFrame,y=Math.floor(a/w)
+ return nearestRun(runsIn(a%w,y,b%w+1,y+1,seen),from)
+}
 function nextTarget(){
  const limit=targetWidth(fit*locateScale())
  if(!tour||tour.current!==focus||tour.tool!==tool){
@@ -282,11 +310,7 @@ function nextTarget(){
  else tour.seen.fill(1,i,j+1)
  // Starting in the middle can leave two or more pieces. Finish the frame
  // the user actually saw, without dragging in distant parts of a long row.
- let rest=null
- if(tool===0&&containsRun(splitFrame,focus)){
-  const [a,b]=splitFrame,y=Math.floor(a/w)
-  rest=nearestRun(runsIn(a%w,y,b%w+1,y+1,tour.seen),focus)
- }
+ const rest=remainingInFrame(focus,tour.seen)
  const next=rest||nearestRun(runsIn(0,0,w,h,tour.seen),focus)
  if(!next){
   tour.only=tour.first===focus
