@@ -65,13 +65,8 @@ function result(placed,through=N){
  const grid=placed?finalGrid.map((_,i)=>topAt(i,through,true)):finalGrid
  g.fillStyle='#f7f4ea';g.fillRect(0,0,canvas.width,canvas.height)
  if(pixel){
-  const small=make(w,h),layer=small.getContext('2d'),data=layer.createImageData(w,h)
-  grid.forEach((c,i)=>{
-   if(c===255)return
-   const k=i*4,rgb=paletteRGB[c]
-   data.data[k]=rgb[0];data.data[k+1]=rgb[1];data.data[k+2]=rgb[2];data.data[k+3]=255
-  })
-  layer.putImageData(data,0,0)
+  const small=make(w,h)
+  paintGrid(small,[grid])
   g.imageSmoothingEnabled=false
   g.drawImage(small,0,0,canvas.width,canvas.height)
  }else{

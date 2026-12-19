@@ -1,4 +1,31 @@
-const $=id=>document.getElementById(id), cvs=$('canvas'),ctx=cvs.getContext('2d'),ref=new Image(),pad=n=>('0'+n).slice(-2),fmt=n=>n.toLocaleString('en-US'), decode=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0)),encode=a=>{let t='';for(let i=0;i<a.length;i+=16384)t+=String.fromCharCode(...a.subarray(i,i+16384));return btoa(t)}, make=(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h})
+const $=id=>document.getElementById(id),cvs=$('canvas'),ctx=cvs.getContext('2d'),ref=new Image()
+const pad=n=>('0'+n).slice(-2),fmt=n=>n.toLocaleString('en-US')
+const make=(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h})
+function decode(text){
+ const raw=atob(text),bytes=new Uint8Array(raw.length)
+ for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i)
+ return bytes
+}
+function encode(bytes){
+ let raw=''
+ for(let i=0;i<bytes.length;i+=16384)raw+=String.fromCharCode(...bytes.subarray(i,i+16384))
+ return btoa(raw)
+}
+function colorBytes(palette){
+ return palette.map(c=>c[2].match(/../g).map(v=>parseInt(v,16)))
+}
+// Make a one-pixel-per-cell image in a single upload. An empty cell keeps
+// the previous layer, or remains transparent on a standalone layer icon.
+function paintGrid(canvas,grids,colors=paletteRGB){
+ const g=canvas.getContext('2d'),image=g.createImageData(canvas.width,canvas.height)
+ const pixels=image.data
+ for(const cells of grids)for(let i=0;i<cells.length;i++){
+  if(cells[i]===255)continue
+  const rgb=colors[cells[i]],p=4*i
+  pixels[p]=rgb[0];pixels[p+1]=rgb[1];pixels[p+2]=rgb[2];pixels[p+3]=255
+ }
+ g.putImageData(image,0,0)
+}
 const online=/^https?:$/.test(location.protocol)
 let pixel=false,spotlight=false,pendingOnly=false
 try{pixel=localStorage.getItem('BeadStudio:style')==='pixel'}catch{}
@@ -38,7 +65,7 @@ function selectWork(a){
  $('size').replaceChildren(...a.boards.map((b,j)=>new Option(b.w+' × '+b.h+'　'+(b.name||''),j)))
  ref.src=a.reference
  css=P.map(q=>'#'+q[2])
- paletteRGB=css.map(c=>c.slice(1).match(/../g).map(v=>parseInt(v,16)))
+ paletteRGB=colorBytes(P)
  ink=labelInk(1);hintInk=labelInk(.77);pixelInk=labelInk(.52)
 
  beads=css.map(bead)
@@ -150,7 +177,10 @@ function load(index,custom){
  $('layers').replaceChildren()
  for(let s=1;s<=N;s++){
  let btn=document.createElement('button');btn.className='layer';btn.innerHTML='<i>'+pad(s)+'</i><canvas></canvas><div><b></b><small></small></div><em></em>'
- btn.querySelector('b').textContent=lessons[s][0];let a=btn.querySelector('canvas');a.style.objectFit='contain';a.width=w;a.height=h;let g=a.getContext('2d');layers[s].forEach((c,i)=>{if(c!==255){g.fillStyle=css[c];g.fillRect(i%w,Math.floor(i/w),1,1)}})
+ btn.querySelector('b').textContent=lessons[s][0]
+ const icon=btn.querySelector('canvas')
+ icon.style.objectFit='contain';icon.width=w;icon.height=h
+ paintGrid(icon,[layers[s]])
  btn.onclick=()=>stage(s);$('layers').append(btn)
  }
  recalc();pick();guide=filled[st]!==steps[st]

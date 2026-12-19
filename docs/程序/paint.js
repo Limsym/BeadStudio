@@ -9,8 +9,7 @@ function drawMap(inset){
  if(mapGrid!==finalGrid){
   mapGrid=finalGrid
   mapImage=make(w,h)
-  const g=mapImage.getContext('2d')
-  finalGrid.forEach((c,i)=>{g.fillStyle=css[c];g.fillRect(i%w,Math.floor(i/w),1,1)})
+  paintGrid(mapImage,[finalGrid])
  }
  const g=mini.getContext('2d'),sx=mini.width/w,sy=mini.height/h
  g.imageSmoothingEnabled=false

@@ -4,10 +4,8 @@ const deferredArt=new WeakMap()
 async function quickBoard(raw,file){
  const stream=new Blob([decode(raw)]).stream().pipeThrough(new DecompressionStream('gzip'))
  const art=await new Response(stream).json()
- const b=art.boards[art.defaultSize],canvas=make(b.w,b.h),g=canvas.getContext('2d')
- for(const layer of b.layers)decode(layer).forEach((c,i)=>{
-  if(c!==255){g.fillStyle='#'+art.palette[c][2];g.fillRect(i%b.w,Math.floor(i/b.w),1,1)}
- })
+ const b=art.boards[art.defaultSize],canvas=make(b.w,b.h)
+ paintGrid(canvas,b.layers.map(decode),colorBytes(art.palette))
  art.reference=canvas.toDataURL()
  deferredArt.set(art,{file,pending:false,failed:false})
  return verifyArt(art)

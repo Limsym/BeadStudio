@@ -72,6 +72,21 @@ test('startup builds the correct selected swatch and contrast labels',()=>{
  assert.ok(run('hintInk.length===P.length&&ink.length===P.length'))
 })
 
+test('decode preserves all byte values across chunks, and thumbnails composite only nonblank cells',()=>{
+ const run=studio()
+ run(`
+  const bytes=Uint8Array.from({length:50001},(_,i)=>i%256)
+  const grid=make(3,1),g=grid.getContext('2d')
+  let rgba,uploads=0
+  g.putImageData=image=>{rgba=image.data;uploads++}
+  paintGrid(grid,[[0,255,1],[1,255,255]],colorBytes([['a','','0a0716'],['b','','2f8dbb']]))
+ `)
+ assert.equal(run('decode(encode(bytes)).every((c,i)=>c===bytes[i])'),true)
+ assert.equal(run('uploads'),1)
+ assert.equal(run('rgba.join()'),'47,141,187,255,0,0,0,0,47,141,187,255')
+ assert.throws(()=>run('decode("!not-base64")'))
+})
+
 test('codes keep at least 4.5:1 contrast over real colours and all greys, including faded hints',()=>{
  const run=studio()
  const light=rgb=>rgb.reduce((sum,c,i)=>sum+[.2126,.7152,.0722][i]*(c<=10?c/3294.6:((c/255+.055)/1.055)**2.4),0)+.05
