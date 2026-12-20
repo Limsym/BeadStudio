@@ -30,6 +30,7 @@
 | 02 | [瑞文戴尔 · 秋水长歌](artwork/指环王-02-瑞文戴尔-原画.png) | [48 × 60 · 15 色](artwork/指环王-02-瑞文戴尔.png) | 小景 16 × 16 · 8 色<br>精细 160 × 200 · 32 色 | [打开作品](https://limsym.github.io/BeadStudio/#lotr-02) · [作品包](docs/作品/指环王-02-瑞文戴尔.bead.json) |
 | 03 | [甘道夫 · 灰袍星火](artwork/指环王-03-甘道夫-原画.png) | [96 × 120 · 24 色](artwork/指环王-03-甘道夫-原画.png) | 小像 16 × 16 · 8 色<br>[插画 48 × 60 · 16 色](artwork/指环王-03-甘道夫.png) | [打开作品](https://limsym.github.io/BeadStudio/#lotr-03) · [作品包](docs/作品/指环王-03-甘道夫.bead.json) |
 | 04 | [夏尔 · 袋底洞的早晨](artwork/指环王-04-夏尔-原画.png) | [96 × 120 · 36 色](artwork/指环王-04-夏尔.png) | 轻量全景 48 × 60 · 36 色 | [打开作品](https://limsym.github.io/BeadStudio/#lotr-04) · [作品包](docs/作品/指环王-04-夏尔.bead.json) |
+| 05 | [山姆 · 还有一程](artwork/指环王-05-山姆-原画.png) | [128 × 160 · 36 色](artwork/指环王-05-山姆.png) | 轻量版 96 × 120 · 36 色 | [打开作品](https://limsym.github.io/BeadStudio/#lotr-05) · [作品包](docs/作品/指环王-05-山姆.bead.json) |
 
 人物和风景交替更新。人物顺序参考 [IMDb 影迷投票](https://www.imdb.com/poll/d_ZV6rSpKWs/?view=results)和 [Ranker 角色榜](https://www.ranker.com/crowdranked-list/the-best-characters-from-the-lord-of-the-rings-universe)，风景选题参考 [Goodreads 中洲居住地投票](https://www.goodreads.com/poll/show/238397-which-middle-earth-land-would-you-live-in)。本系列为影迷创作的拼豆插画。
 
