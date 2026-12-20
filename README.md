@@ -42,6 +42,7 @@
 | 14 | [阿刚那斯 · 双王之门](artwork/指环王-14-阿刚那斯-原画.png) | [176 × 220 · 36 色](artwork/指环王-14-阿刚那斯.png) | 轻量全景 112 × 140 · 36 色 | [打开作品](https://limsym.github.io/BeadStudio/#lotr-14) · [作品包](docs/作品/指环王-14-阿刚那斯.bead.json) |
 | 15 | [伊欧玟 · 破晓之剑](artwork/指环王-15-伊欧玟-原画.png) | [144 × 180 · 40 色](artwork/指环王-15-伊欧玟.png) | 轻量全景 88 × 110 · 40 色 | [打开作品](https://limsym.github.io/BeadStudio/#lotr-15) · [作品包](docs/作品/指环王-15-伊欧玟.bead.json) |
 | 16 | [圣盔谷 · 雨夜号角](artwork/指环王-16-圣盔谷-原画.png) | [144 × 180 · 36 色](artwork/指环王-16-圣盔谷.png) | 轻量全景 80 × 100 · 36 色 | [打开作品](https://limsym.github.io/BeadStudio/#lotr-16) · [作品包](docs/作品/指环王-16-圣盔谷.bead.json) |
+| 17 | [皮平 · 掌中星夜](artwork/指环王-17-皮平-原画.png) | [136 × 170 · 36 色](artwork/指环王-17-皮平.png) | 轻量全景 80 × 100 · 36 色 | [打开作品](https://limsym.github.io/BeadStudio/#lotr-17) · [作品包](docs/作品/指环王-17-皮平.bead.json) |
 
 人物和风景交替更新。人物顺序参考 [IMDb 影迷投票](https://www.imdb.com/poll/d_ZV6rSpKWs/?view=results)和 [Ranker 角色榜](https://www.ranker.com/crowdranked-list/the-best-characters-from-the-lord-of-the-rings-universe)，风景选题参考 [Goodreads 中洲居住地投票](https://www.goodreads.com/poll/show/238397-which-middle-earth-land-would-you-live-in)。本系列为影迷创作的拼豆插画。
 
