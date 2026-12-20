@@ -73,8 +73,10 @@ function articleTree(start){
     const keep=attrs.startsWith('="keep"')
     const topic=attrs.match(/data-topic="([^"]+)"/)?.[1]
     const priority=attrs.match(/data-priority="([^"]+)"/)?.[1]
-    items.push({keep,dataset:{brief:keep?'keep':'',topic,priority},parentElement,closest:()=>article,
-     cloneNode:()=>({body,practice:body.includes('id="tryPractice"')?{}:null,fish:body.includes('id="tryFish"')?{}:null,
+    const study=body.match(/data-study="([^"]+)"/)?.[1]
+    const studyButton=()=>study?{dataset:{study},hidden:true}:null
+    items.push({keep,study:studyButton(),dataset:{brief:keep?'keep':'',topic,priority},parentElement,closest:()=>article,
+     cloneNode:()=>({body,study:studyButton(),practice:body.includes('id="tryPractice"')?{}:null,fish:body.includes('id="tryFish"')?{}:null,
       mint:body.includes('id="tryMint"')?{querySelector:()=>({})}:null})})
    }
   }
@@ -101,8 +103,11 @@ function launch({release=current,local=storage(),session=storage(),ready=true,ha
  mint.querySelector=()=>({});mint.hidden=true
  list.children=articles
  list.querySelector=()=>articles[0]||{dataset:{release},querySelectorAll:()=>[]}
- list.querySelectorAll=selector=>selector==='article+article li[data-brief="keep"]'?
-  articles.slice(1).flatMap(a=>a.items.filter(i=>i.keep)):[]
+ list.querySelectorAll=selector=>{
+  if(selector==='article+article li[data-brief="keep"]')return articles.slice(1).flatMap(a=>a.items.filter(i=>i.keep))
+  if(selector==='button[data-study]')return list.children.flatMap(a=>a.items||a.children.flatMap(g=>g.children||[])).map(i=>i.study).filter(Boolean)
+  return []
+ }
  list.replaceChildren=(...children)=>{
   list.children=children
   const copy=children[0].dataset?null:children[0].children.flatMap(c=>c.children||[])
@@ -447,6 +452,36 @@ test('the five-minute pattern can start from the summary or the log once the art
   nodes.tryMint.onclick()
   assert.equal(started,2)
  }
+})
+
+test('Middle-earth releases share one digest item and open the right study from the full log too',async()=>{
+ const articles=articleTree(releases.find(([,id,body])=>body.includes('data-study='))[1])
+ const {context,nodes,document,popup}=launch({articles,ready:false})
+ const expected=require('../docs/catalog.json').filter(f=>f.startsWith('作品/指环王-'))
+  .reverse().map(f=>require('../docs/'+f).id+'@1')
+ let resolve,started=[]
+ context.webRemainder=new Promise(r=>{resolve=r})
+ context.studyBoard=art=>art?.boards[1]
+ context.studyButton=(button,art,study,dialog)=>button.onclick=()=>{
+  dialog.close();started.push(study)
+ }
+ context.ready=true;context.ART={}
+ document.other=false;document.fire('close')
+ const studies=()=>nodes.releaseList.querySelectorAll('button[data-study]')
+ const [first]=studies()
+ assert.equal(studies().length,1)
+ assert.ok(first.hidden)
+ for(const id of expected)context.catalog.set(id,{boards:['large',id]})
+ resolve();await context.webRemainder
+ assert.equal(first.hidden,false)
+ first.onclick()
+ assert.ok(!popup.open)
+ assert.deepEqual(started,[expected[0]])
+ nodes.openUpdates.onclick()
+ assert.deepEqual(studies().map(s=>s.dataset.study),expected)
+ assert.notEqual(first,studies()[0])
+ studies().at(-1).onclick()
+ assert.deepEqual(started,[expected[0],'lotr-01-aragorn@1'])
 })
 
 test('summary expands in place, can be dismissed or reopened, and scroll resets',()=>{

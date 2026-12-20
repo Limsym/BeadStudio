@@ -18,6 +18,16 @@
 
 三种尺寸都可选「单色」跟随八层推荐拼法。全图下沿海面横拼、顺立柱竖拼。绿框从中间断开时，先接完两头。点色卡可以改从手边起笔。
 
+## 指环王 · 中洲行旅
+
+在「作品库」点大图拼完整插画，点下方的 16 × 16 小图拼 256 颗。小图另绘了轮廓，两个尺寸各有推荐顺序，进度单独保存。用「单色」沿绿框拖动或按 `D`，按 `N` 前往下一处。也可以从[更新日志](https://limsym.github.io/BeadStudio/#updates)直接打开小图。
+
+| 序号 | 作品 | 插画 | 小图 | 图纸 |
+| --- | --- | --- | --- | --- |
+| 01 | [阿拉贡 · 北境游侠](artwork/指环王-01-阿拉贡.png) | 48 × 60 · 13 色 | 7 色 | [作品包](docs/作品/指环王-01-阿拉贡.bead.json) |
+
+人物和风景交替更新。人物顺序参考 [IMDb 影迷投票](https://www.imdb.com/poll/d_ZV6rSpKWs/?view=results)和 [Ranker 角色榜](https://www.ranker.com/crowdranked-list/the-best-characters-from-the-lord-of-the-rings-universe)，风景选题参考 [Goodreads 中洲居住地投票](https://www.goodreads.com/poll/show/238397-which-middle-earth-land-would-you-live-in)。本系列为影迷创作的拼豆插画。
+
 ## 插画
 
 | 夜潮 · DeepSeek 鲸鱼娘 | 海边末班车 · 初音未来 | 面包房 · 约尔与邦德 | 苍月草 · 芙莉莲 |

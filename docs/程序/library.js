@@ -97,12 +97,40 @@ async function storeArtwork(a){
  }
  catalog.set(id,a)
 }
-function openMint(){
- const art=catalog.get(mintID)
- if(!art)return
- if(workID!==mintID)selectWork(art)
+function openGuided(art,board){
+ if(workID!==identity(art)||key!==sizeID(board))selectWork(art,sizeID(board))
  // A returning maker should keep the precise frame they left on screen.
  if(mode===1&&!filled[st])locate()
+}
+function openMint(){
+ const art=catalog.get(mintID)
+ if(art)openGuided(art,art.boards[art.defaultSize])
+}
+function collectionNumber(art){
+ return art.series==='指环王'&&art.id.match(/^lotr-(\d{2})-[a-z-]+$/)?.[1]
+}
+function studyBoard(art){
+ if(art&&collectionNumber(art)&&art.lessons.length===1&&art.boards.length===2)
+  return art.boards.find((b,i)=>i!==art.defaultSize)
+}
+function progressText(num,sum){
+ return (num<sum/1000?'<0.1':Math.floor(1000*num/sum)/10)+'%'
+}
+// The study is separately drawn. Show its actual cells, even while the
+// large illustration is still loading or the artist has moved on to it.
+function studyButton(button,art,study,dialog){
+ const size=sizeID(study),icon=make(study.w,study.h)
+ paintGrid(icon,study.layers.map(decode),colorBytes(art.palette))
+ icon.setAttribute('aria-hidden','true')
+ const data=book.works[identity(art)]?.boards[size]
+ const num=data?beadCount(data):0,sum=study.w*study.h
+ const label=(study.name||'小图')+' · '+(num?num===sum?'已完成':progressText(num,sum):fmt(sum)+' 颗')
+ const current=identity(art)===workID&&size===key
+ button.classList.toggle('current',current)
+ button.title=(num?'打开':'拼')+art.title+' · '+label+' · '+study.w+' × '+study.h+(current?' · 当前':'')
+ button.setAttribute('aria-label',button.title)
+ button.replaceChildren(icon,(dialog===$('updates')?(num?'打开':'拼'):'')+label)
+ button.onclick=()=>{dialog.close();openGuided(art,study)}
 }
 function tiles(){
  let list=$('catalog');list.replaceChildren()
@@ -110,30 +138,41 @@ function tiles(){
  if(!catalog.size){let t=document.createElement('p');t.textContent='还没有作品。选择一张图片，制作你的第一幅拼图。';list.append(t)}
  for(let [id,a] of catalog){
  let card=document.createElement('button'),cover=new Image(),title=document.createElement('b'),by=document.createElement('small'),info=document.createElement('small')
- card.className='artCard'+(id===workID?' current':'')
+ const study=studyBoard(a)
+ card.className='artCard'+(id===workID&&(!study||key!==sizeID(study))?' current':'')
  cover.src=a.reference;title.textContent=a.title;by.textContent=(a.series||'我的图片')+' · '+a.lessons.length+' 层'
  if(id===mintID){
   card.classList.add('starter')
   by.textContent='初音未来 · 约 5 分钟'
   title.textContent='薄荷糖 · 入门'
  }
- let e=book.works[id],b=a.boards.find(b=>sizeID(b)===e?.current)||a.boards[a.defaultSize]
- let progress='未开始'
- if(e){
- const saved=e.boards[e.current],trim=id==='miku-seaside@1'&&saved.workspace?.visibleOnly===true
+ const e=book.works[id],b=(!study&&a.boards.find(b=>sizeID(b)===e?.current))||a.boards[a.defaultSize]
+ let progress=study?fmt(b.w*b.h)+' 颗':'未开始'
+ const saved=e?.boards[sizeID(b)]
+ if(saved){
+ const trim=id==='miku-seaside@1'&&saved.workspace?.visibleOnly===true
  const num=trim?visibleProgress(b,saved):beadCount(saved)
  const sum=trim?b.w*b.h:b.layers.reduce((n,s)=>n+decode(s).filter(q=>q!==255).length,0)
- if(num)progress=(num<sum/1000?'<0.1':Math.floor(1000*num/sum)/10)+'%'
+ if(num)progress=progressText(num,sum)
  if(trim)progress='精简 · '+progress
  }
- info.textContent=b.w+' × '+b.h+'　'+progress+(id===workID?' · 当前':'')
+ info.textContent=b.w+' × '+b.h+'　'+progress+(id===workID&&key===sizeID(b)?' · 当前':'')
  card.append(cover,by,title,info)
  card.onclick=()=>{
   if(id===mintID)openMint()
+  else if(study)openGuided(a,b)
   else if(id!==workID)selectWork(a)
   $('shelf').close()
  }
- list.append(card)
+ if(study){
+  const pair=document.createElement('div'),start=document.createElement('button')
+  pair.className='collectionPair'
+  by.textContent=a.series+' '+collectionNumber(a)+' · 插画'
+  start.className='study'
+  studyButton(start,a,study,$('shelf'))
+  pair.append(card,start)
+  list.append(pair)
+ }else list.append(card)
  }
 }
 $('library').onclick=()=>{if(!ready||op||touches.size)return;resetShelf();tiles();$('shelf').showModal()}

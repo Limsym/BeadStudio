@@ -117,6 +117,103 @@ test('Mint plays from the shelf at full view, finishes in 92 strokes and keeps b
  assert.ok(run('filled[1]===238&&!$("viewer").open'))
 })
 
+const middleEarth=require('../docs/catalog.json').filter(file=>file.startsWith('作品/指环王-'))
+const ranger=require('../docs/作品/指环王-01-阿拉贡.bead.json')
+test('the Middle-earth shelf pairs each illustration with an independent guided study',()=>{
+ assert.ok(middleEarth.length)
+ const ids=new Set(),run=studio()
+ for(const [i,file] of middleEarth.entries()){
+  const {reference,...art}=require('../docs/'+file)
+  assert.equal(art.series,'指环王')
+  assert.ok(art.id.startsWith('lotr-'+String(i+1).padStart(2,'0')+'-'))
+  assert.ok(!ids.has(art.id));ids.add(art.id)
+  assert.deepEqual(JSON.parse(gunzipSync(Buffer.from(preview[file],'base64'))),art)
+  const png=fs.readFileSync(path.join(__dirname,'../artwork',path.basename(file,'.bead.json')+'.png'))
+  assert.equal(reference,'data:image/png;base64,'+png.toString('base64'))
+  const id=run(`identity(verifyArt(${JSON.stringify({...art,reference})}))`)
+  assert.equal(id,art.id+'@1')
+  assert.equal(art.boards.length,2)
+  assert.equal(art.boards[1].w*art.boards[1].h,256)
+  for(const b of art.boards){
+   const grid=Buffer.from(b.layers[0],'base64')
+   assert.equal(b.layers.length,1)
+   assert.equal(b.route.length,new Set(grid).size)
+   assert.equal(b.route.length,new Set(b.route.map(r=>r[0])).size)
+   for(const [code,subject,start] of b.route){
+    assert.equal(art.palette[grid[start]][0],code)
+    assert.ok(subject.trim()&&subject.length<=12)
+   }
+  }
+ }
+})
+test('choosing a small portrait, its full illustration and the same portrait restores both frames',()=>{
+ const run=studio()
+ run(`
+  loading=false;pixel=true;ui=updateWorkbench
+  const prior=ART,hero=${JSON.stringify(ranger)}
+  catalog.set(identity(hero),hero)
+  function chooseSize(i){$('library').click();$('catalog').children[1].children[i].click();paint()}
+  chooseSize(1)
+ `)
+ assert.ok(run('!$("shelf").open&&key==="16x16"&&total===256&&z===1&&guide&&recipe.length===7'))
+ assert.ok(run('inRun(focus,51)&&$("title").textContent==="长发与轮廓"'))
+ run('placeTarget();paint();locate();paint();const studyMark=pack(),studyFrame=focus.join();chooseSize(0)')
+ assert.ok(run('key==="48x60"&&filled[1]===0&&recipe.length===13&&inRun(focus,2119)&&z===1'))
+ run('placeTarget();paint();const printMark=pack(),printFrame=focus.join();chooseSize(1)')
+ assert.ok(run('pack()===studyMark&&focus.join()===studyFrame&&recipe.length===7'))
+ run('chooseSize(0)')
+ assert.ok(run('pack()===printMark&&focus.join()===printFrame&&recipe.length===13'))
+ run('selectWork(prior)')
+ assert.ok(run('!recipe&&locateZoom===2&&seasideBoard()'))
+})
+test('a finger can finish the illustrated cloak at full view without a tap-to-zoom detour',()=>{
+ const run=studio()
+ run(`loading=false;pixel=true;ui=updateWorkbench;boardInput='touch'
+  const hero=${JSON.stringify(ranger)}
+  openGuided(hero,hero.boards[0]);paint()
+ `)
+ assert.ok(run('scale<10&&$("lesson").textContent.includes("点「拼 13 颗」")'))
+ run('$("place").click();paint()')
+ assert.ok(run('z===1&&filled[1]===13'))
+ run('boardInput="mouse";updateLesson()')
+ assert.doesNotMatch(run('$("lesson").textContent'),/轻点画面/)
+})
+test('every guided study finishes at full view, following the preview and the colour order',()=>{
+ const run=studio()
+ run('loading=false;pixel=true;ui=updateWorkbench')
+ for(const file of middleEarth){
+  const art=require('../docs/'+file)
+  const steps=run(`(a=>{
+   openGuided(a,studyBoard(a));paint()
+   const starts=[],directions=new Set()
+   let count=0
+   while(filled[1]<total&&count++<total){
+    if(!focus||z!==1||!recipe)throw Error('Left the full view')
+    const step=recipe[recipeIndex()]
+    if(counts[1][sel]===nums[1][sel]){
+     if(!inRun(focus,step.starts[0]))throw Error('Missed opening '+step.name)
+     starts.push(P[sel][0])
+    }
+    if(runCount(focus)>1)directions.add(verticalRun(focus))
+    const next=tour.next.join(),only=tour.only,before=filled[1],length=runCount(focus)
+    placeTarget();paint()
+    if(filled[1]!==before+length||!only&&focus?.join()!==next)throw Error('Preview changed')
+   }
+   if(!m.every(Boolean)||!valid(snapshot())||directions.size!==2)throw Error('Incomplete study')
+   return starts.join()
+  })(${JSON.stringify(art)})`)
+  assert.equal(steps,art.boards[1].route.map(r=>r[0]).join())
+ }
+})
+test('a malformed optional route falls back to regular single-layer controls without losing colours',()=>{
+ const run=studio()
+ run(`const hero=${JSON.stringify(ranger)},route=hero.boards[0].route`)
+ for(const invalid of ['null','[null,...route.slice(1)]','[route[1],...route.slice(1)]','[["A","test",-1],...route.slice(1)]','route.slice(1)']){
+  run('hero.boards[0].route='+invalid+';selectWork(hero);locate()')
+  assert.ok(run('!recipe&&!guidedAxes()&&order().length===colorCount'))
+ }
+})
+
 function startMint(){
  const run=studio()
  run(`loading=false;pixel=true;ui=updateWorkbench

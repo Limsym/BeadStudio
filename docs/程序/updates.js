@@ -96,6 +96,15 @@
    if(mint.hidden&&webRemainder)webRemainder.then(refresh)
    mint.onclick=()=>{dialog.close();openMint()}
   }
+  for(const start of list.querySelectorAll('button[data-study]')){
+   const refresh=()=>{
+    const art=catalog.get(start.dataset.study),study=studyBoard(art)
+    start.hidden=!study
+    if(study)studyButton(start,art,study,dialog)
+   }
+   refresh()
+   if(start.hidden&&webRemainder)webRemainder.then(refresh)
+  }
   if(!dialog.open)dialog.showModal()
   list.scrollTop=0
   $('updatesTitle').focus({preventScroll:true})

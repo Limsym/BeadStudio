@@ -182,7 +182,7 @@ function paint(){
   outlineTarget(g,u-pad,v-pad,runCols(focus)*S+2*pad,runRows(focus)*S+2*pad,line)
   // At one or two pixels per bead a hollow outline can disappear into
   // the artwork. Fill its centre without extending into adjacent cells.
-  if(S<3&&tool===0&&seasideBoard()){
+  if(S<3&&guidedAxes()){
    g.fillStyle=spotlight?'#ffcf43':'#005a48'
    g.fillRect(u,v,runCols(focus)*S,runRows(focus)*S)
   }
