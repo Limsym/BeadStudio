@@ -196,6 +196,15 @@ progress::-moz-progress-bar{background:#229c8b}
 .heading{margin:10px 16px;min-height:30px}
 .heading button,#hide{font-size:12px;color:var(--green);padding:5px 7px;background:#edf3ee}
 .heading button.on,#hide.on{background:var(--green);color:white}
+#left .heading:has(#visibleOnly:not([hidden])){gap:4px}
+#left .heading:has(#visibleOnly:not([hidden])) b{display:none}
+#visibleOnly{white-space:nowrap}
+#visibleOnly.on::before{content:'✓ '}
+@media(max-width:400px){
+ #left:has(#visibleOnly:not([hidden])) progress{display:none}
+ #left:has(#visibleOnly:not([hidden])) .summary{padding-inline:5px;gap:4px}
+ #left:has(#visibleOnly:not([hidden])) .summary:has(#review:not([hidden])) #total{display:none}
+}
 #layers,#colors{
  overflow:auto;scrollbar-width:thin;scrollbar-color:#c2d1ca transparent;overscroll-behavior:contain;
  flex:1;min-height:0;padding:0 9px 8px;overflow-anchor:none
@@ -423,6 +432,9 @@ body:not(.connected) main,body:not(.connected) header{visibility:hidden}body:not
  #layers{grid-column:1 / -1}
  .layer{flex:none;min-height:36px;padding:5px 9px;gap:6px;background:#f5f6f1}
  .layer b{font-size:12px}
+ .layer:has(div[data-subject]){height:36px;padding-block:2px;line-height:1.2}
+ .layer div[data-subject]{min-width:87px}
+ .layer div[data-subject]:after{content:attr(data-subject);display:block;font-size:11px;color:var(--green)}
  .layer em:empty{display:none}
  section{min-height:185px;flex:1 0 0}
  #top,#base{padding:3px 7px;flex-wrap:nowrap;justify-content:space-between}

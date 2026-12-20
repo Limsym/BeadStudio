@@ -15,7 +15,9 @@ function showSaveOptions(){
  pngBusy(false,false)
  $('one').textContent='第 '+pad(st)+' 层蓝图'
  $('one').hidden=N===1
- $('mine').disabled=$('reset').disabled=!done
+ $('mine').disabled=!done
+ $('reset').disabled=!done&&!coveredMarks?.some(Boolean)
+ if(coveredMarks)$('filedesc').textContent+='（精简图层，备份含底层进度）'
  $('fileMessage').textContent=''
  $('recover').hidden=!recovery.has(workID)
 }
@@ -251,8 +253,11 @@ $('confirmImport').onclick=()=>applyRestore(false)
 $('mergeImport').onclick=()=>applyRestore(true)
 $('reset').onclick=()=>{
  if(restoreBlocked()){$('fileMessage').textContent=pausedRestore;return}
- if(!confirm('清空 '+w+' × '+h+' 已拼的 '+fmt(filled.reduce((a,b)=>a+b,0))+' 颗？其他尺寸不变。关闭网页前可在这里撤回。'))return
+ const amount=beadCount(snapshot()),hidden=amount-filled.reduce((a,b)=>a+b,0)
+ const detail=hidden?'（含精简时隐藏的 '+fmt(hidden)+' 颗）':''
+ if(!confirm('清空 '+w+' × '+h+' 已拼的 '+fmt(amount)+' 颗'+detail+'？其他尺寸不变。关闭网页前可在这里撤回。'))return
  const empty={project:workID,size:key,stage:1,placed:encode(new Uint8Array(m.length*Math.ceil(N/8)))}
+ if(coveredMarks)empty.workspace={visibleOnly:true}
  replaceBoards(restorePlan(empty),[key])
  $('modal').close();note('已清空 · 可在存档中撤回')
 }

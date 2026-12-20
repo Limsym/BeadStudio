@@ -120,8 +120,11 @@ function tiles(){
  let e=book.works[id],b=a.boards.find(b=>sizeID(b)===e?.current)||a.boards[a.defaultSize]
  let progress='未开始'
  if(e){
- const num=beadCount(e.boards[e.current]),sum=b.layers.reduce((n,s)=>n+decode(s).filter(q=>q!==255).length,0)
+ const saved=e.boards[e.current],trim=id==='miku-seaside@1'&&saved.workspace?.visibleOnly===true
+ const num=trim?visibleProgress(b,saved):beadCount(saved)
+ const sum=trim?b.w*b.h:b.layers.reduce((n,s)=>n+decode(s).filter(q=>q!==255).length,0)
  if(num)progress=(num<sum/1000?'<0.1':Math.floor(1000*num/sum)/10)+'%'
+ if(trim)progress='精简 · '+progress
  }
  info.textContent=b.w+' × '+b.h+'　'+progress+(id===workID?' · 当前':'')
  card.append(cover,by,title,info)

@@ -16,7 +16,7 @@ function runPosition([i,j],compact=false,sep=' '){
  const rows=range(Math.floor(i/w),Math.floor(j/w)),cols=range(i%w,j%w)
  return compact?rows+'行 '+cols+'列':rows+' 行'+sep+cols+' 列'
 }
-function guidedAxes(){return tool===0&&mintBoard()}
+function guidedAxes(){return tool===0&&(seasideBoard()||mintBoard())}
 let tour=null,outsideTarget=null,splitFrame=null
 const skippedStops=[]
 function clearTarget(){
@@ -148,11 +148,12 @@ function runsIn(left,top,right,bottom,skip){
  return runs
 }
 
-// Partition only the starter's small field. Reserve long strokes first so
+// On the starter's small field reserve long strokes first so
 // approaching a ponytail from the side won't slice it into short rows.
 // Rebuild from real gaps after freehand edits, viewport changes or N skips.
 function strokeRuns(left,top,right,bottom,skip){
  if(!guidedAxes())return runsIn(left,top,right,bottom,skip)
+ if(seasideBoard())return seasideRuns(runsIn(left,top,right,bottom,skip))
  const open=d.map((c,i)=>c===sel&&!m[i]&&!skip?.[i]&&i%w>=left&&i%w<right&&
   Math.floor(i/w)>=top&&Math.floor(i/w)<bottom)
  const runs=[]
@@ -175,6 +176,7 @@ function strokeRuns(left,top,right,bottom,skip){
 }
 function openingRun(runs){
  if(!guidedAxes())return
+ if(seasideBoard())return seasideOpening(runs)
  for(const [row,col] of mintSteps[mintStep()][2]){
   const cell=(row-1)*w+col-1
   const run=runs.find(r=>inRun(r,cell))
@@ -426,7 +428,13 @@ function mintPart(i){
 }
 function afterFrame(from,seen){
  let runs=strokeRuns(0,0,w,h,seen)
- if(guidedAxes()){
+ if(tool===0&&seasideBoard()){
+  const part=seasidePart(from[0])
+  if(part){
+   const same=runs.filter(r=>seasidePart(r[0])===part)
+   if(same.length)runs=same
+  }
+ }else if(tool===0&&mintBoard()){
   const part=mintPart(from[0])
   if(part){
    const same=runs.filter(r=>mintPart(r[0])===part)
@@ -476,13 +484,15 @@ function nextTarget(){
   tour.arrow=arrowFor(adjacent&&dy?Math.sign(dx):dx,dy)
   if(rest)tour.reason='接完这一段'
   else if(tool===2)tour.reason='最近一块'
-  else if(guidedAxes()&&mintPart(tour.next[0])){
+  else if(tool===0&&mintBoard()&&mintPart(tour.next[0])){
    const part=mintPart(tour.next[0]),same=mintPart(i)===part
    if(same&&part==='眼睛')tour.reason=i%w===tour.next[0]%w?'接着拼眼睛':'另一只眼'
    else tour.reason=(same?'接着拼':'拼')+part
   }
+  else if(tool===0&&seasideBoard()&&seasidePart(tour.next[0])&&seasidePart(tour.next[0])!==seasidePart(i))tour.reason='拼'+seasidePart(tour.next[0])
   else if(!adjacent)tour.reason='最近同色'
-  else if(guidedAxes())tour.reason=verticalRun(tour.next)?'竖着拼':runCount(tour.next)>1?'横着拼':'相邻一颗'
+  else if(verticalRun(tour.next))tour.reason='竖着拼'
+  else if(verticalRun(focus)||mintBoard())tour.reason=runCount(tour.next)>1?'横着拼':'相邻一颗'
   else tour.reason=!dy?'接着这一行':dy>0?'接下一行':'接上一行'
  }
  return tour

@@ -31,7 +31,10 @@ function completeStroke(ids,action,anchor=tool===2?ids[0]:ids.at(-1)){
  if(anchor!=null)rememberColorPoint(anchor)
  let text=action+' '+fmt(ids.length)+' 颗'
  if(complete)text='本层完成 · '+text
- else if(before!==sel&&(tool===0||tool===2))text+=' · 已换到 '+P[sel][0]+(guidedAxes()?' '+mintSteps[mintStep()][1]:'')
+ else if(before!==sel&&(tool===0||tool===2)){
+  const name=seaStep()?.name||(tool===0&&mintBoard()?mintSteps[mintStep()][1]:'')
+  text+=' · 已换到 '+P[sel][0]+(name?' '+name:'')
+ }
  else if(guide&&outsideTarget)text+=' · 画外 '+directionTo(outsideTarget)+' 按 N'
  else if(guide&&step)text+=' · '+step
  boardNote(text)
@@ -67,9 +70,10 @@ function bulk(all){
  completeStroke(ids,all?'补齐':'填入 '+P[sel][0]+' ×',null)
 }
 function rewind(src,dest){
- if(!src.length||op)return
+ if(!src.length||op||touches.size||navigating!==null)return
  const entry=src.pop()
  dest.push(entry)
+ if(entry.projection){changeProjection(false);return}
  setMode(3)
  const changedLayer=st!==entry.st
  if(changedLayer){selectLayer(entry.st);hover=-1}
