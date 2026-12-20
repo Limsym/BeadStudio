@@ -231,7 +231,7 @@ test('the series can be filtered by subject and searched without disturbing the 
  assert.ok(run('$("middleKinds").hidden&&numbers()==="01,03"'))
  assert.ok(run('encodeBook()===before&&focus.join()===anchor&&pack()===mark'))
 })
-test('a high-resolution cover still opens the standard chart, and the study may be 32 square',()=>{
+test('the Rivendell cover still opens its standard chart, and the study may be 32 square',()=>{
  const run=studio()
  const a=structuredClone(autumn),s=a.boards[1]
  s.layers=s.layers.map(b=>Buffer.concat(Array(4).fill(Buffer.from(b,'base64'))).toString('base64'))
@@ -248,6 +248,24 @@ test('a high-resolution cover still opens the standard chart, and the study may 
  assert.ok(run('key==="48x60"&&total===2880&&guide'))
  run('openShelf();$("catalog").children[1].children[1].click();paint()')
  assert.ok(run('key==="32x32"&&total===1024&&guide'))
+})
+test('Gandalf opens at 96 × 120 with the two other portraits available independently',()=>{
+ const run=studio(),gandalf=chartOnly(middleEarth[2])
+ run('a=>catalog.set(identity(a),a)')(gandalf)
+ run(`
+  loading=false;pixel=true;ui=updateWorkbench
+  function portrait(i){openShelf('middleWorks','03');$('catalog').children[1].children[i].click();paint()}
+  portrait(0)
+ `)
+ assert.ok(run('key==="96x120"&&total===11520&&recipe.length===24&&runCount(focus)===17'))
+ run('placeTarget();paint();const signature=pack(),next=focus.join();portrait(1)')
+ assert.ok(run('key==="16x16"&&total===256&&runCount(focus)===8&&!filled[1]'))
+ run('placeTarget();paint();const hat=pack();portrait(2)')
+ assert.ok(run('key==="48x60"&&total===2880&&recipe.length===16&&runCount(focus)===13&&!filled[1]'))
+ run('placeTarget();paint();const brim=pack();portrait(0)')
+ assert.ok(run('key==="96x120"&&pack()===signature&&focus.join()===next'))
+ run('portrait(1)');assert.ok(run('pack()===hat'))
+ run('portrait(2)');assert.ok(run('pack()===brim'))
 })
 test('each size has its own guide, view and progress when switching between three shelf buttons',()=>{
  const run=studio()

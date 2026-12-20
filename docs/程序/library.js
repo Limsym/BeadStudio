@@ -293,7 +293,7 @@ function tiles(){
   pair.dataset.number=collectionNumber(a)
   if(study.name==='小像')pair.dataset.kind='portraits'
   if(study.name==='小景')pair.dataset.kind='places'
-  by.textContent=a.series+' '+collectionNumber(a)+' · 插画'
+  by.textContent=a.series+' '+collectionNumber(a)+' · '+(b.name||'主图')
   start.className='study'
   studyButton(start,a,study,$('shelf'))
   pair.append(card,start)
