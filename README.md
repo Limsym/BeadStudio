@@ -39,6 +39,7 @@
 | 11 | [梅里 · 树梢来客](artwork/指环王-11-梅里-原画.png) | [144 × 180 · 36 色](artwork/指环王-11-梅里.png) | — | [打开作品](https://limsym.github.io/BeadStudio/#lotr-11) · [作品包](docs/作品/指环王-11-梅里.bead.json) |
 | 12 | [刚铎 · 白城破晓](artwork/指环王-12-刚铎-原画.png) | [144 × 180 · 36 色](artwork/指环王-12-刚铎.png) | 轻量全景 96 × 120 · 36 色 | [打开作品](https://limsym.github.io/BeadStudio/#lotr-12) · [作品包](docs/作品/指环王-12-刚铎.bead.json) |
 | 13 | [比尔博 · 红皮书](artwork/指环王-13-比尔博-原画.png) | [144 × 180 · 40 色](artwork/指环王-13-比尔博.png) | 书与羽笔 16 × 16 · 9 色 | [打开作品](https://limsym.github.io/BeadStudio/#lotr-13) · [作品包](docs/作品/指环王-13-比尔博.bead.json) |
+| 14 | [阿刚那斯 · 双王之门](artwork/指环王-14-阿刚那斯-原画.png) | [176 × 220 · 36 色](artwork/指环王-14-阿刚那斯.png) | 轻量全景 112 × 140 · 36 色 | [打开作品](https://limsym.github.io/BeadStudio/#lotr-14) · [作品包](docs/作品/指环王-14-阿刚那斯.bead.json) |
 
 人物和风景交替更新。人物顺序参考 [IMDb 影迷投票](https://www.imdb.com/poll/d_ZV6rSpKWs/?view=results)和 [Ranker 角色榜](https://www.ranker.com/crowdranked-list/the-best-characters-from-the-lord-of-the-rings-universe)，风景选题参考 [Goodreads 中洲居住地投票](https://www.goodreads.com/poll/show/238397-which-middle-earth-land-would-you-live-in)。本系列为影迷创作的拼豆插画。
 
