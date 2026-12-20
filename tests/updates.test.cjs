@@ -77,7 +77,7 @@ function articleTree(start){
     const studyButton=()=>{
      if(!study)return null
      const more=body.includes('class="seeSeries"')?{hidden:true,setAttribute(){},replaceChildren(icon,label){this.icon=icon;this.label=label}}:null
-     return {dataset:{study},hidden:true,parentElement:{querySelector:q=>q==='.seeSeries'?more:null},more}
+     return {dataset:{study},hidden:true,closest:()=>article,parentElement:{querySelector:q=>q==='.seeSeries'?more:null},more}
     }
     items.push({keep,study:studyButton(),dataset:{brief:keep?'keep':'',topic,priority},parentElement,closest:()=>article,
      cloneNode:()=>({body,study:studyButton(),practice:body.includes('id="tryPractice"')?{}:null,fish:body.includes('id="tryFish"')?{}:null,
@@ -123,7 +123,8 @@ function launch({release=current,local=storage(),session=storage(),ready=true,ha
  const popup=nodes.updates,location={hash,pathname:'/BeadStudio/',search:'?keep=1'}
  const history={replaceState(state,title,url){this.replaced=url;location.hash=''}}
  const document={...events(),hidden,other:!ready,querySelector:()=>document.other||popup.open,
-  createElement:tag=>({tag,children:[],append(...children){this.children.push(...children)}})}
+  createElement:tag=>({tag,children:[],append(...children){this.children.push(...children)},
+   setAttribute(){},replaceChildren(...children){this.children=children}})}
  const window={...events(),localStorage:local,sessionStorage:session}
  let opens=0
  popup.open=false
@@ -459,7 +460,7 @@ test('the five-minute pattern can start from the summary or the log once the art
 })
 
 test('a collection link waits for published charts and never consumes unread updates or selects a chart',async()=>{
- for(const [hash,num] of [['#lotr',''],['#lotr-02','02']]){
+ for(const [hash,num] of [['#lotr',''],['#lotr-02','02'],['#lotr-16x16','16x16'],['#lotr-176x220','176x220']]){
   const p=launch({hash,ready:false}),{context,document,nodes}=p
   const opened=[]
   let resolve
@@ -486,6 +487,78 @@ test('a collection link waits for published charts and never consumes unread upd
  }
 })
 
+test('missed artwork opens just the available new works, without selecting or marking older works',async()=>{
+ const articles=articleTree('2026122016'),local=storage()
+ local.setItem(key,'2026122013')
+ const {context,nodes,document,popup}=launch({articles,local,ready:false})
+ const ids=articles.flatMap(a=>a.items.map(i=>i.study?.dataset.study).filter(Boolean))
+ assert.equal(ids.length,4)
+ const opened=[]
+ context.openShelf=(...args)=>opened.push(args)
+ context.studyBoard=art=>art?.boards[0]
+ context.studyButton=()=>{}
+ context.chartThumbnail=(art,b)=>b.name
+ const add=id=>context.catalog.set(id,{id,defaultSize:1,boards:[{}, {name:id}]})
+ let resolve
+ context.webRemainder=new Promise(r=>{resolve=r})
+ add(ids[0]);add(ids[3])
+ context.ready=true;context.ART={}
+ document.other=false;document.fire('close')
+ const link=nodes.releaseList.children[0].children.find(el=>el.className==='recentArt')
+ assert.ok(link.hidden)
+ add(ids[2]);resolve();await context.webRemainder
+ assert.ok(!link.hidden)
+ assert.deepEqual(link.children,[ids[0],ids[2],'查看本次新增的 2 幅'])
+ assert.equal(local.getItem(key),'2026122016')
+ link.onclick()
+ assert.ok(!popup.open)
+ assert.equal(opened.length,1)
+ assert.equal(opened[0][0],'recentWorks')
+ assert.deepEqual([...opened[0][2]],[ids[0],ids[2]])
+ assert.deepEqual(nodes.releaseList.children,articles)
+ nodes.openUpdates.onclick()
+ assert.equal(nodes.releaseList.querySelectorAll('button[data-study]').length,4)
+})
+
+test('the size-search release lists all unread designs once without displacing the main controls',()=>{
+ const articles=articleTree('2026122037')
+ const {context,nodes,document,popup,window}=launch({articles,ready:false})
+ const ids=articles.flatMap(a=>a.items.map(i=>i.study?.dataset.study).filter(Boolean))
+ context.chartThumbnail=(a,b)=>b.name
+ context.studyBoard=a=>a?.boards[0]
+ context.studyButton=()=>{}
+ for(const id of ids)context.catalog.set(id,{id,title:id,defaultSize:0,boards:[{name:id}]})
+ context.ready=true;context.ART={};document.other=false;document.fire('close')
+ const digest=nodes.releaseList.children[0]
+ const items=digest.children.filter(c=>c.tag==='ul').flatMap(g=>g.children)
+ assert.ok(items.length<=4)
+ assert.match(items[0].body,/按尺寸挑图.*[\s\S]*16×16.*白树七星/)
+ const file=items[0].body.match(/href="([^"]+\.pdf)" download/)[1]
+ assert.ok(file.startsWith('图纸/'))
+ assert.equal(fs.readFileSync(path.join(__dirname,'../docs',file)).subarray(0,5).toString('ascii'),'%PDF-')
+ assert.ok(html.includes('id="shelfPrint" href="'+file+'" download hidden'))
+ assert.equal(items.filter(i=>i.study).length,1)
+ assert.ok(items.some(i=>i.body.includes('长行和长列')))
+ const link=digest.children.find(c=>c.className==='recentArt')
+ assert.deepEqual(link.children,[...ids.slice(0,3),'查看本次新增的 '+ids.length+' 幅'])
+ popup.close()
+ assert.ok(!launch({articles,local:window.localStorage}).popup.open)
+ nodes.openUpdates.onclick()
+ assert.deepEqual(nodes.releaseList.children,articles)
+})
+
+test('one new work keeps its existing buttons without an extra gallery link',()=>{
+ const articles=articleTree('2026122016'),local=storage()
+ local.setItem(key,'2026122015')
+ const {context,nodes,document}=launch({articles,local,ready:false})
+ context.studyBoard=()=>null
+ context.ready=true;context.ART={}
+ document.other=false;document.fire('close')
+ const digest=nodes.releaseList.children[0]
+ assert.ok(!digest.children.some(el=>el.className==='recentArt'))
+ assert.equal(nodes.releaseList.querySelectorAll('button[data-study]').length,1)
+})
+
 test('Middle-earth releases share one digest item and open the right study from the full log too',async()=>{
  const articles=articleTree(releases.find(([,id,body])=>body.includes('data-study='))[1])
  const {context,nodes,document,popup}=launch({articles,ready:false})
@@ -508,7 +581,7 @@ test('Middle-earth releases share one digest item and open the right study from 
  context.openShelf=(...args)=>opened.push(args)
  context.collectionNumber=a=>a.id.slice(5,7)
  context.chartThumbnail=(art,b)=>b.name
- for(const id of expected)context.catalog.set(id,{id,boards:[{name:'standard',w:48,h:60},id,{name:'detail',w:160,h:200}]})
+ for(const id of expected)context.catalog.set(id,{id,defaultSize:2,boards:[{name:'standard',w:48,h:60},id,{name:'detail',w:160,h:200}]})
  resolve();await context.webRemainder
  assert.equal(first.hidden,false)
  assert.ok(first.more&&!first.more.hidden)

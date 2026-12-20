@@ -337,7 +337,7 @@ body:not(.connected) main,body:not(.connected) header{visibility:hidden}body:not
 #shelfFilters button:hover{border-color:var(--green)}
 #shelfFilters button:focus-visible{outline-offset:2px}
 #shelfQuery{min-width:0;flex:1 1 200px;border:1px solid #cddbd4;border-radius:10px;background:white;padding:7px 12px;font:inherit;font-size:14px;color:inherit}
-#middleKinds{flex:1 0 70%}
+#middleKinds{flex:1 0 54%}
 #middleKinds button{background:transparent}
 #middleKinds button[aria-pressed=true]{background:var(--soft);border-color:#a3d2c0;color:#0b6356;font-weight:bold}
 #shelfMatches:empty{display:none}
@@ -347,10 +347,13 @@ body:not(.connected) main,body:not(.connected) header{visibility:hidden}body:not
  #shelfQuery{font-size:16px;flex-basis:100%}
  #shelfFilters button{padding:6px 9px}
  #middleKinds{flex-basis:auto}
+ #shelfFilters{column-gap:8px}
 }
 .collectionPair{display:flex;flex-direction:column;position:relative;min-width:0;gap:4px;padding:4px;border:1px solid #dce4de;border-radius:12px}
 .collectionPair .artCard{border-radius:8px;gap:3px;padding:2px 2px 6px;border-color:transparent;flex:1}
-.collectionPair .artCard canvas{display:block;width:100%;height:auto;object-fit:contain;image-rendering:pixelated;background:var(--soft);border-radius:6px;margin-bottom:4px}
+.artCard canvas{display:block;width:100%;height:auto;object-fit:contain;image-rendering:pixelated;background:var(--soft);border-radius:6px;margin-bottom:4px}
+#shelfFilters #pocketWorks{margin-left:auto;border-color:var(--edge)}
+#shelfPrint{font-size:13px}
 .seePrint{position:absolute;top:12px;right:12px;background:#142b2cdb;color:white;border:1px solid #ffffff85;border-radius:20px;padding:5px 9px;font-size:12px}
 .seePrint:focus-visible{outline-color:#ffe192}
 #printView{width:min(1040px,96vw);max-width:none;height:min(1120px,95dvh);max-height:none;padding:12px 16px;background:#fffefa}

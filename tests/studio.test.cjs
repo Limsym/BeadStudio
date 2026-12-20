@@ -234,7 +234,79 @@ test('the series can be filtered by subject and searched without disturbing the 
  assert.equal(run('numbers()'),'01,02,03')
  run('$("places").click();catalog.delete("lotr-02-rivendell@1");tiles()')
  assert.ok(run('$("middleKinds").hidden&&numbers()==="01,03"'))
+ assert.ok(run('!$("pocketWorks").hidden&&$("shelfPrint").hidden'))
+ run('$("pocketWorks").click()')
+ assert.ok(run('numbers()==="01,03"&&!$("shelfPrint").hidden'))
+ run('$("allWorks").click();query("")')
+ assert.ok(run('$("pocketWorks").hidden&&$("shelfPrint").hidden'))
  assert.ok(run('encodeBook()===before&&focus.join()===anchor&&pack()===mark'))
+})
+test('new works share the shelf search and filters without replacing its normal view or the active board',()=>{
+ const run=studio()
+ run('arts=>arts.forEach(a=>catalog.set(identity(a),a))')([ranger,autumn,chartOnly(middleEarth[2]),chartOnly(middleEarth[3])])
+ run(`
+  loading=false;pixel=true;ui=updateWorkbench
+  locate();paint();placeTarget();paint()
+  const before=encodeBook(),anchor=focus.join(),mark=pack()
+  const cards=()=>Array.from($('catalog').children).filter(card=>!card.hidden)
+  const numbers=()=>cards().map(card=>card.dataset.number).join()
+  function query(s){$('shelfQuery').value=s;$('shelfQuery').oninput()}
+  const ids=Array.from(catalog.keys()).filter(id=>/^lotr-0[34]/.test(id))
+  openShelf('recentWorks',null,new Set(ids))
+ `)
+ assert.equal(run('numbers()'),'03,04')
+ assert.ok(run('$("recentWorks").textContent==="本次新增 2"&&$("portraits").textContent==="人物 1"&&$("places").textContent==="场景 1"'))
+ run('$("places").click()')
+ assert.equal(run('numbers()'),'04')
+ run('query("１６ × １６")')
+ assert.ok(run('!cards().length&&!$("shelfEmpty").hidden'))
+ assert.ok(run('$("shelfPrint").hidden'))
+ run('$("allKinds").click()')
+ assert.equal(run('numbers()'),'03')
+ run('$("middleWorks").click();query("16*16")')
+ assert.equal(run('numbers()'),'01,02,03')
+ run('query("轻量全景")')
+ assert.equal(run('numbers()'),'04')
+ run('query("16")')
+ assert.equal(run('numbers()'),'')
+ run('query("96x120");$("recentWorks").click()')
+ assert.equal(run('numbers()'),'03,04')
+ run('catalog.delete(ids[1]);tiles()')
+ assert.ok(run('numbers()==="03"&&$("middleKinds").hidden'))
+ run('$("shelf").close();openShelf("middleWorks","01")')
+ assert.ok(run('numbers()==="01,02,03"&&$("recentWorks").hidden&&$("shelfQuery").value===""'))
+ run('$("shelf").close();openShelf("middleWorks","16x16")')
+ assert.ok(run('numbers()==="01,02,03"&&$("shelfQuery").value==="16×16"&&!$("shelfPrint").hidden'))
+ assert.ok(run('cards().every(c=>c.firstChild.firstChild.width===16)'))
+ run('$("shelf").close();openShelf("middleWorks","96x120")')
+ assert.ok(run('numbers()==="03"&&$("shelfPrint").hidden'))
+ assert.ok(run('encodeBook()===before&&focus.join()===anchor&&pack()===mark'))
+})
+test('a size or exact study title opens the matching chart and clearing the search restores the cover',()=>{
+ const run=studio()
+ run('arts=>arts.forEach(a=>catalog.set(identity(a),a))')([ranger,autumn,chartOnly(middleEarth[2]),chartOnly(middleEarth[18])])
+ run(`
+  loading=false;pixel=true;ui=updateWorkbench
+  const chosen=n=>Array.from($('catalog').children).find(c=>!c.hidden&&c.dataset.number===n)
+  function choose(n){chosen(n).firstChild.click();paint()}
+  function query(s){$('shelfQuery').value=s;$('shelfQuery').oninput()}
+  openShelf('middleWorks');choose('19');placeTarget();paint()
+  const main=pack(),centre=focus.join()
+  openShelf('middleWorks')
+ `)
+ assert.equal(run('$("pocketWorks").textContent'),'16×16 · 4')
+ run('$("pocketWorks").click()')
+ assert.ok(run('chosen("19").children.length===2&&chosen("19").firstChild.firstChild.width===16'))
+ run('choose("19");placeTarget();paint();const small=pack()')
+ assert.ok(run('key==="16x16"&&filled[1]===11'))
+ run('openShelf("middleWorks");query("白树七星");choose("19")')
+ assert.ok(run('key==="16x16"&&pack()===small'))
+ run('openShelf("middleWorks");$("pocketWorks").click();$("pocketWorks").click()')
+ assert.ok(run('chosen("19").children.length===3&&chosen("19").firstChild.firstChild.width===152'))
+ run('choose("19")')
+ assert.ok(run('key==="152x190"&&pack()===main&&focus.join()===centre'))
+ run('openShelf("middleWorks");query("48×60");choose("03")')
+ assert.ok(run('key==="48x60"&&workID===identity(ART)&&ART.title.includes("甘道夫")'))
 })
 test('the Rivendell cover still opens its standard chart, and the study may be 32 square',()=>{
  const run=studio()
@@ -547,6 +619,36 @@ test('zooming into a guided frame finishes its hidden ends before nearby specks,
   })()`)
   assert.equal(remaining,0)
   assert.equal(run('filled[1]'),length)
+ }
+})
+test('a clipped guide uses the space beside the ruler and previews every bead of the next stop',()=>{
+ for(const [number,width,height,zoom,segments] of [
+  [18,326,223,1,[52]],[18,326,223,4,[52]],[18,326,223,12,[18,17,17]],
+  [18,326,223,20,[9,9,9,3,9,9,4]],[10,365,416,16,[14,14,14,2]],
+  [4,258,406,12,[8,6,7]]
+ ]){
+  const run=studio()
+  run(`loading=false;pixel=true;ui=updateWorkbench
+   $('work').getBoundingClientRect=()=>({width:${width},height:${height}})
+   const piece=${JSON.stringify(chartOnly(middleEarth[number-1]))}
+   openGuided(piece,piece.boards[0]);paint()
+   const initial=focus.slice()
+   pendingZoom=${zoom};$('applyZoom').click();paint()
+  `)
+  for(const n of segments){
+   if(!run('focus')){
+    const promised=run('outsideTarget.join()')
+    run('locate();paint()')
+    assert.equal(run('focus.join()'),promised)
+   }
+   assert.ok(run('containsRun(initial,focus)&&visiblePart(focus)===focus'))
+   assert.equal(run('runCount(focus)'),n)
+   const above=run('filled[1]'),camera=run('[cx,cy,z].join()')
+   run('placeTarget();paint()')
+   assert.equal(run('[cx,cy,z].join()'),camera)
+   assert.equal(run('filled[1]'),above+n)
+  }
+  assert.ok(run('piecesOf(initial).length===0'))
  }
 })
 test('a zoom preference already active at opening keeps the full doorpost in the route',()=>{

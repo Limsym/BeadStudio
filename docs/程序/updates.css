@@ -23,7 +23,7 @@
 #releaseList time{float:right;font-size:12px;color:#55716c;line-height:23px}
 #releaseList h3{font-size:13px;margin:0 0 11px;color:var(--green);line-height:23px}
 #releaseList ul{list-style:none;margin:0;padding:0}
-#releaseList ul+h3{margin-top:17px;padding-top:14px;border-top:1px solid var(--edge)}
+#releaseList :is(ul,.recentArt)+h3{margin-top:17px;padding-top:14px;border-top:1px solid var(--edge)}
 #releaseList li+li{margin-top:13px}
 #releaseList b{font-size:14px;color:#1c3d3e}
 #releaseList p{margin:3px 0 0;color:#425d5d;line-height:1.7}
@@ -31,6 +31,17 @@
 #releaseList .seeSeries{display:flex;gap:8px;align-items:center;margin-top:9px;padding:6px 13px 6px 6px;font-weight:600;color:#704713;background:#fcf0d7}
 #releaseList .seeSeries:hover{background:#f7e3bc}
 .seeSeries canvas{width:36px;height:44px;object-fit:contain;border-radius:4px}
+.recentArt{
+ display:flex;align-items:center;justify-content:center;width:100%;margin-top:12px;
+ background:var(--soft);color:var(--green);padding:8px 12px;font-weight:600
+}
+.recentArt:hover{background:#cfe9de}
+.recentArt:after{content:"→";margin-left:6px}
+.recentArt canvas{width:28px;height:34px;border:2px solid var(--paper);border-radius:5px;image-rendering:pixelated}
+.recentArt canvas+canvas{margin-left:-9px}
+.recentArt canvas:last-of-type{margin-right:10px}
+.printPocket{display:inline-block;padding:4px 0;color:var(--green);font-weight:600;text-underline-offset:3px}
+.printPocket:hover{color:#0c564e}
 #releaseList kbd{
  display:inline-block;min-width:19px;padding:1px 4px;color:#174e49;background:#f3f7f3;
  text-align:center;border:1px solid #cbded6;border-bottom-width:2px;border-radius:5px;
@@ -72,9 +83,10 @@
  #releaseList article{padding-block:14px}
  #releaseList li:has(svg){grid-template-columns:34px 1fr;column-gap:10px}
  #releaseList li svg{height:34px;width:34px;border-radius:10px}
- #releaseList ul+h3{margin-top:14px;padding-top:10px}
+ #releaseList :is(ul,.recentArt)+h3{margin-top:14px;padding-top:10px}
 }
 @media(max-width:359px){
+ .recentArt canvas{display:none}
  header #help{width:26px}
  header #openUpdates{padding-inline:3px}
  #dismissUpdates{min-width:86px}
