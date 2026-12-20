@@ -520,6 +520,44 @@ test('vertical clipping and the 5 by 5 detail use rows, and a freehand detour fo
  assert.ok(run('focus.join()==="67,220"'))
 })
 
+test('zooming into a guided frame finishes its hidden ends before nearby specks, across reload and N',()=>{
+ for(const [i,length,zoom] of [[9,44,8],[9,44,18],[3,21,20]]){
+  const run=studio()
+  run(`loading=false;pixel=true;ui=updateWorkbench
+   $('work').getBoundingClientRect=()=>({width:326,height:223})
+   const piece=${JSON.stringify(chartOnly(middleEarth[i]))}
+   openGuided(piece,piece.boards[0]);paint()
+   const full=focus.slice()
+   pendingZoom=${zoom};$('applyZoom').click();paint()
+  `)
+  assert.equal(run('runCount(full)'),length)
+  assert.ok(run('runCount(focus)<runCount(full)&&splitFrame.join()===full.join()'))
+  assert.ok(run('tour.reason==="接完这一段"&&containsRun(full,tour.next)'))
+  run('const clipped=focus.join();locate();paint();previousSpot();paint()')
+  assert.ok(run('focus.join()===clipped&&!filled[1]&&splitFrame.join()===full.join()'))
+  run('placeTarget();paint();const saved=snapshot();load(0,saved);paint()')
+  assert.ok(run('splitFrame.join()===full.join()'))
+  const remaining=run(`(()=>{
+   for(let i=0;i<runCount(full)&&filled[1]<runCount(full);i++){
+    if(!focus){locate();paint()}
+    if(!containsRun(full,focus))throw Error('Left a clipped frame')
+    placeTarget();paint()
+   }
+   return piecesOf(full).length
+  })()`)
+  assert.equal(remaining,0)
+  assert.equal(run('filled[1]'),length)
+ }
+})
+test('a zoom preference already active at opening keeps the full doorpost in the route',()=>{
+ const run=studio()
+ run(`loading=false;pixel=true;ui=updateWorkbench
+  const gate=${JSON.stringify(chartOnly(middleEarth[9]))}
+  zoomChosen=true;locateZoom=15;openGuided(gate,gate.boards[0]);paint()
+ `)
+ assert.ok(run('z===15&&runCount(splitFrame)===44&&runCount(focus)<44&&focus[0]===splitFrame[0]'))
+ assert.ok(run('tour.reason==="接完这一段"&&containsRun(splitFrame,tour.next)'))
+})
 test('a clipped eye keeps its own second bead before previewing the other eye',()=>{
  const run=startMint()
  run('bulk(false);paint();focus=[125,125];updateLesson();paint()')

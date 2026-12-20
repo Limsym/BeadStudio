@@ -309,8 +309,12 @@ function visiblePart(run){
  if(a>b)return null
  return a===run[0]&&b===run[1]?run:[a,b]
 }
-// A resize or a jump to an offscreen row can reveal only part of it.
-// Release the clipped ends for later, keeping the rest of the N route.
+// A zoom or resize can hide both ends of a suggested stroke. Keep the
+// widest frame we actually offered, even when the visible part is one bead.
+function keepClippedFrame(frame,part){
+ if(guidedAxes()&&part&&part!==frame&&containsRun(frame,part)&&!containsRun(splitFrame,frame))splitFrame=frame
+}
+// Unmark hidden ends so a deliberate skip visits only the visible part.
 function focusTarget(target){
  const current=focus||outsideTarget
  if(target!==current&&tour?.current===current&&containsRun(current,target)){
@@ -328,6 +332,7 @@ function syncVisibleTarget(){
   // A clipped frame is still the same suggestion. Keep the sampled
   // bead as the swatch anchor for as long as it is visible.
   if(paletteOrigin?.target===current)paletteOrigin.target=visible
+  keepClippedFrame(current,visible)
   focusTarget(visible)
  }else if(skippedStops.length||splitFrame||tour&&tour.first!==current){
   outsideTarget=current;focus=null
@@ -407,6 +412,7 @@ function afterStroke(ids,anchor,before){
     // Never pull the camera away from the pointer. Keep an offscreen stop
     // for the next N instead of silently substituting a different row.
     focus=visiblePart(plan.next)
+    keepClippedFrame(plan.next,focus)
     if(!focus)outsideTarget=plan.next
     advanceTour(plan,true)
     // The following preview will have a different direction. Report
@@ -641,7 +647,9 @@ function startTarget(first){
  if(first){
   // Start at the opening stroke of a new lesson, not its middle.
   const runs=strokeRuns(0,0,w,h),run=openingRun(runs)||runs[0]
-  showTarget(fitTarget(run,sc,[run[0],run[0]]))
+  const part=fitTarget(run,sc,[run[0],run[0]])
+  keepClippedFrame(run,part)
+  showTarget(part)
  }else showTarget(focus?fitTarget(focus,sc,focus):closestTarget(sc))
  z=level
 }
