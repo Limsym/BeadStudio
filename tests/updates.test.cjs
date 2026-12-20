@@ -602,6 +602,25 @@ test('a retouch replaces the original edition in the digest and keeps both dates
  assert.equal(editions().length,2)
 })
 
+test('the portrait notice opens Frodo’s full chart, independently of the ranger notice',()=>{
+ const articles=articleTree('2026122041'),local=storage()
+ local.setItem(key,'2026122039')
+ const {context,nodes,document}=launch({articles,local,ready:false})
+ const preview=require('../docs/preview.json'),{gunzipSync}=require('node:zlib')
+ for(const file of Object.keys(preview).filter(f=>/指环王-(01|23)-/.test(f))){
+  const art=JSON.parse(gunzipSync(Buffer.from(preview[file],'base64')))
+  context.catalog.set(art.id+'@'+art.revision,art)
+ }
+ context.sizeID=b=>b.w+'x'+b.h
+ context.studyButton=(button,art,board)=>button.onclick=()=>[art.id,context.sizeID(board)]
+ context.ready=true;context.ART={};document.other=false;document.fire('close')
+ const editions=nodes.releaseList.querySelectorAll('button[data-edition]')
+ assert.equal(editions.length,2)
+ assert.deepEqual(editions[0].onclick(),['lotr-23-frodo','160x200'])
+ assert.deepEqual(editions[1].onclick(),['lotr-01-aragorn','160x200'])
+ assert.equal(nodes.releaseList.querySelectorAll('button[data-study]').length,0)
+})
+
 test('one new work keeps its existing buttons without an extra gallery link',()=>{
  const articles=articleTree('2026122016'),local=storage()
  local.setItem(key,'2026122015')
