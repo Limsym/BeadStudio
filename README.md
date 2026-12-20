@@ -37,6 +37,7 @@
 | 09 | [金雳 · 山下之子](artwork/指环王-09-金雳-原画.png) | [128 × 160 · 31 色](artwork/指环王-09-金雳.png) | — | [打开作品](https://limsym.github.io/BeadStudio/#lotr-09) · [作品包](docs/作品/指环王-09-金雳.bead.json) |
 | 10 | [摩瑞亚 · 月下西门](artwork/指环王-10-摩瑞亚-原画.png) | [176 × 220 · 28 色](artwork/指环王-10-摩瑞亚.png) | 轻量全景 112 × 140 · 28 色 | [打开作品](https://limsym.github.io/BeadStudio/#lotr-10) · [作品包](docs/作品/指环王-10-摩瑞亚.bead.json) |
 | 11 | [梅里 · 树梢来客](artwork/指环王-11-梅里-原画.png) | [144 × 180 · 36 色](artwork/指环王-11-梅里.png) | — | [打开作品](https://limsym.github.io/BeadStudio/#lotr-11) · [作品包](docs/作品/指环王-11-梅里.bead.json) |
+| 12 | [刚铎 · 白城破晓](artwork/指环王-12-刚铎-原画.png) | [144 × 180 · 36 色](artwork/指环王-12-刚铎.png) | 轻量全景 96 × 120 · 36 色 | [打开作品](https://limsym.github.io/BeadStudio/#lotr-12) · [作品包](docs/作品/指环王-12-刚铎.bead.json) |
 
 人物和风景交替更新。人物顺序参考 [IMDb 影迷投票](https://www.imdb.com/poll/d_ZV6rSpKWs/?view=results)和 [Ranker 角色榜](https://www.ranker.com/crowdranked-list/the-best-characters-from-the-lord-of-the-rings-universe)，风景选题参考 [Goodreads 中洲居住地投票](https://www.goodreads.com/poll/show/238397-which-middle-earth-land-would-you-live-in)。本系列为影迷创作的拼豆插画。
 
