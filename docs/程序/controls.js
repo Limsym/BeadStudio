@@ -145,17 +145,18 @@ function touchPair(){
 }
 function startPinch(){
  rollback()
- const p=touchPair(),s=z*fit
+ const p=touchPair(),s=scaleAt()
  if(pinch?.pan)clearTarget()
  pinch={...p,s,from:camera(),xCell:cx+(p.x-X/2)/s,yCell:cy+(p.y-Y/2)/s}
  hover=-1
 }
 function movePinch(){
  const p=touchPair()
- z=boundedZoom(pinch.s/fit*p.distance/pinch.distance)
+ z=boundedZoom(levelAt(pinch.s*p.distance/pinch.distance))
  anchored=z>1
- cx=pinch.xCell-(p.x-X/2)/(z*fit)
- cy=pinch.yCell-(p.y-Y/2)/(z*fit)
+ const s=scaleAt()
+ cx=pinch.xCell-(p.x-X/2)/s
+ cy=pinch.yCell-(p.y-Y/2)/s
  // Pointer events arrive one finger at a time. Only the final midpoint
  // distinguishes a deliberate pan from a zoom about the same bead.
  pinch.pan=Math.hypot(p.x-pinch.x,p.y-pinch.y)>8
@@ -326,7 +327,7 @@ function chooseTool(i){
   clearTarget()
   const y=Math.floor(away[0]/w)
   const runs=guidedAxes()?strokeRuns(0,0,w,h):runsIn(0,y,w,y+1)
-  outsideTarget=fitTarget(nearestRun(runs,away),fit*locateScale(),away)
+  outsideTarget=fitTarget(nearestRun(runs,away),scaleAt(locateScale()),away)
  }else if(i===0||i===2&&anchor!=null)suggestTarget(anchor)
  else clearTarget()
  ui();rememberView()

@@ -82,14 +82,14 @@ $('applyZoom').onclick=()=>{
 }
 zoomLabel()
 function camera(){
- return {x:cx,y:cy,zoom:z,cell:z>1?z*fit:0,anchored:anchored&&z>1||undefined}
+ return {x:cx,y:cy,zoom:z,cell:z>1?scaleAt():0,anchored:anchored&&z>1||undefined}
 }
 function applyCamera(view){
  const valid=view&&Number.isFinite(view.x)&&Number.isFinite(view.y)&&
   view.x>=0&&view.x<=w&&view.y>=0&&view.y<=h&&Number.isFinite(view.cell)&&view.cell>0
  // New snapshots keep the same fraction of the image visible on resize.
  // Existing snapshots stored only the cell size in CSS pixels.
- const ratio=valid&&Number.isFinite(view.zoom)?view.zoom:view?.cell/fit
+ const ratio=valid&&Number.isFinite(view.zoom)?view.zoom:levelAt(view?.cell)
  z=valid?Math.max(1,Math.min(54/fit,ratio)):1
  anchored=z>1&&view.anchored===true
  cx=z===1?w/2:view.x
@@ -177,6 +177,24 @@ function viewChanged(index=-1){
  status()
  rememberView()
 }
+// On a small display the usual margins can make a large chart narrower
+// than one CSS pixel per bead. Borrow only the space needed to keep each
+// centre reachable after rounding the pointer to the nearest pixel.
+// Give the space back gradually by 2× so detail stops keep their size.
+function overviewExtra(){
+ if(fit>=1.01)return 0
+ // Leave 1 px on each edge and avoid ties at exactly half a pixel.
+ const compact=Math.min((X-2)/w,(Y-2)/h,1.01)
+ // Keep the slope positive even on tiny panes, so pinch is invertible.
+ return Math.max(0,Math.min(compact-fit,fit*.75))
+}
+function scaleAt(level=z){
+ return level*fit+(level<2?(2-level)*overviewExtra():0)
+}
+function levelAt(size){
+ const extra=size<2*fit?overviewExtra():0
+ return extra?(size-2*extra)/(fit-extra):size/fit
+}
 function bounds(refresh=true){
  let r=$('work').getBoundingClientRect()
  X=r.width;Y=r.height
@@ -200,10 +218,13 @@ function bounds(refresh=true){
 // one axis of the picture still fits. Allow at most the original full-view
 // margin on either side. Guided jumps still centre the shorter axis.
 function positionBoard(){
- scale=z*fit
+ scale=scaleAt()
  const inset=mode>=2&&scale>=16?30:0
  function limit(v,span,n){
-  // A fitted chart has 42 × 36 px to spare. Leave 30 px for each
+  // At exactly one pixel per bead, a half-integer centre would round
+  // onto the next bead. Shift the overview by half a pixel on that axis.
+  if(z===1&&scale===1&&Number.isInteger((span-n)/2))return n/2+.5
+  // A chart with rulers has 42 × 36 px to spare. Leave 30 px for each
   // ruler and 3 px on both sides for a frame around an edge cell.
   if(z===1)return inset?Math.min(n/2,(span/2-inset-3)/scale):n/2
   if(!anchored&&span-2*inset>=n*scale)return n/2
@@ -286,7 +307,7 @@ function zoom(f,x,y){
  if(next===1&&old>1)detailView=camera()
  z=next
  anchored=z>1&&(anchored||atPointer)
- const q=(1/old-1/z)/fit
+ const q=1/scaleAt(old)-1/scaleAt()
  if(atPointer){cx+=(x-X/2)*q;cy+=(y-Y/2)*q}
  if(next!==old)invalidatePaintedView()
  positionBoard()
