@@ -136,7 +136,10 @@ test('the Middle-earth shelf pairs each illustration with an independent guided 
   const id=run('a=>identity(verifyArt(a))')({...art,reference})
   assert.equal(id,art.id+'@1')
   assert.equal(art.boards.length,detail?3:2)
-  assert.equal(art.boards[1].w*art.boards[1].h,256)
+  const study=art.boards[1]
+  assert.equal(study.w,i<3?16:32)
+  assert.equal(study.h,study.w)
+  assert.equal(run('a=>studyBoard(a)')(art),study)
   if(detail){
    assert.ok(detail.w*detail.h>art.boards[0].w*art.boards[0].h)
    assert.ok(png.readUInt32BE(16)>=1024||png.readUInt32BE(20)>=1024)
@@ -195,6 +198,74 @@ test('a series link filters the shelf without changing the live board, including
  assert.ok(run('pack()===marked&&focus.join()===frame'))
  run('$("middleWorks").click();catalog.delete(identity(hero));tiles()')
  assert.ok(run('shelfGroup==="middleWorks"&&selected()===identity(valley)'))
+})
+test('the series can be filtered by subject and searched without disturbing the current chart',()=>{
+ const run=studio()
+ run('arts=>arts.forEach(a=>catalog.set(identity(a),a))')([ranger,autumn,chartOnly(middleEarth[2])])
+ run(`
+  loading=false;pixel=true;ui=updateWorkbench
+  locate();paint();placeTarget();paint()
+  const before=encodeBook(),anchor=focus.join(),mark=pack()
+  const cards=()=>Array.from($('catalog').children).filter(card=>!card.hidden)
+  const numbers=()=>cards().map(card=>card.dataset.number).join()
+  function query(s){$('shelfQuery').value=s;$('shelfQuery').oninput()}
+  openShelf('middleWorks')
+ `)
+ assert.equal(run('numbers()'),'01,02,03')
+ assert.ok(run('!$("middleKinds").hidden&&$("portraits").textContent==="人物 2"&&$("places").textContent==="场景 1"'))
+ run('$("portraits").click()')
+ assert.equal(run('numbers()'),'01,03')
+ run('query("  甘 道 夫  ")')
+ assert.equal(run('numbers()'),'03')
+ run('query("ＡＲＡＧＯＲＮ")')
+ assert.equal(run('numbers()'),'01')
+ run('$("places").click()')
+ assert.ok(run('!cards().length&&!$("shelfEmpty").hidden'))
+ run('query("02")')
+ assert.ok(run('numbers()==="02"&&$("shelfEmpty").hidden'))
+ run('query("no such artwork");$("showEveryWork").click()')
+ assert.ok(run('cards().length===4&&$("shelfQuery").value===""&&$("middleKinds").hidden'))
+ run('$("middleWorks").click();$("portraits").click();query("gray");$("shelf").close();openShelf("middleWorks","02")')
+ assert.equal(run('numbers()'),'01,02,03')
+ run('$("places").click();catalog.delete("lotr-02-rivendell@1");tiles()')
+ assert.ok(run('$("middleKinds").hidden&&numbers()==="01,03"'))
+ assert.ok(run('encodeBook()===before&&focus.join()===anchor&&pack()===mark'))
+})
+test('the Rivendell cover still opens its standard chart, and the study may be 32 square',()=>{
+ const run=studio()
+ const a=structuredClone(autumn),s=a.boards[1]
+ s.layers=s.layers.map(b=>Buffer.concat(Array(4).fill(Buffer.from(b,'base64'))).toString('base64'))
+ s.w=s.h=32
+ run('a=>catalog.set(identity(a),verifyArt(a))')(a)
+ run(`
+  loading=false;pixel=true;ui=updateWorkbench
+  openShelf('middleWorks')
+  const pair=$("catalog").children[1],cover=pair.firstChild.firstChild
+ `)
+ assert.ok(run('cover.width===160&&cover.height===200'))
+ assert.match(run('pair.children[1].title'),/小景.*1,024 颗.*32 × 32/)
+ run('pair.firstChild.click();paint()')
+ assert.ok(run('key==="48x60"&&total===2880&&guide'))
+ run('openShelf();$("catalog").children[1].children[1].click();paint()')
+ assert.ok(run('key==="32x32"&&total===1024&&guide'))
+})
+test('Gandalf opens at 96 × 120 with the two other portraits available independently',()=>{
+ const run=studio(),gandalf=chartOnly(middleEarth[2])
+ run('a=>catalog.set(identity(a),a)')(gandalf)
+ run(`
+  loading=false;pixel=true;ui=updateWorkbench
+  function portrait(i){openShelf('middleWorks','03');$('catalog').children[1].children[i].click();paint()}
+  portrait(0)
+ `)
+ assert.ok(run('key==="96x120"&&total===11520&&recipe.length===24&&runCount(focus)===17'))
+ run('placeTarget();paint();const signature=pack(),next=focus.join();portrait(1)')
+ assert.ok(run('key==="16x16"&&total===256&&runCount(focus)===8&&!filled[1]'))
+ run('placeTarget();paint();const hat=pack();portrait(2)')
+ assert.ok(run('key==="48x60"&&total===2880&&recipe.length===16&&runCount(focus)===13&&!filled[1]'))
+ run('placeTarget();paint();const brim=pack();portrait(0)')
+ assert.ok(run('key==="96x120"&&pack()===signature&&focus.join()===next'))
+ run('portrait(1)');assert.ok(run('pack()===hat'))
+ run('portrait(2)');assert.ok(run('pack()===brim'))
 })
 test('each size has its own guide, view and progress when switching between three shelf buttons',()=>{
  const run=studio()

@@ -73,6 +73,22 @@
        data-brief="keep" lets an important tip survive a missed release.
        Add data-priority="high" to keep essential controls ahead of smaller tips.
        Use the same data-topic on tips that teach the same operation. -->
+  <article data-release="2026122015">
+   <time datetime="2026-12-20">2026 年 12 月 20 日 · 第 15 次</time>
+   <h3>新功能</h3>
+   <ul>
+    <li data-brief="keep" data-priority="high" data-topic="lotr"><b>指环王 03 · 甘道夫《灰袍星火》</b>
+     <p>点封面进入 96 × 120 的主图，从杖尖的星光拼起。想先拼一小幅，选 16 × 16 小像，点「拼 8 颗」勾出帽檐。48 × 60 插画里，甘道夫转身望向另一侧。三幅各自保存进度。</p>
+     <div class="printActions">
+      <button type="button" class="study" data-study="lotr-03-gandalf@1" hidden>拼小像</button>
+      <button type="button" class="seeSeries" aria-haspopup="dialog" hidden>看插画 · 选尺寸</button>
+     </div>
+    </li>
+    <li data-brief="keep" data-topic="shelf-search"><b>按人物和场景找图</b>
+     <p>打开「作品库」选「指环王」，再选「人物」或「场景」。也能搜中文名、英文名或编号。点封面拼下方标明的尺寸，其他版本可以单独选。</p>
+    </li>
+   </ul>
+  </article>
   <article data-release="2026122014">
    <time datetime="2026-12-20">2026 年 12 月 20 日 · 第 14 次</time>
    <h3>新功能</h3>
@@ -572,11 +588,21 @@
 <dialog id="shelf" aria-labelledby="shelfTitle"><div class="line"><h2 id="shelfTitle">我的作品库</h2><button id="dismiss">关闭　✕</button></div>
 <div id="gallery">
 <p id="galleryHint">每幅作品单独保存。把 .bead.json 放入「作品」文件夹后，点「刷新」即可添加。</p>
-<div id="shelfGroups" role="group" aria-label="筛选作品" hidden>
- <button id="allWorks" aria-controls="catalog">全部</button>
- <button id="middleWorks" aria-controls="catalog">指环王</button>
- <button id="startedWorks" aria-controls="catalog">有进度</button>
+<div id="shelfFilters" hidden>
+ <div id="shelfGroups" role="group" aria-label="筛选作品" hidden>
+  <button id="allWorks" aria-controls="catalog">全部</button>
+  <button id="middleWorks" aria-controls="catalog">指环王</button>
+  <button id="startedWorks" aria-controls="catalog">有进度</button>
+ </div>
+ <input id="shelfQuery" type="search" maxlength="70" placeholder="搜作品、人物或地点" aria-label="搜索作品名称、系列或编号" aria-controls="catalog" autocomplete="off">
+ <div id="middleKinds" role="group" aria-label="指环王题材" hidden>
+  <button id="allKinds" aria-controls="catalog">全辑</button>
+  <button id="portraits" aria-controls="catalog">人物</button>
+  <button id="places" aria-controls="catalog">场景</button>
+ </div>
+ <small id="shelfMatches" role="status"></small>
 </div>
+<div id="shelfEmpty" hidden>没有匹配的作品。<button id="showEveryWork">查看全部</button></div>
 <div id="catalog"></div>
 <div class="line shelfFoot"><button id="reload">刷新作品库</button><input id="packFile" type="file" accept=".json" hidden><button id="fromPicture" class="outline">＋　用图片制作</button></div>
 <p id="warning" role="status"></p>
