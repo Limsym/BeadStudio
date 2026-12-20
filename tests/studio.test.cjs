@@ -121,7 +121,7 @@ const middleEarth=require('../docs/catalog.json').filter(file=>file.startsWith('
 const ranger=require('../docs/作品/指环王-01-阿拉贡.bead.json')
 const chartOnly=file=>({...JSON.parse(gunzipSync(Buffer.from(preview[file],'base64'))),reference:'data:image/png;base64,AA=='})
 const autumn=chartOnly(middleEarth[1])
-test('the Middle-earth shelf pairs each illustration with an independent guided study',()=>{
+test('every Middle-earth illustration offers the smallest available guided chart',()=>{
  assert.ok(middleEarth.length)
  const ids=new Set(),run=studio()
  for(const [i,file] of middleEarth.entries()){
@@ -130,20 +130,25 @@ test('the Middle-earth shelf pairs each illustration with an independent guided 
   assert.ok(art.id.startsWith('lotr-'+String(i+1).padStart(2,'0')+'-'))
   assert.ok(!ids.has(art.id));ids.add(art.id)
   assert.deepEqual(JSON.parse(gunzipSync(Buffer.from(preview[file],'base64'))),art)
-  const stem=path.basename(file,'.bead.json'),detail=art.boards[2]
-  const png=fs.readFileSync(path.join(__dirname,'../artwork',stem+(detail?'-原画':'')+'.png'))
-  assert.equal(reference,'data:image/png;base64,'+png.toString('base64'))
+  const stem=path.basename(file,'.bead.json')
+  const png=fs.readFileSync(path.join(__dirname,'../artwork',stem+(i?'-原画':'')+'.png'))
+  assert.ok(reference==='data:image/png;base64,'+png.toString('base64'),stem+' matches the bundled painting')
   const id=run('a=>identity(verifyArt(a))')({...art,reference})
   assert.equal(id,art.id+'@1')
-  assert.equal(art.boards.length,detail?3:2)
-  const study=art.boards[1]
-  assert.equal(study.w,i<3?16:32)
-  assert.equal(study.h,study.w)
-  assert.equal(run('a=>studyBoard(a)')(art),study)
-  if(detail){
-   assert.ok(detail.w*detail.h>art.boards[0].w*art.boards[0].h)
-   assert.ok(png.readUInt32BE(16)>=1024||png.readUInt32BE(20)>=1024)
+  const study=art.boards.reduce((a,b)=>a.w*a.h<=b.w*b.h?a:b)
+  if(i<3){
+   assert.equal(art.boards.length,i?3:2)
+   assert.equal(study,art.boards[1])
+   assert.equal(study.w,16)
+   assert.equal(study.h,16)
+   if(i)assert.ok(art.boards[2].w*art.boards[2].h>art.boards[0].w*art.boards[0].h)
+  }else{
+   assert.ok(['人物','场景'].includes(art.subject))
+   assert.equal(art.defaultSize,0)
+   assert.ok(art.boards.every(b=>b.name&&b.w*b.h<=art.boards[0].w*art.boards[0].h))
   }
+  assert.equal(run('a=>studyBoard(a)')(art),study)
+  if(i)assert.ok(png.readUInt32BE(16)>=1024||png.readUInt32BE(20)>=1024)
   for(const b of art.boards){
    const grid=Buffer.from(b.layers[0],'base64')
    assert.equal(b.layers.length,1)
@@ -266,6 +271,43 @@ test('Gandalf opens at 96 × 120 with the two other portraits available independ
  assert.ok(run('key==="96x120"&&pack()===signature&&focus.join()===next'))
  run('portrait(1)');assert.ok(run('pack()===hat'))
  run('portrait(2)');assert.ok(run('pack()===brim'))
+})
+test('both Shire panoramas start at the green door and remember their own next run',()=>{
+ const run=studio()
+ run('arts=>arts.forEach(a=>catalog.set(identity(a),a))')([ranger,chartOnly(middleEarth[3])])
+ run(`
+  loading=false;pixel=true;ui=updateWorkbench
+  function panorama(i){
+   openShelf('middleWorks','04')
+   $('places').click()
+   $('shelfQuery').value='shire';$('shelfQuery').oninput()
+   const card=$('catalog').children[2]
+   if(card.hidden||!$('catalog').children[1].hidden)throw Error('Incorrect subject filter')
+   card.children[i].click();paint()
+  }
+  panorama(0)
+ `)
+ assert.ok(run('key==="96x120"&&recipe.length===36&&!verticalRun(focus)&&runCount(focus)===21'))
+ run('placeTarget();paint();const door=pack(),nextDoor=focus.join();panorama(1)')
+ assert.ok(run('key==="48x60"&&!filled[1]&&recipe.length===36&&!verticalRun(focus)&&runCount(focus)===11'))
+ assert.match(run('$("catalog").children[2].children[1].title'),/轻量全景.*48 × 60/)
+ run('placeTarget();paint();const smallDoor=pack(),nextSmall=focus.join();panorama(0)')
+ assert.ok(run('pack()===door&&focus.join()===nextDoor&&filled[1]===21'))
+ run('panorama(1)')
+ assert.ok(run('pack()===smallDoor&&focus.join()===nextSmall&&filled[1]===11'))
+})
+test('a single chart still has a guided cover and a painting without duplicate size buttons',()=>{
+ const run=studio(),a=chartOnly(middleEarth[3])
+ a.boards.length=1
+ run('a=>catalog.set(identity(a),verifyArt(a))')(a)
+ run(`
+  loading=false;pixel=true;ui=updateWorkbench
+  openShelf('middleWorks','04')
+  const only=$('catalog').children[1]
+ `)
+ assert.ok(run('only.dataset.kind==="places"&&only.children.length===2&&only.lastChild.className==="seePrint"'))
+ run('only.firstChild.click();paint()')
+ assert.ok(run('studyBoard(ART)===ART.boards[0]&&key==="96x120"&&guide&&runCount(focus)===21'))
 })
 test('each size has its own guide, view and progress when switching between three shelf buttons',()=>{
  const run=studio()

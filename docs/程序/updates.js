@@ -107,8 +107,9 @@
      more.hidden=!study
      if(study){
       const b=art.boards.reduce((a,b)=>a.w*a.h>b.w*b.h?a:b)
-      more.replaceChildren(chartThumbnail(art,b),'看插画 · 选尺寸')
-      more.setAttribute('aria-label',art.title+' · 看插画和选择尺寸')
+      const choices=art.boards.length>1
+      more.replaceChildren(chartThumbnail(art,b),choices?'看插画 · 选尺寸':'在作品库查看')
+      more.setAttribute('aria-label',art.title+(choices?' · 看插画和选择尺寸':' · 在作品库查看'))
       more.onclick=()=>{dialog.close();openShelf('middleWorks',collectionNumber(art))}
      }
     }
