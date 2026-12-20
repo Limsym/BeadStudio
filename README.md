@@ -49,6 +49,7 @@
 | 21 | [凯兰崔尔 · 星光之瓶](artwork/指环王-21-凯兰崔尔-原画.png) | [160 × 200 · 40 色](artwork/指环王-21-凯兰崔尔.png) | 星光瓶 16 × 16 · 8 色 | [打开作品](https://limsym.github.io/BeadStudio/#lotr-21) · [作品包](docs/作品/指环王-21-凯兰崔尔.bead.json) |
 | 22 | [末日火山 · 熔岩之河](artwork/指环王-22-末日火山-原画.png) | [128 × 160 · 26 色](artwork/指环王-22-末日火山.png) | 轻量全景 48 × 60 · 26 色 | [打开作品](https://limsym.github.io/BeadStudio/#lotr-22) · [作品包](docs/作品/指环王-22-末日火山.bead.json) |
 | 23 | [弗罗多 · 持戒人](artwork/指环王-23-弗罗多-原画.png) | [160 × 200 · 40 色](artwork/指环王-23-弗罗多.png) | 金戒指 16 × 16 · 7 色 | [打开作品](https://limsym.github.io/BeadStudio/#lotr-23) · [作品包](docs/作品/指环王-23-弗罗多.bead.json) |
+| 24 | [灰港 · 西渡](artwork/指环王-24-灰港-原画.png) | [176 × 220 · 40 色](artwork/指环王-24-灰港.png) | 轻量全景 80 × 100 · 40 色 | [打开作品](https://limsym.github.io/BeadStudio/#lotr-24) · [作品包](docs/作品/指环王-24-灰港.bead.json) |
 
 人物和风景交替更新。人物顺序参考 [IMDb 影迷投票](https://www.imdb.com/poll/d_ZV6rSpKWs/?view=results)和 [Ranker 角色榜](https://www.ranker.com/crowdranked-list/the-best-characters-from-the-lord-of-the-rings-universe)，风景选题参考 [Goodreads 中洲居住地投票](https://www.goodreads.com/poll/show/238397-which-middle-earth-land-would-you-live-in)。本系列为影迷创作的拼豆插画。
 
