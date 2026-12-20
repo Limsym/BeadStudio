@@ -47,6 +47,7 @@
 | 19 | [博罗米尔 · 刚铎之角](artwork/指环王-19-博罗米尔-原画.png) | [152 × 190 · 36 色](artwork/指环王-19-博罗米尔.png) | 白树七星 16 × 16 · 7 色 | [打开作品](https://limsym.github.io/BeadStudio/#lotr-19) · [作品包](docs/作品/指环王-19-博罗米尔.bead.json) |
 | 20 | [米那斯魔窟 · 幽光之城](artwork/指环王-20-米那斯魔窟-原画.png) | [160 × 200 · 34 色](artwork/指环王-20-米那斯魔窟.png) | 轻量全景 96 × 120 · 34 色 | [打开作品](https://limsym.github.io/BeadStudio/#lotr-20) · [作品包](docs/作品/指环王-20-米那斯魔窟.bead.json) |
 | 21 | [凯兰崔尔 · 星光之瓶](artwork/指环王-21-凯兰崔尔-原画.png) | [160 × 200 · 40 色](artwork/指环王-21-凯兰崔尔.png) | 星光瓶 16 × 16 · 8 色 | [打开作品](https://limsym.github.io/BeadStudio/#lotr-21) · [作品包](docs/作品/指环王-21-凯兰崔尔.bead.json) |
+| 22 | [末日火山 · 熔岩之河](artwork/指环王-22-末日火山-原画.png) | [128 × 160 · 26 色](artwork/指环王-22-末日火山.png) | 轻量全景 48 × 60 · 26 色 | [打开作品](https://limsym.github.io/BeadStudio/#lotr-22) · [作品包](docs/作品/指环王-22-末日火山.bead.json) |
 
 人物和风景交替更新。人物顺序参考 [IMDb 影迷投票](https://www.imdb.com/poll/d_ZV6rSpKWs/?view=results)和 [Ranker 角色榜](https://www.ranker.com/crowdranked-list/the-best-characters-from-the-lord-of-the-rings-universe)，风景选题参考 [Goodreads 中洲居住地投票](https://www.goodreads.com/poll/show/238397-which-middle-earth-land-would-you-live-in)。本系列为影迷创作的拼豆插画。
 
