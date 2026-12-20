@@ -110,29 +110,89 @@ function collectionNumber(art){
  return art.series==='指环王'&&art.id.match(/^lotr-(\d{2})-[a-z-]+$/)?.[1]
 }
 function studyBoard(art){
- if(art&&collectionNumber(art)&&art.lessons.length===1&&art.boards.length===2)
-  return art.boards.find((b,i)=>i!==art.defaultSize)
+ if(art&&collectionNumber(art)&&art.lessons.length===1)
+  return art.boards.find((b,i)=>i!==art.defaultSize&&b.w===16&&b.h===16)
+}
+// The illustration, the pocket study and a more detailed chart each have
+// their own design and progress. Browsing the original must not switch works.
+let printVisit=0
+async function viewPrint(art){
+ const dialog=$('printView'),status=$('printInfo'),frame=$('printFrame'),download=$('printDownload')
+ const visit=++printVisit,current=()=>dialog.open&&visit===printVisit
+ $('printTitle').textContent=art.title
+ frame.replaceChildren()
+ frame.classList.remove('native')
+ status.textContent='正在加载原画…'
+ $('printZoom').hidden=download.hidden=$('printRetry').hidden=true
+ download.removeAttribute('href')
+ if(!dialog.open)dialog.showModal()
+ const failed=()=>{
+  if(!current())return
+  status.textContent='未能加载原画，仍可继续拼图。'
+  $('printRetry').hidden=false
+  $('printRetry').onclick=()=>viewPrint(art)
+ }
+ if(!await loadOriginal(art))return failed()
+ if(!current())return
+ const img=new Image()
+ img.alt=art.title
+ img.onload=()=>{
+  if(!current())return
+  frame.replaceChildren(img)
+  status.textContent=img.naturalWidth+' × '+img.naturalHeight
+  download.href=art.reference
+  download.download=art.title+'.'+art.reference.match(/^data:image\/(\w+)/i)[1]
+  const zoom=$('printZoom')
+  zoom.hidden=download.hidden=false
+  zoom.textContent='看细节'
+  img.onclick=zoom.onclick=e=>{
+   const pointer=e?.currentTarget===img
+   const k=Math.min(img.clientWidth/img.naturalWidth,img.clientHeight/img.naturalHeight)
+   const x=pointer ? .5+(e.offsetX-img.clientWidth/2)/(k*img.naturalWidth) : .5
+   const y=pointer ? .5+(e.offsetY-img.clientHeight/2)/(k*img.naturalHeight) : .5
+   const large=frame.classList.toggle('native')
+   zoom.textContent=large?'看全图':'看细节'
+   frame.scrollLeft=frame.scrollWidth*x-frame.clientWidth/2
+   frame.scrollTop=frame.scrollHeight*y-frame.clientHeight/2
+  }
+ }
+ img.onerror=failed
+ img.src=art.reference
+}
+$('closePrint').onclick=()=>$('printView').close()
+$('printView').onclose=()=>{
+ if($('printView').open)return
+ printVisit++
+ $('printFrame').replaceChildren()
+ $('printDownload').removeAttribute('href')
+ $('printZoom').onclick=$('printRetry').onclick=null
 }
 function progressText(num,sum){
  return (num<sum/1000?'<0.1':Math.floor(1000*num/sum)/10)+'%'
 }
-// The study is separately drawn. Show its actual cells, even while the
-// large illustration is still loading or the artist has moved on to it.
-function studyButton(button,art,study,dialog){
- const size=sizeID(study),icon=make(study.w,study.h)
- paintGrid(icon,study.layers.map(decode),colorBytes(art.palette))
+// Each size can have its own design. Show the chart's actual cells even
+// after the high-resolution painting has replaced the quick reference.
+function chartThumbnail(art,board){
+ const icon=make(board.w,board.h)
+ paintGrid(icon,board.layers.map(decode),colorBytes(art.palette))
  icon.setAttribute('aria-hidden','true')
+ return icon
+}
+function studyButton(button,art,study,dialog){
+ const size=sizeID(study),icon=chartThumbnail(art,study)
  const data=book.works[identity(art)]?.boards[size]
  const num=data?beadCount(data):0,sum=study.w*study.h
- const label=(study.name||'小图')+' · '+(num?num===sum?'已完成':progressText(num,sum):fmt(sum)+' 颗')
+ const fine=study.w*study.h>256
+ const label=(study.name||'小图')+' · '+(num?num===sum?'已完成':progressText(num,sum):fine?study.w+' × '+study.h:fmt(sum)+' 颗')
+ if(fine)button.classList.add('fine')
  const current=identity(art)===workID&&size===key
  button.classList.toggle('current',current)
- button.title=(num?'打开':'拼')+art.title+' · '+label+' · '+study.w+' × '+study.h+(current?' · 当前':'')
+ button.title=(num?'打开':'拼')+art.title+' · '+label+' · '+(fine&&!num?fmt(sum)+' 颗':study.w+' × '+study.h)+(current?' · 当前':'')
  button.setAttribute('aria-label',button.title)
  button.replaceChildren(icon,(dialog===$('updates')?(num?'打开':'拼'):'')+label)
  button.onclick=()=>{dialog.close();openGuided(art,study)}
 }
-// One illustration and its small study count as one work. Changing the
+// All of an illustration's sizes count as one work. Changing the
 // filter never selects a chart or writes a save.
 const shelfGroups={allWorks:'全部',middleWorks:'指环王',startedWorks:'有进度'}
 let shelfGroup='allWorks'
@@ -161,10 +221,14 @@ function tiles(){
  $('dismiss').hidden=!ART
  if(!catalog.size){let t=document.createElement('p');t.textContent='还没有作品。选择一张图片，制作你的第一幅拼图。';list.append(t)}
  for(let [id,a] of catalog){
- let card=document.createElement('button'),cover=new Image(),title=document.createElement('b'),by=document.createElement('small'),info=document.createElement('small')
+ let card=document.createElement('button'),cover,title=document.createElement('b'),by=document.createElement('small'),info=document.createElement('small')
  const study=studyBoard(a)
- card.className='artCard'+(id===workID&&(!study||key!==sizeID(study))?' current':'')
- cover.alt='';cover.src=a.reference;title.textContent=a.title;by.textContent=(a.series||'我的图片')+' · '+a.lessons.length+' 层'
+ card.className='artCard'+(id===workID&&(!study||key===sizeID(a.boards[a.defaultSize]))?' current':'')
+ title.textContent=a.title;by.textContent=(a.series||'我的图片')+' · '+a.lessons.length+' 层'
+ if(study)cover=chartThumbnail(a,a.boards[a.defaultSize])
+ else{
+  cover=new Image();cover.alt='';cover.src=a.reference
+ }
  if(id===mintID){
   card.classList.add('starter')
   by.textContent='初音未来 · 约 5 分钟'
@@ -198,6 +262,20 @@ function tiles(){
   start.className='study'
   studyButton(start,a,study,$('shelf'))
   pair.append(card,start)
+  for(const chart of a.boards){
+   if(chart===study||chart===b)continue
+   const more=document.createElement('button')
+   more.className='study'
+   studyButton(more,a,chart,$('shelf'))
+   pair.append(more)
+  }
+  const show=document.createElement('button')
+  show.className='seePrint'
+  show.textContent='看原画'
+  show.setAttribute('aria-label','查看《'+a.title+'》原画')
+  show.setAttribute('aria-haspopup','dialog')
+  show.onclick=()=>viewPrint(a)
+  pair.append(show)
   list.append(pair)
  }else list.append(card)
  list.lastChild.dataset.work=id

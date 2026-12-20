@@ -26,7 +26,7 @@ function studio(index=1,offline=false){
    save:noop,restore:noop,beginPath:noop,closePath:noop,rect:noop,roundRect:noop,arc:noop,clip:noop,moveTo:noop,lineTo:noop,stroke:noop,setLineDash:noop,
    translate:noop,scale:noop,fill:noop,createLinearGradient:()=>({addColorStop:noop}),
    createImageData:pixels,getImageData:(x,y,w,h)=>pixels(w,h),putImageData:noop}
-  return {children:[],lastChild:{},dataset:{},style:{setProperty:noop},classList:{toggle:noop,add:noop},addEventListener:noop,setPointerCapture:noop,
+  return {children:[],lastChild:{},dataset:{},style:{setProperty:noop},classList:{toggle:noop,add:noop,remove:noop},addEventListener:noop,setPointerCapture:noop,
    append(...nodes){this.children.push(...nodes);this.lastChild=nodes.at(-1);this.firstChild=this.children[0]},
    replaceChildren(...nodes){this.children=[];this.append(...nodes)},
    stepDown(){this.value=Math.max(1,+this.value-1)},stepUp(){this.value=Math.min(+this.max,+this.value+1)},
@@ -119,6 +119,8 @@ test('Mint plays from the shelf at full view, finishes in 92 strokes and keeps b
 
 const middleEarth=require('../docs/catalog.json').filter(file=>file.startsWith('作品/指环王-'))
 const ranger=require('../docs/作品/指环王-01-阿拉贡.bead.json')
+const chartOnly=file=>({...JSON.parse(gunzipSync(Buffer.from(preview[file],'base64'))),reference:'data:image/png;base64,AA=='})
+const autumn=chartOnly(middleEarth[1])
 test('the Middle-earth shelf pairs each illustration with an independent guided study',()=>{
  assert.ok(middleEarth.length)
  const ids=new Set(),run=studio()
@@ -128,12 +130,17 @@ test('the Middle-earth shelf pairs each illustration with an independent guided 
   assert.ok(art.id.startsWith('lotr-'+String(i+1).padStart(2,'0')+'-'))
   assert.ok(!ids.has(art.id));ids.add(art.id)
   assert.deepEqual(JSON.parse(gunzipSync(Buffer.from(preview[file],'base64'))),art)
-  const png=fs.readFileSync(path.join(__dirname,'../artwork',path.basename(file,'.bead.json')+'.png'))
+  const stem=path.basename(file,'.bead.json'),detail=art.boards[2]
+  const png=fs.readFileSync(path.join(__dirname,'../artwork',stem+(detail?'-原画':'')+'.png'))
   assert.equal(reference,'data:image/png;base64,'+png.toString('base64'))
-  const id=run(`identity(verifyArt(${JSON.stringify({...art,reference})}))`)
+  const id=run('a=>identity(verifyArt(a))')({...art,reference})
   assert.equal(id,art.id+'@1')
-  assert.equal(art.boards.length,2)
+  assert.equal(art.boards.length,detail?3:2)
   assert.equal(art.boards[1].w*art.boards[1].h,256)
+  if(detail){
+   assert.ok(detail.w*detail.h>art.boards[0].w*art.boards[0].h)
+   assert.ok(png.readUInt32BE(16)>=1024||png.readUInt32BE(20)>=1024)
+  }
   for(const b of art.boards){
    const grid=Buffer.from(b.layers[0],'base64')
    assert.equal(b.layers.length,1)
@@ -168,7 +175,7 @@ test('choosing a small portrait, its full illustration and the same portrait res
 })
 test('a series link filters the shelf without changing the live board, including a small study in progress',()=>{
  const run=studio()
- const valley=require('../docs/作品/指环王-02-瑞文戴尔.bead.json')
+ const valley=autumn
  run(`
   loading=false;pixel=true;ui=updateWorkbench
   const other=ART,hero=${JSON.stringify(ranger)},valley=${JSON.stringify(valley)}
@@ -189,6 +196,57 @@ test('a series link filters the shelf without changing the live board, including
  run('$("middleWorks").click();catalog.delete(identity(hero));tiles()')
  assert.ok(run('shelfGroup==="middleWorks"&&selected()===identity(valley)'))
 })
+test('each size has its own guide, view and progress when switching between three shelf buttons',()=>{
+ const run=studio()
+ run('a=>{catalog.set(identity(a),a)}')(autumn)
+ run(`loading=false;pixel=true;ui=updateWorkbench
+  function choose(i){openShelf();$('catalog').children[1].children[i].click();paint()}
+  choose(2)
+ `)
+ assert.ok(run('key==="160x200"&&total===32000&&recipe.length===32&&runCount(focus)===13&&z===1'))
+ run('placeTarget();paint();const bigMark=pack(),bigFrame=focus.join();choose(0)')
+ assert.ok(run('key==="48x60"&&!filled[1]&&recipe.length===15'))
+ run('placeTarget();paint();const regularMark=pack();choose(1)')
+ assert.ok(run('key==="16x16"&&!filled[1]&&recipe.length===8'))
+ run('placeTarget();paint();const littleMark=pack();choose(2)')
+ assert.ok(run('pack()===bigMark&&focus.join()===bigFrame'))
+ run('choose(0)');assert.ok(run('pack()===regularMark'))
+ run('choose(1)');assert.ok(run('pack()===littleMark'))
+})
+test('browsing originals handles a failed or late download without switching charts',async()=>{
+ const run=studio()
+ run('a=>catalog.set(identity(a),a)')(autumn)
+ run(`loading=false;pixel=true;ui=updateWorkbench
+  const savedBoard=ART,originalBook=encodeBook()
+  openShelf()
+  const print=$('catalog').children[1].lastChild
+  let late,image
+  Image=class{constructor(){image=this}}
+  loadOriginal=()=>new Promise(r=>{late=r})
+  const pendingPrint=print.onclick()
+  $('closePrint').click()
+  loadOriginal=async()=>false
+ `)
+ await run('print.onclick()')
+ assert.ok(run('$("printView").open&&!$("printRetry").hidden&&$("printDownload").hidden'))
+ await run('loadOriginal=async()=>true;$("printRetry").onclick()')
+ run('image.naturalWidth=1122;image.naturalHeight=1402;image.onload()')
+ assert.equal(run('$("printInfo").textContent'),'1122 × 1402')
+ await run('late(true);pendingPrint')
+ assert.ok(run('$("printFrame").firstChild===image&&!$("printDownload").hidden'))
+ run('$("closePrint").click()')
+ assert.ok(run('!$("printView").open&&$("shelf").open&&!$("printFrame").children.length&&savedBoard===ART&&encodeBook()===originalBook'))
+})
+test('a square study shows its portrait reference uncropped and without distortion',()=>{
+ const run=studio()
+ run('a=>openGuided(a,studyBoard(a))')(autumn)
+ run(`loading=false;mode=0
+  let rect
+  ctx.drawImage=(img,...args)=>{if(img===ref)rect=args}
+  ref.naturalWidth=1122;ref.naturalHeight=1402;paint()
+ `)
+ assert.ok(run('Math.abs(rect[2]/rect[3]-1122/1402)<1e-9&&Math.abs(rect[3]-h*scale)<1e-9&&rect[0]>L'))
+})
 test('a finger can finish the illustrated cloak at full view without a tap-to-zoom detour',()=>{
  const run=studio()
  run(`loading=false;pixel=true;ui=updateWorkbench;boardInput='touch'
@@ -205,7 +263,7 @@ test('every guided study finishes at full view, following the preview and the co
  const run=studio()
  run('loading=false;pixel=true;ui=updateWorkbench')
  for(const file of middleEarth){
-  const art=require('../docs/'+file)
+  const art=chartOnly(file)
   const steps=run(`(a=>{
    openGuided(a,studyBoard(a));paint()
    const starts=[],directions=new Set()
@@ -230,7 +288,7 @@ test('every guided study finishes at full view, following the preview and the co
 })
 test('the Rivendell waterfall takes two full drops and the ranger’s blade stays in one piece',()=>{
  const run=studio()
- const valley=require('../docs/作品/指环王-02-瑞文戴尔.bead.json')
+ const valley=autumn
  run(`loading=false;pixel=true;ui=updateWorkbench
   const valley=${JSON.stringify(valley)},hero=${JSON.stringify(ranger)}
   openGuided(valley,studyBoard(valley));paint()

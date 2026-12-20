@@ -98,10 +98,20 @@
    mint.onclick=()=>{dialog.close();openMint()}
   }
   for(const start of list.querySelectorAll('button[data-study]')){
+   const more=start.parentElement?.querySelector('.seeSeries')
    const refresh=()=>{
     const art=catalog.get(start.dataset.study),study=studyBoard(art)
     start.hidden=!study
     if(study)studyButton(start,art,study,dialog)
+    if(more){
+     more.hidden=!study
+     if(study){
+      const b=art.boards.reduce((a,b)=>a.w*a.h>b.w*b.h?a:b)
+      more.replaceChildren(chartThumbnail(art,b),'看插画 · 选尺寸')
+      more.setAttribute('aria-label',art.title+' · 看插画和选择尺寸')
+      more.onclick=()=>{dialog.close();openShelf('middleWorks',collectionNumber(art))}
+     }
+    }
    }
    refresh()
    if(start.hidden&&webRemainder)webRemainder.then(refresh)
