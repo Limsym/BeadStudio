@@ -26,6 +26,7 @@
 | --- | --- | --- | --- | --- | --- |
 | 01 | [阿拉贡 · 北境游侠](artwork/指环王-01-阿拉贡.png) | 48 × 60 · 13 色 | 7 色 | — | [选尺寸](https://limsym.github.io/BeadStudio/#lotr-01) · [作品包](docs/作品/指环王-01-阿拉贡.bead.json) |
 | 02 | [瑞文戴尔 · 秋水长歌](artwork/指环王-02-瑞文戴尔-原画.png) | [48 × 60 · 15 色](artwork/指环王-02-瑞文戴尔.png) | 8 色 | 160 × 200 · 32 色 | [选尺寸](https://limsym.github.io/BeadStudio/#lotr-02) · [作品包](docs/作品/指环王-02-瑞文戴尔.bead.json) |
+| 03 | [甘道夫 · 灰袍星火](artwork/指环王-03-甘道夫-原画.png) | [48 × 60 · 16 色](artwork/指环王-03-甘道夫.png) | 8 色 | 96 × 120 · 24 色 | [选尺寸](https://limsym.github.io/BeadStudio/#lotr-03) · [作品包](docs/作品/指环王-03-甘道夫.bead.json) |
 
 人物和风景交替更新。人物顺序参考 [IMDb 影迷投票](https://www.imdb.com/poll/d_ZV6rSpKWs/?view=results)和 [Ranker 角色榜](https://www.ranker.com/crowdranked-list/the-best-characters-from-the-lord-of-the-rings-universe)，风景选题参考 [Goodreads 中洲居住地投票](https://www.goodreads.com/poll/show/238397-which-middle-earth-land-would-you-live-in)。本系列为影迷创作的拼豆插画。
 
