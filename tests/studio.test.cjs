@@ -118,8 +118,8 @@ test('Mint plays from the shelf at full view, finishes in 92 strokes and keeps b
 })
 
 const middleEarth=require('../docs/catalog.json').filter(file=>file.startsWith('作品/指环王-'))
-const ranger=require('../docs/作品/指环王-01-阿拉贡.bead.json')
 const chartOnly=file=>({...JSON.parse(gunzipSync(Buffer.from(preview[file],'base64'))),reference:'data:image/png;base64,AA=='})
+const ranger=chartOnly(middleEarth[0])
 const autumn=chartOnly(middleEarth[1])
 test('every Middle-earth illustration offers the smallest available guided chart',()=>{
  assert.ok(middleEarth.length)
@@ -131,24 +131,24 @@ test('every Middle-earth illustration offers the smallest available guided chart
   assert.ok(!ids.has(art.id));ids.add(art.id)
   assert.deepEqual(JSON.parse(gunzipSync(Buffer.from(preview[file],'base64'))),art)
   const stem=path.basename(file,'.bead.json')
-  const png=fs.readFileSync(path.join(__dirname,'../artwork',stem+(i?'-原画':'')+'.png'))
+  const png=fs.readFileSync(path.join(__dirname,'../artwork',stem+'-原画.png'))
   assert.ok(reference==='data:image/png;base64,'+png.toString('base64'),stem+' matches the bundled painting')
   const id=run('a=>identity(verifyArt(a))')({...art,reference})
   assert.equal(id,art.id+'@1')
   const study=art.boards.reduce((a,b)=>a.w*a.h<=b.w*b.h?a:b)
   if(i<3){
-   assert.equal(art.boards.length,i?3:2)
+   assert.equal(art.boards.length,3)
    assert.equal(study,art.boards[1])
    assert.equal(study.w,16)
    assert.equal(study.h,16)
-   if(i)assert.ok(art.boards[2].w*art.boards[2].h>art.boards[0].w*art.boards[0].h)
+   assert.ok(art.boards[2].w*art.boards[2].h>art.boards[0].w*art.boards[0].h)
   }else{
    assert.ok(['人物','场景'].includes(art.subject))
    assert.equal(art.defaultSize,0)
    assert.ok(art.boards.every(b=>b.name&&b.w*b.h<=art.boards[0].w*art.boards[0].h))
   }
   assert.equal(run('a=>studyBoard(a)')(art),study)
-  if(i)assert.ok(png.readUInt32BE(16)>=1024||png.readUInt32BE(20)>=1024)
+  assert.ok(png.readUInt32BE(16)>=1024||png.readUInt32BE(20)>=1024)
   for(const b of art.boards){
    const grid=Buffer.from(b.layers[0],'base64')
    assert.equal(b.layers.length,1)
@@ -161,7 +161,7 @@ test('every Middle-earth illustration offers the smallest available guided chart
   }
  }
 })
-test('choosing a small portrait, its full illustration and the same portrait restores both frames',()=>{
+test('the new portrait, original illustration and pocket study restore their own frames',()=>{
  const run=studio()
  run(`
   loading=false;pixel=true;ui=updateWorkbench
@@ -172,12 +172,20 @@ test('choosing a small portrait, its full illustration and the same portrait res
  `)
  assert.ok(run('!$("shelf").open&&key==="16x16"&&total===256&&z===1&&guide&&recipe.length===7'))
  assert.ok(run('inRun(focus,51)&&$("title").textContent==="长发与轮廓"'))
- run('placeTarget();paint();locate();paint();const studyMark=pack(),studyFrame=focus.join();chooseSize(0)')
+ run('placeTarget();paint();locate();paint();const studyMark=pack(),studyFrame=focus.join();chooseSize(2)')
  assert.ok(run('key==="48x60"&&filled[1]===0&&recipe.length===13&&inRun(focus,2119)&&z===1'))
  run('placeTarget();paint();const printMark=pack(),printFrame=focus.join();chooseSize(1)')
  assert.ok(run('pack()===studyMark&&focus.join()===studyFrame&&recipe.length===7'))
  run('chooseSize(0)')
+ assert.ok(run('key==="160x200"&&total===32000&&recipe.length===43&&z===1&&verticalRun(focus)&&runCount(focus)===75'))
+ run('const blade=focus.join();locate();paint()')
+ assert.notEqual(run('focus.join()'),run('blade'))
+ run('previousSpot();paint();placeTarget();paint();const fineMark=pack(),fineFrame=focus.join()')
+ assert.ok(run('filled[1]===75&&m[35*w+144]&&m[109*w+144]'))
+ run('chooseSize(2)')
  assert.ok(run('pack()===printMark&&focus.join()===printFrame&&recipe.length===13'))
+ run('chooseSize(0)')
+ assert.ok(run('pack()===fineMark&&focus.join()===fineFrame&&recipe.length===43'))
  run('selectWork(prior)')
  assert.ok(run('!recipe&&locateZoom===2&&seasideBoard()'))
 })
@@ -512,7 +520,7 @@ test('a malformed optional route falls back to regular single-layer controls wit
  const run=studio()
  run(`const hero=${JSON.stringify(ranger)},route=hero.boards[0].route`)
  for(const invalid of ['null','[null,...route.slice(1)]','[route[1],...route.slice(1)]','[["A","test",-1],...route.slice(1)]','route.slice(1)']){
-  run('hero.boards[0].route='+invalid+';selectWork(hero);locate()')
+  run('hero.boards[0].route='+invalid+';selectWork(hero,"48x60");locate()')
   assert.ok(run('!recipe&&!guidedAxes()&&order().length===colorCount'))
  }
 })
@@ -4186,6 +4194,30 @@ test('a portable backup round trip restores only the chosen sizes and can be rev
  assert.ok(run('!webDirty&&!webBlocked&&decodeBook(lastWebText).works[workID].boards[standard].placed===first'))
  run('replaceBoards(restorePlan({format:backupFormat,art:ART,entry:recovery.get(workID)}),[standard])')
  assert.ok(run('pack()===later&&snapshots[small].placed===smallLater'))
+})
+
+test('older backups restore the two original sizes without changing the new chart or weakening preview checks',()=>{
+ const run=studio()
+ run('a=>catalog.set(identity(a),a)')(ranger)
+ run(`
+  loading=false;pixel=true;ui=updateWorkbench
+  const hero=catalog.get('lotr-01-aragorn@1')
+  const old={...hero,defaultSize:0,boards:hero.boards.slice(0,2),palette:hero.palette.slice(0,13)}
+  openGuided(old,old.boards[1]);paint();placeTarget();paint()
+  const earlier=pack(),backup=JSON.stringify(portableData(old))
+  placeTarget();paint()
+  openGuided(hero,hero.boards[2]);paint();placeTarget();paint()
+  const detail=snapshot(),plan=restorePlan(JSON.parse(backup))
+ `)
+ assert.ok(run('plan.art===hero&&!compatibleBoards(hero,old)&&!compatibleBoards(old,hero,true)'))
+ for(const change of [
+  'value.art.palette[2][2]="00aa00"',
+  'value.art.palette[0][0]="ZZ"',
+  'value.art.boards[0].layers[0]=encode(new Uint8Array(48*60))',
+  'value.entry.boards[detail.size]=detail'
+ ])assert.throws(()=>run(`{const value=JSON.parse(backup);${change};restorePlan(value)}`))
+ run('replaceBoards(plan,["16x16"])')
+ assert.ok(run('ART===hero&&key==="16x16"&&pack()===earlier&&snapshots[detail.size].placed===detail.placed'))
 })
 
 test('malformed backups, different patterns and stale previews cannot replace current marks',()=>{
