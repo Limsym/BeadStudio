@@ -32,6 +32,7 @@
 | 04 | [夏尔 · 袋底洞的早晨](artwork/指环王-04-夏尔-原画.png) | [96 × 120 · 36 色](artwork/指环王-04-夏尔.png) | 轻量全景 48 × 60 · 36 色 | [打开作品](https://limsym.github.io/BeadStudio/#lotr-04) · [作品包](docs/作品/指环王-04-夏尔.bead.json) |
 | 05 | [山姆 · 还有一程](artwork/指环王-05-山姆-原画.png) | [128 × 160 · 36 色](artwork/指环王-05-山姆.png) | 轻量版 96 × 120 · 36 色 | [打开作品](https://limsym.github.io/BeadStudio/#lotr-05) · [作品包](docs/作品/指环王-05-山姆.bead.json) |
 | 06 | [洛丝萝林 · 金叶之森](artwork/指环王-06-洛丝萝林-原画.png) | [144 × 180 · 38 色](artwork/指环王-06-洛丝萝林.png) | 轻量全景 104 × 130 · 38 色 | [打开作品](https://limsym.github.io/BeadStudio/#lotr-06) · [作品包](docs/作品/指环王-06-洛丝萝林.bead.json) |
+| 07 | [莱戈拉斯 · 林间一箭](artwork/指环王-07-莱戈拉斯-原画.png) | [176 × 220 · 40 色](artwork/指环王-07-莱戈拉斯.png) | 轻量版 128 × 160 · 40 色 | [打开作品](https://limsym.github.io/BeadStudio/#lotr-07) · [作品包](docs/作品/指环王-07-莱戈拉斯.bead.json) |
 
 人物和风景交替更新。人物顺序参考 [IMDb 影迷投票](https://www.imdb.com/poll/d_ZV6rSpKWs/?view=results)和 [Ranker 角色榜](https://www.ranker.com/crowdranked-list/the-best-characters-from-the-lord-of-the-rings-universe)，风景选题参考 [Goodreads 中洲居住地投票](https://www.goodreads.com/poll/show/238397-which-middle-earth-land-would-you-live-in)。本系列为影迷创作的拼豆插画。
 
