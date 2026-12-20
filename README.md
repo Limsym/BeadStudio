@@ -34,6 +34,7 @@
 | 06 | [洛丝萝林 · 金叶之森](artwork/指环王-06-洛丝萝林-原画.png) | [144 × 180 · 38 色](artwork/指环王-06-洛丝萝林.png) | 轻量全景 104 × 130 · 38 色 | [打开作品](https://limsym.github.io/BeadStudio/#lotr-06) · [作品包](docs/作品/指环王-06-洛丝萝林.bead.json) |
 | 07 | [莱戈拉斯 · 林间一箭](artwork/指环王-07-莱戈拉斯-原画.png) | [176 × 220 · 40 色](artwork/指环王-07-莱戈拉斯.png) | 轻量版 128 × 160 · 40 色 | [打开作品](https://limsym.github.io/BeadStudio/#lotr-07) · [作品包](docs/作品/指环王-07-莱戈拉斯.bead.json) |
 | 08 | [洛汗 · 骠骑之风](artwork/指环王-08-洛汗-原画.png) | [128 × 160 · 36 色](artwork/指环王-08-洛汗.png) | 轻量全景 80 × 100 · 36 色 | [打开作品](https://limsym.github.io/BeadStudio/#lotr-08) · [作品包](docs/作品/指环王-08-洛汗.bead.json) |
+| 09 | [金雳 · 山下之子](artwork/指环王-09-金雳-原画.png) | [128 × 160 · 31 色](artwork/指环王-09-金雳.png) | — | [打开作品](https://limsym.github.io/BeadStudio/#lotr-09) · [作品包](docs/作品/指环王-09-金雳.bead.json) |
 
 人物和风景交替更新。人物顺序参考 [IMDb 影迷投票](https://www.imdb.com/poll/d_ZV6rSpKWs/?view=results)和 [Ranker 角色榜](https://www.ranker.com/crowdranked-list/the-best-characters-from-the-lord-of-the-rings-universe)，风景选题参考 [Goodreads 中洲居住地投票](https://www.goodreads.com/poll/show/238397-which-middle-earth-land-would-you-live-in)。本系列为影迷创作的拼豆插画。
 
