@@ -1,9 +1,9 @@
 <!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>拼豆工坊 · BeadStudio</title><meta name="description" content="逐层拼出一幅画。拼豆与方块像素随时切换，支持本地图片制版、自动保存和蓝图导出。">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cg fill='none' stroke-width='6' stroke='%232b7878'%3E%3Ccircle cx='10' cy='10' r='6'/%3E%3Ccircle cx='30' cy='10' r='6' stroke='%23f3ac6d'/%3E%3Ccircle cx='10' cy='30' r='6' stroke='%236ec2b4'/%3E%3Ccircle cx='30' cy='30' r='6'/%3E%3C/g%3E%3C/svg%3E">
-<link rel="stylesheet" href="程序/studio.css?v=15">
+<link rel="stylesheet" href="程序/studio.css?v=17">
 <link rel="stylesheet" href="程序/focus.css?v=9">
 <link rel="stylesheet" href="程序/guide.css?v=10">
-<link rel="stylesheet" href="程序/updates.css?v=5">
+<link rel="stylesheet" href="程序/updates.css?v=6">
 <body><header><div class="brand"><svg width="38" height="38" viewBox="0 0 40 40"><g fill="none" stroke-width="5.8"><circle cx="10" cy="11" r="6" stroke="#2b7878"/><circle cx="29" cy="10" r="6" stroke="#f3ac6d"/><circle cx="10" cy="30" r="6" stroke="#6ec2b4"/><circle cx="29" cy="29" r="6" stroke="#235660"/></g></svg><div><strong>拼豆工坊</strong><small id="currentWork">离线作品库</small></div></div>
 <div class="actions">
  <button id="library">作品库</button>
@@ -73,13 +73,37 @@
        data-brief="keep" lets an important tip survive a missed release.
        Add data-priority="high" to keep essential controls ahead of smaller tips.
        Use the same data-topic on tips that teach the same operation. -->
+  <article data-release="2026122014">
+   <time datetime="2026-12-20">2026 年 12 月 20 日 · 第 14 次</time>
+   <h3>新功能</h3>
+   <ul>
+    <li data-brief="keep" data-priority="high" data-topic="lotr"><b>指环王 02 · 瑞文戴尔《秋水长歌》</b>
+     <p>在作品库点「看原画」欣赏秋日幽谷。想慢慢拼选 160 × 200 的「精细」，点封面拼 48 × 60。也可以先试 16 × 16 的小景，横拼石桥、竖拼瀑布。三档进度分别保存。</p>
+     <div class="printActions">
+      <button type="button" class="study" data-study="lotr-02-rivendell@1" hidden>拼小景</button>
+      <button type="button" class="seeSeries" aria-haspopup="dialog" hidden>看插画 · 选尺寸</button>
+     </div>
+    </li>
+   </ul>
+   <h3>体验改进</h3>
+   <ul>
+    <li><b>作品库筛选</b><p>点「指环王」看整辑插画，点「有进度」找回拼过的作品。浏览或下载原画不会切换正在拼的图纸。</p></li>
+   </ul>
+   <h3>Bug 修复</h3>
+   <ul>
+    <li>从方形小图查看竖幅原画时，画面不再被压扁。</li>
+   </ul>
+  </article>
   <article data-release="2026122013">
    <time datetime="2026-12-20">2026 年 12 月 20 日 · 第 13 次</time>
    <h3>新功能</h3>
    <ul>
     <li data-brief="keep" data-priority="high" data-topic="lotr"><b>指环王 01 · 阿拉贡《北境游侠》</b>
      <p>先用 7 色拼一张 16 × 16 的小像。点「拼 8 颗」或按 <kbd>D</kbd> 拼好第一段长发，按 <kbd>N</kbd> 找下一处。想拼剑锋和胸针的细节，点「作品库」里的大图。两种尺寸分别存进度。</p>
-     <button type="button" class="study" data-study="lotr-01-aragorn@1" hidden>拼小像</button>
+     <div class="printActions">
+      <button type="button" class="study" data-study="lotr-01-aragorn@1" hidden>拼小像</button>
+      <button type="button" class="seeSeries" aria-haspopup="dialog" hidden>看插画 · 选尺寸</button>
+     </div>
     </li>
    </ul>
   </article>
@@ -378,6 +402,11 @@
  <input id="zoomRange" type="range" min="1" max="20" step="0.1">
  <button class="primary" id="applyZoom">应用并记住</button>
 </dialog>
+<dialog id="printView" aria-labelledby="printTitle">
+ <div class="line"><h2 id="printTitle"></h2><button id="closePrint" aria-label="返回作品库" autofocus>✕</button></div>
+ <div id="printFrame" tabindex="0" role="region" aria-label="原画预览"></div>
+ <div class="line"><span id="printInfo" role="status"></span><button id="printRetry" hidden>重试</button><button id="printZoom" hidden>看细节</button><a id="printDownload" hidden>下载原画</a></div>
+</dialog>
 <dialog id="viewer" aria-labelledby="viewTitle">
  <div class="line viewHead">
   <div><small id="viewStats"></small><h2 id="viewTitle"></h2></div>
@@ -543,6 +572,11 @@
 <dialog id="shelf" aria-labelledby="shelfTitle"><div class="line"><h2 id="shelfTitle">我的作品库</h2><button id="dismiss">关闭　✕</button></div>
 <div id="gallery">
 <p id="galleryHint">每幅作品单独保存。把 .bead.json 放入「作品」文件夹后，点「刷新」即可添加。</p>
+<div id="shelfGroups" role="group" aria-label="筛选作品" hidden>
+ <button id="allWorks" aria-controls="catalog">全部</button>
+ <button id="middleWorks" aria-controls="catalog">指环王</button>
+ <button id="startedWorks" aria-controls="catalog">有进度</button>
+</div>
 <div id="catalog"></div>
 <div class="line shelfFoot"><button id="reload">刷新作品库</button><input id="packFile" type="file" accept=".json" hidden><button id="fromPicture" class="outline">＋　用图片制作</button></div>
 <p id="warning" role="status"></p>
@@ -568,19 +602,19 @@
 </form></dialog>
 <script src="程序/board.js?v=18"></script>
 <script src="程序/seaside.js?v=2"></script>
-<script src="程序/targets.js?v=18"></script>
+<script src="程序/targets.js?v=19"></script>
 <script src="程序/view.js?v=16"></script>
 <script src="程序/surface.js?v=12"></script>
-<script src="程序/paint.js?v=15"></script>
+<script src="程序/paint.js?v=16"></script>
 <script src="程序/inspection.js?v=15"></script>
 <script src="程序/controls.js?v=16"></script>
 <script src="程序/keyboard.js?v=10"></script>
 <script src="程序/guide.js?v=10"></script>
 <script src="程序/output.js?v=10"></script>
-<script src="程序/library.js?v=12"></script>
+<script src="程序/library.js?v=14"></script>
 <script src="程序/picture.js?v=9"></script>
 <script src="程序/web.js?v=9"></script>
 <script src="程序/backups.js?v=11"></script>
 <script src="程序/session.js?v=9"></script>
-<script src="程序/updates.js?v=9"></script>
+<script src="程序/updates.js?v=11"></script>
 </body></html>

@@ -74,7 +74,11 @@ function articleTree(start){
     const topic=attrs.match(/data-topic="([^"]+)"/)?.[1]
     const priority=attrs.match(/data-priority="([^"]+)"/)?.[1]
     const study=body.match(/data-study="([^"]+)"/)?.[1]
-    const studyButton=()=>study?{dataset:{study},hidden:true}:null
+    const studyButton=()=>{
+     if(!study)return null
+     const more=body.includes('class="seeSeries"')?{hidden:true,setAttribute(){},replaceChildren(icon){this.icon=icon}}:null
+     return {dataset:{study},hidden:true,parentElement:{querySelector:q=>q==='.seeSeries'?more:null},more}
+    }
     items.push({keep,study:studyButton(),dataset:{brief:keep?'keep':'',topic,priority},parentElement,closest:()=>article,
      cloneNode:()=>({body,study:studyButton(),practice:body.includes('id="tryPractice"')?{}:null,fish:body.includes('id="tryFish"')?{}:null,
       mint:body.includes('id="tryMint"')?{querySelector:()=>({})}:null})})
@@ -454,6 +458,34 @@ test('the five-minute pattern can start from the summary or the log once the art
  }
 })
 
+test('a collection link waits for published charts and never consumes unread updates or selects a chart',async()=>{
+ for(const [hash,num] of [['#lotr',''],['#lotr-02','02']]){
+  const p=launch({hash,ready:false}),{context,document,nodes}=p
+  const opened=[]
+  let resolve
+  context.studyBoard=a=>a?.study
+  context.openShelf=(...args)=>opened.push(args)
+  context.webRemainder=new Promise(r=>{resolve=r})
+  context.ready=true;context.ART={id:'local'}
+  document.other=false;document.fire('close')
+  assert.equal(p.opens(),0)
+  assert.equal(opened.length,0)
+  context.catalog.set('lotr-02-rivendell@1',{study:true})
+  const pending=context.webRemainder
+  context.webRemainder=null
+  resolve();await pending
+  assert.deepEqual(opened,[['middleWorks',num]])
+  assert.equal(context.ART.id,'local')
+  assert.equal(p.history.replaced,'/BeadStudio/?keep=1')
+  document.fire('close')
+  assert.equal(p.opens(),0)
+  assert.ok(nodes.openUpdates.classList.contains('unread'))
+  assert.equal(p.window.localStorage.getItem(key),null)
+  nodes.openUpdates.onclick()
+  assert.equal(p.window.localStorage.getItem(key),current)
+ }
+})
+
 test('Middle-earth releases share one digest item and open the right study from the full log too',async()=>{
  const articles=articleTree(releases.find(([,id,body])=>body.includes('data-study='))[1])
  const {context,nodes,document,popup}=launch({articles,ready:false})
@@ -471,9 +503,15 @@ test('Middle-earth releases share one digest item and open the right study from 
  const [first]=studies()
  assert.equal(studies().length,1)
  assert.ok(first.hidden)
- for(const id of expected)context.catalog.set(id,{boards:['large',id]})
+ const opened=[]
+ context.openShelf=(...args)=>opened.push(args)
+ context.collectionNumber=a=>a.id.slice(5,7)
+ context.chartThumbnail=(art,b)=>b.name
+ for(const id of expected)context.catalog.set(id,{id,boards:[{name:'standard',w:48,h:60},id,{name:'detail',w:160,h:200}]})
  resolve();await context.webRemainder
  assert.equal(first.hidden,false)
+ assert.ok(first.more&&!first.more.hidden)
+ assert.equal(first.more.icon,'detail')
  first.onclick()
  assert.ok(!popup.open)
  assert.deepEqual(started,[expected[0]])
@@ -482,6 +520,11 @@ test('Middle-earth releases share one digest item and open the right study from 
  assert.notEqual(first,studies()[0])
  studies().at(-1).onclick()
  assert.deepEqual(started,[expected[0],'lotr-01-aragorn@1'])
+ nodes.openUpdates.onclick()
+ studies()[0].more.onclick()
+ assert.ok(!popup.open)
+ assert.deepEqual(opened,[['middleWorks',expected[0].slice(5,7)]])
+ assert.equal(started.length,2)
 })
 
 test('summary expands in place, can be dismissed or reopened, and scroll resets',()=>{

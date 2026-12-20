@@ -158,7 +158,12 @@ function paint(){
    const failed=task.mismatch?'原画与图纸不符':'原画未能加载'
    g.fillText(task.failed?failed+'，点「原画」重试':'正在加载高清原画…',X/2,Y/2,Math.max(1,X-16))
    g.restore()
-  }else if(ref.naturalWidth)g.drawImage(ref,L,T,w*S,h*S)
+  }else if(ref.naturalWidth&&ref.naturalHeight){
+   // A square study can have a portrait (or landscape) reference.
+   const k=Math.min(w*S/ref.naturalWidth,h*S/ref.naturalHeight)
+   const width=ref.naturalWidth*k,height=ref.naturalHeight*k
+   g.drawImage(ref,L+(w*S-width)/2,T+(h*S-height)/2,width,height)
+  }
   return
  }
  let x1=Math.max(0,Math.floor(-L/S)),x2=Math.min(w,Math.ceil((X-L)/S)),y1=Math.max(0,Math.floor(-T/S)),y2=Math.min(h,Math.ceil((Y-T)/S))

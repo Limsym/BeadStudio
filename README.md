@@ -20,11 +20,12 @@
 
 ## 指环王 · 中洲行旅
 
-在「作品库」点大图拼完整插画，点下方的 16 × 16 小图拼 256 颗。小图另绘了轮廓，两个尺寸各有推荐顺序，进度单独保存。用「单色」沿绿框拖动或按 `D`，按 `N` 前往下一处。也可以从[更新日志](https://limsym.github.io/BeadStudio/#updates)直接打开小图。
+在[指环王作品库](https://limsym.github.io/BeadStudio/#lotr)点「看原画」欣赏全图、放大细节或下载。点封面拼标准插画，点小图拼 256 颗，喜欢大幅作品可以选「精细」。小图另绘了轮廓，各尺寸都有推荐顺序，进度单独保存。用「单色」沿绿框拖动或按 `D`，按 `N` 前往下一处。点「有进度」找回拼过的作品，也可以从[更新日志](https://limsym.github.io/BeadStudio/#updates)直接打开小图。
 
-| 序号 | 作品 | 插画 | 小图 | 图纸 |
-| --- | --- | --- | --- | --- |
-| 01 | [阿拉贡 · 北境游侠](artwork/指环王-01-阿拉贡.png) | 48 × 60 · 13 色 | 7 色 | [作品包](docs/作品/指环王-01-阿拉贡.bead.json) |
+| 序号 | 作品与原画 | 标准图 | 小图 | 精细图 | 拼制 |
+| --- | --- | --- | --- | --- | --- |
+| 01 | [阿拉贡 · 北境游侠](artwork/指环王-01-阿拉贡.png) | 48 × 60 · 13 色 | 7 色 | — | [选尺寸](https://limsym.github.io/BeadStudio/#lotr-01) · [作品包](docs/作品/指环王-01-阿拉贡.bead.json) |
+| 02 | [瑞文戴尔 · 秋水长歌](artwork/指环王-02-瑞文戴尔-原画.png) | [48 × 60 · 15 色](artwork/指环王-02-瑞文戴尔.png) | 8 色 | 160 × 200 · 32 色 | [选尺寸](https://limsym.github.io/BeadStudio/#lotr-02) · [作品包](docs/作品/指环王-02-瑞文戴尔.bead.json) |
 
 人物和风景交替更新。人物顺序参考 [IMDb 影迷投票](https://www.imdb.com/poll/d_ZV6rSpKWs/?view=results)和 [Ranker 角色榜](https://www.ranker.com/crowdranked-list/the-best-characters-from-the-lord-of-the-rings-universe)，风景选题参考 [Goodreads 中洲居住地投票](https://www.goodreads.com/poll/show/238397-which-middle-earth-land-would-you-live-in)。本系列为影迷创作的拼豆插画。
 

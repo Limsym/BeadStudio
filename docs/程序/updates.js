@@ -6,7 +6,8 @@
  if(!latest){button.hidden=true;return}
  const key='BeadStudio:lastSeenRelease'
  const stores=['localStorage','sessionStorage']
- let shown=false,direct=location.hash==='#updates',archive=null
+ const destination=()=>/^#(?:updates|lotr(?:-\d{2})?)$/.test(location.hash)?location.hash:''
+ let shown=false,direct=destination(),archive=null
 
  function lastSeen(){
   let newest=''
@@ -97,10 +98,20 @@
    mint.onclick=()=>{dialog.close();openMint()}
   }
   for(const start of list.querySelectorAll('button[data-study]')){
+   const more=start.parentElement?.querySelector('.seeSeries')
    const refresh=()=>{
     const art=catalog.get(start.dataset.study),study=studyBoard(art)
     start.hidden=!study
     if(study)studyButton(start,art,study,dialog)
+    if(more){
+     more.hidden=!study
+     if(study){
+      const b=art.boards.reduce((a,b)=>a.w*a.h>b.w*b.h?a:b)
+      more.replaceChildren(chartThumbnail(art,b),'看插画 · 选尺寸')
+      more.setAttribute('aria-label',art.title+' · 看插画和选择尺寸')
+      more.onclick=()=>{dialog.close();openShelf('middleWorks',collectionNumber(art))}
+     }
+    }
    }
    refresh()
    if(start.hidden&&webRemainder)webRemainder.then(refresh)
@@ -126,7 +137,23 @@
  function onReady(){
   if((shown&&!direct)||!ready||!ART||document.hidden)return
   if(document.querySelector('dialog[open]')&&!dialog.open)return
-  if(direct){show(false);return}
+  if(direct==='#updates'){show(false);return}
+  if(direct){
+   // A link opens the shelf, leaving the previous chart and unread tips
+   // untouched. A local work may have restored before the catalogue.
+   if(dialog.open||op||touches.size||navigating!==null)return
+   if(lastSeen()<latest)button.classList.add('unread')
+   if($('disk').dataset.state==='bad')return
+   if(webRemainder&&![...catalog.values()].some(studyBoard)){
+    const target=direct
+    webRemainder.then(()=>{if(target===direct)onReady()})
+    return
+   }
+   openShelf('middleWorks',direct.slice(6))
+   direct='';shown=true
+   try{history.replaceState(history.state,'',location.pathname+location.search)}catch{}
+   return
+  }
   if(lastSeen()>=latest){shown=true;return}
   if($('disk').dataset.state==='bad'){
    // Don't cover a warning about unsaved work.
@@ -137,6 +164,6 @@
  }
  document.addEventListener('close',onReady,true)
  document.addEventListener('visibilitychange',onReady)
- window.addEventListener('hashchange',()=>{direct=location.hash==='#updates';onReady()})
+ window.addEventListener('hashchange',()=>{direct=destination();onReady()})
  onReady()
 })()
