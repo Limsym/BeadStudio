@@ -71,6 +71,64 @@ function studio(index=1,offline=false){
  return run
 }
 
+const mintFile='作品/初音未来-薄荷糖.bead.json'
+const mint=require('../docs/'+mintFile)
+test('the starter is published alongside Seaside with matching reference and fast-start data',()=>{
+ const files=require('../docs/catalog.json')
+ assert.deepEqual(Object.keys(preview),files)
+ assert.equal(files[0],'作品/初音未来-海边末班车.bead.json')
+ assert.ok(files.includes(mintFile))
+ const {reference,...chart}=mint
+ assert.deepEqual(JSON.parse(gunzipSync(Buffer.from(preview[mintFile],'base64'))),chart)
+ const png=fs.readFileSync(path.join(__dirname,'../artwork/初音未来-薄荷糖.png'))
+ assert.equal(reference,'data:image/png;base64,'+png.toString('base64'))
+ const run=studio()
+ assert.equal(run(`identity(verifyArt(${JSON.stringify(mint)}))`),run('mintID'))
+})
+
+test('Mint plays from the shelf at full view, finishes by row and keeps both artworks independent',()=>{
+ const run=studio()
+ run(`
+  loading=false;pixel=true;ui=updateWorkbench
+  locate();paint();placeTarget();paint()
+  const old=ART,oldMarks=pack(),oldFrame=focus.join()
+  catalog.set(mintID,${JSON.stringify(mint)})
+  tiles();$('catalog').children[1].click();paint()
+ `)
+ assert.ok(run('workID===mintID&&mode===3&&w===17&&h===14&&N===1&&total===238&&colorCount===7'))
+ assert.ok(run('z===1&&locateZoom===1&&P[sel][0]==="C"&&$("place").textContent==="拼 7 颗"'))
+ assert.ok(run('$("foot").hidden&&$("lesson").textContent.includes("拼 7 颗")'))
+ run('placeTarget();paint();const mintFrame=focus.join(),mintMarks=pack();selectWork(old);paint()')
+ assert.ok(run('pack()===oldMarks&&focus.join()===oldFrame&&locateZoom===2&&!$("foot").hidden'))
+ run('openMint();paint()')
+ assert.ok(run('pack()===mintMarks&&focus.join()===mintFrame&&filled[1]===7'))
+ const actions=run(`(()=>{
+  let n=1
+  while(filled[1]<total&&n<240){
+   if(!focus||z!==1)throw Error('Left the full board')
+   $('place').click();paint();n++
+  }
+  return n
+ })()`)
+ assert.equal(actions,133)
+ assert.ok(run('m.every(Boolean)&&$("percent").textContent==="100%"&&valid(snapshot())'))
+ assert.ok(run('decodeBook(localStorage.getItem(webKey)).works[identity(old)].boards["96x144"].placed===oldMarks'))
+ run('selectWork(old);openMint();paint()')
+ assert.ok(run('filled[1]===238&&!$("viewer").open'))
+})
+
+test('the beginner default does not overwrite a chosen zoom or the other artwork',()=>{
+ const run=studio()
+ run(`
+  const prior=ART
+  catalog.set(mintID,${JSON.stringify(mint)})
+  pendingZoom=1.5;$("applyZoom").click();openMint()
+ `)
+ assert.ok(run('locateZoom===1.5&&z===1.5'))
+ run('selectWork(prior)')
+ assert.ok(run('locateZoom===1.5&&localStorage.getItem(zoomKey)==="1.5"'))
+})
+
 test('startup builds the correct selected swatch and contrast labels',()=>{
  const run=studio()
  assert.ok(run('+$("colors").children[0].dataset.color===sel&&P[sel][0]==="C6"'))

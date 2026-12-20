@@ -319,6 +319,8 @@ body:not(.connected) main,body:not(.connected) header{visibility:hidden}body:not
 #shelf{width:min(740px,96vw);max-width:none;padding:26px}#library{background:#e0f1eb;color:#136960;font-weight:bold}#currentWork{max-width:26vw;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
 #catalog{display:grid;grid-template-columns:repeat(auto-fill,minmax(155px,1fr));gap:14px;max-height:52vh;overflow:auto;padding:2px}.artCard{display:flex;flex-direction:column;gap:5px;padding:6px 6px 12px;text-align:left;overflow:hidden;border:1px solid #dce4de;border-radius:12px}
 .artCard.current{border-color:#128474;background:#e4f2ec}.artCard img{display:block;width:100%;aspect-ratio:4 / 5;object-fit:cover;border-radius:8px;margin-bottom:4px}.artCard :is(b,small){margin-left:4px;max-width:94%;overflow:hidden;text-overflow:ellipsis}.artCard b{font-size:15px}.artCard small{font-size:11px}
+.artCard.starter img{object-fit:contain;image-rendering:pixelated;background:#fff8e5}
+.artCard.starter b{color:#10685e}
 .shelfFoot{margin-top:15px}
 #warning{white-space:pre-line;color:#ac542a;margin-bottom:0}
 #shelf:has(#maker:not([hidden])){width:min(640px,96vw);background:var(--paper)}

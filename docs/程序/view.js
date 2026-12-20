@@ -25,10 +25,10 @@ function toggleExpanded(){
 $('expand').onclick=toggleExpanded
 const zoomKey='BeadStudio:locateZoom'
 // Zero means keep the current camera scale. Other values are relative to fit.
-let locateZoom=2,pendingZoom
+let locateZoom=2,pendingZoom,zoomChosen=false
 try{
  const raw=localStorage.getItem(zoomKey)
- if(raw==='0'||(+raw>=1&&+raw<=20))locateZoom=+raw
+ if(raw==='0'||(+raw>=1&&+raw<=20)){locateZoom=+raw;zoomChosen=true}
 }catch{}
 function zoomLabel(){
  $('zoomPrefix').hidden=!locateZoom
@@ -63,6 +63,7 @@ $('zoomRange').oninput=e=>selectZoom(+e.target.value)
 $('closeZoom').onclick=()=>$('zoomDialog').close()
 $('applyZoom').onclick=()=>{
  locateZoom=pendingZoom
+ zoomChosen=true
  zoomLabel()
  $('zoomDialog').close()
  if(mode>=2&&locateZoom){

@@ -45,6 +45,7 @@ $('square').onclick=()=>styleChange(true)
 styleChange(pixel,true)
 let ART,P,lessons,css,paletteRGB,ink,hintInk,pixelInk,base,beads,N,workID
 const sizeID=b=>b.w+'x'+b.h, identity=a=>a.id+'@'+a.revision
+const mintID='miku-mint@1'
 const mutedInk='#40524f'
 function labelInk(alpha){
  return paletteRGB.map(color=>{
@@ -62,7 +63,12 @@ function labelInk(alpha){
 function selectWork(a){
  if(ART)commitView()
  ART=a;workID=identity(a);P=a.palette;lessons=[[],...a.lessons];N=a.lessons.length
+ if(!zoomChosen){
+  locateZoom=workID===mintID?1:2
+  zoomLabel()
+ }
  base=[a.series,a.title].filter(Boolean).join(' · ')
+ $('foot').hidden=N===1
  document.title=base+' / 拼豆工坊';$('currentWork').textContent=base
  $('size').replaceChildren(...a.boards.map((b,j)=>new Option(b.w+' × '+b.h+'　'+(b.name||''),j)))
  ref.src=a.reference
@@ -411,6 +417,9 @@ function updateLesson(remaining=steps[st]-filled[st],color=P[sel][0]+' '+P[sel][
   if(tool===2){
    const area=regionAt(f)
    if(area)lesson='点绿框可填入相连的 '+fmt(area.ids.length)+' 颗 '+color+'。按 N 找下一块。'
+  }
+  else if(workID===mintID&&tool===0&&!filled[st]){
+   lesson='第 '+y+' 行，点「拼 '+(j-f+1)+' 颗」或按 D 拼好绿框。拼完一种颜色会自动换色。'
   }
   else lesson='第 '+y+' 行，第 '+x+(j===f?' 列。点绿框放一颗':' 至 '+(j%w+1)+' 列。沿绿框拖动，放 '+(j-f+1)+' 颗')+' '+color+'。'
  }
