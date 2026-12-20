@@ -82,7 +82,7 @@ function restoreRoute(route,current=focus||outsideTarget){
  if(!first){
   const exclude=seen.map(v=>!v)
   markRun(exclude,current,1)
-  first=fitTarget(nearestRun(strokeRuns(0,0,w,h,exclude),origin),fit*locateScale(),origin)
+  first=fitTarget(nearestRun(strokeRuns(0,0,w,h,exclude),origin),scaleAt(locateScale()),origin)
  }
  if(first)tour={first,current,tool,seen}
 }
@@ -111,7 +111,7 @@ function resumeCoveredTarget(state){
  if(!run)return
  positionBoard()
  focus=visiblePart(fitTarget(run,scale,old))
- if(!focus)outsideTarget=fitTarget(run,fit*locateScale(),old)
+ if(!focus)outsideTarget=fitTarget(run,scaleAt(locateScale()),old)
  const current=focus||outsideTarget
  if(!containsRun(splitFrame,current))splitFrame=null
  if(tour)tour.current=current
@@ -344,7 +344,7 @@ function syncVisibleTarget(){
 // Work from the same visible cells as a click one frame later.
 function syncPendingTarget(){
  if(!raf)return
- if(scale!==z*fit||L!==X/2-cx*scale||T!==Y/2-cy*scale)positionBoard()
+ if(scale!==scaleAt()||L!==X/2-cx*scale||T!==Y/2-cy*scale)positionBoard()
  syncVisibleTarget()
 }
 function piecesOf(frame,seen){
@@ -374,7 +374,7 @@ function suggestTarget(anchor,unfinished,opening=false){
  focus=nearbyRun(anchor,unfinished,opening)
  if(!focus){
   const from=anchor==null?null:[anchor,anchor],runs=strokeRuns(0,0,w,h)
-  outsideTarget=fitTarget(opening&&openingRun(runs)||nearestRun(runs,from),fit*locateScale(),from)
+  outsideTarget=fitTarget(opening&&openingRun(runs)||nearestRun(runs,from),scaleAt(locateScale()),from)
  }
 }
 function afterStroke(ids,anchor,before){
@@ -427,7 +427,7 @@ function afterStroke(ids,anchor,before){
 function targetWidth(sc,vertical=false,continuing=false){
  if(tool===2)return 1
  const size=vertical?h:w,span=vertical?Y:X,inset=rulerInset(sc)
- if(sc===fit||size*sc+2*inset<=span)return size
+ if(sc===scaleAt(1)||size*sc+2*inset<=span)return size
  // Only the leading edge has a ruler. Leave 3 px at either end, then
  // round to the nearest bead: even rounding up keeps both centres clear.
  if(continuing)return Math.max(1,Math.round((span-inset-6)/sc))
@@ -509,7 +509,7 @@ function afterFrame(from,seen){
  return runDirection(from,original).distance<=runDirection(from,near).distance+2?original:near
 }
 function nextTarget(){
- const sc=fit*locateScale()
+ const sc=scaleAt(locateScale())
  const limit=[targetWidth(sc),targetWidth(sc,true),splitFrame&&targetWidth(sc,verticalRun(splitFrame),true)].join(':')
  if(!tour||tour.current!==focus||tour.tool!==tool){
   tour={first:focus,current:focus,tool,seen:new Uint8Array(d.length)}
@@ -588,7 +588,7 @@ function updateStart(remaining,color){
  }else{
   const plan=guide&&focus&&tool<=2?nextTarget():null
   const label=plan?.only?'定位此处':plan?.wrap?'回到首处':tool===2?'定位下一块':place.hidden?'定位下一处':'下一处'
-  const stop=plan?.next||(outsideTarget&&closestTarget(fit*locateScale()))
+  const stop=plan?.next||(outsideTarget&&closestTarget(scaleAt(locateScale())))
   // Leave the arrow visible on narrow toolbars, even with three-letter codes.
   const code=!place.hidden&&plan?.wrap?'':' '+P[sel][0]
   text.textContent=label+code
@@ -600,13 +600,13 @@ function updateStart(remaining,color){
   button.title=target+' (N) · '+reason+(tool===2?'每块只停一次':rule)
  }
 }
-function showTarget(target,keepView=false,sc=z*fit){
+function showTarget(target,keepView=false,sc=scaleAt()){
  focusTarget(target)
  hover=-1
  const [i,j]=target,y=Math.floor(i/w)
  // Keep the picture still when the whole next frame already fits comfortably.
  if(keepView){
-  const s=z*fit,pad=s>=16?38:8
+  const s=scaleAt(),pad=s>=16?38:8
   const x1=X/2+(i%w-cx)*s,x2=X/2+(j%w+1-cx)*s,top=Y/2+(y-cy)*s
   if(x1>=pad&&x2<=X-pad&&top>=pad&&top+runRows(target)*s<=Y-pad)return
  }
@@ -625,7 +625,7 @@ function showTarget(target,keepView=false,sc=z*fit){
 // manual search starts a new route. Older visits need no copy of the artwork.
 function sameViewport(stop){return stop.X===X&&stop.Y===Y&&stop.z===z}
 function returnFrame(stop){
- return sameViewport(stop)?stop.focus:fitTarget(stop.focus,z*fit,stop.focus)
+ return sameViewport(stop)?stop.focus:fitTarget(stop.focus,scaleAt(),stop.focus)
 }
 function previousSpot(){
  if(!ready||mode!==3||!guide||op||touches.size||navigating!==null)return
@@ -656,7 +656,7 @@ $('outside').onclick=()=>{
  clearNote();viewChanged()
 }
 function startTarget(first){
- const level=locateScale(),sc=fit*level
+ const level=locateScale(),sc=scaleAt(level)
  if(first){
   // Start at the opening stroke of a new lesson, not its middle.
   const runs=strokeRuns(0,0,w,h),run=openingRun(runs)||runs[0]
@@ -692,7 +692,7 @@ function locate(){
    skippedStops.push({...currentStop(),tool,cx,cy,z,X,Y,anchored})
    if(skippedStops.length>300)skippedStops.shift()
   }
-  showTarget(plan.next,Math.abs(level-z)*fit<1e-6,level*fit)
+  showTarget(plan.next,Math.abs(level-z)*fit<1e-6,scaleAt(level))
   boardNote(plan.reason+' · '+(Math.floor(focus[0]/w)+1)+' 行 '+(focus[0]%w+1)+' 列')
   advanceTour(plan,false)
   z=level

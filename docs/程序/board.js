@@ -488,7 +488,7 @@ function updateLesson(remaining=steps[st]-filled[st],color=P[sel][0]+' '+P[sel][
    const area=regionAt(f)
    if(area)lesson='点绿框可填入相连的 '+fmt(area.ids.length)+' 颗 '+color+'。按 N 找下一块。'
   }
-  else if(tool===0&&usesTouch()&&z*fit<10){
+  else if(tool===0&&usesTouch()&&scaleAt()<10){
    lesson='点「拼 '+runCount(focus)+' 颗」拼好绿框。轻点画面放大后可用手指拖动。'
   }
   else if(seaStep()){
@@ -546,7 +546,7 @@ function status(pointerOnly=false){
  const target=mode===3&&tool<=2&&guide&&focus?focus:null
  const index=isHover?hover:target?.[0]
  let text=['作品参考','成品示范 · '+colorCount+' 色',solo?'仅本层 · 放大看色号':'本层蓝图 · 下层淡显',
-  steps[st]===filled[st]?'本层已完成 · '+fmt(steps[st])+' 颗':guide?(z*fit<10&&tool!==2?smallBoardHint():pixel?'实色为已拼 · 色号为提示':'方格为提示 · 圆豆已拼'):'已拼至本层 · 提示关闭'][mode]
+  steps[st]===filled[st]?'本层已完成 · '+fmt(steps[st])+' 颗':guide?(scaleAt()<10&&tool!==2?smallBoardHint():pixel?'实色为已拼 · 色号为提示':'方格为提示 · 圆豆已拼'):'已拼至本层 · 提示关闭'][mode]
  if(aiming()||isHover&&(mode===2||o[hover]!==st)){
   const coords=(1+Math.floor(hover/w))+' 行 · '+(1+hover%w)+' 列'
   const name=o[hover]===st?(mode===2&&!compact?colorName(d[hover]):P[d[hover]][0])+' · ':''
@@ -592,7 +592,7 @@ function status(pointerOnly=false){
  $('fitLabel').textContent=z===1&&detailView?'返回细节':'全图'
  $('fit').disabled=z===1&&!detailView
  $('minus').disabled=z<=1
- $('plus').disabled=z*fit>=53.99
+ $('plus').disabled=scaleAt()>=53.99
 }
 function smallBoardHint(){
  if(tool===4)return '拖动画布 · 双指或滚轮缩放'

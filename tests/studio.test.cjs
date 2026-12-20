@@ -621,6 +621,59 @@ test('zooming into a guided frame finishes its hidden ends before nearby specks,
   assert.equal(run('filled[1]'),length)
  }
 })
+test('a compact overview keeps integer mouse coordinates on the displayed bead when there is room',()=>{
+ for(const [number,index] of [[7],[10],[10,1],[14],[23],[24]]){
+  const run=studio()
+  run(`
+   loading=false;pixel=true;ui=updateWorkbench
+   $('work').getBoundingClientRect=()=>({width:326,height:223})
+   const artHere=${JSON.stringify(chartOnly(middleEarth[number-1]))}
+   openGuided(artHere,artHere.boards[${index??'artHere.defaultSize'}]);paint()
+   function xy(i){return [Math.round(L+(i%w+.5)*scale),Math.round(T+(Math.floor(i/w)+.5)*scale)]}
+   const mouse=i=>({...pointer(4,...xy(i)),pointerType:'mouse'})
+  `)
+  assert.ok(run('z===1&&L>0&&T>0&&L+w*scale<X&&T+h*scale<Y'))
+  assert.ok(run('d.every((_,i)=>visibleCellAt(...xy(i))===i)'))
+  run(`
+   const offered=focus.slice(),reverse=${number%2}
+   beginStroke(mouse(offered[reverse]));endStroke(mouse(offered[1-reverse]));paint()
+  `)
+  assert.ok(run('filled[1]===runCount(offered)&&historyBack.at(-1).ids.every(i=>inRun(offered,i))&&z===1'))
+  run("rewind(historyBack,forward);paint()")
+  assert.ok(run('!filled[1]&&focus.join()===offered.join()'))
+  for(const bounds of ['{width:w+2,height:h+2}','{width:w+7,height:h+2}','{width:w+2,height:h+17}']){
+   run("$('work').getBoundingClientRect=()=>("+bounds+");bounds();paint()")
+   assert.ok(run('z===1&&scale===1&&L>0&&T>0&&L+w<X&&T+h<Y'))
+   assert.ok(run('d.every((_,i)=>visibleCellAt(...xy(i))===i)'))
+  }
+ }
+})
+test('compact full view meets 2x smoothly and keeps the same bead under the wheel and pinch centre',()=>{
+ const run=studio()
+ run(`
+  loading=false;pixel=true;ui=updateWorkbench
+  $('work').getBoundingClientRect=()=>({width:326,height:223})
+  const artHere=${JSON.stringify(chartOnly(middleEarth[9]))}
+  openGuided(artHere,artHere.boards[0]);paint()
+  const opening=focus[0],x=L+(opening%w+.5)*scale,y=T+(Math.floor(opening/w)+.5)*scale
+  const full=scale
+  function pinchAt(a,b){
+   beginStroke(pointer(1,x-a,y));beginStroke(pointer(2,x+a,y))
+   moveStroke(pointer(1,x-b,y));moveStroke(pointer(2,x+b,y))
+   endStroke(pointer(1,x-b,y));endStroke(pointer(2,x+b,y));paint()
+  }
+ `)
+ assert.ok(run('full>1&&fit<1&&scaleAt(2)===fit*2&&scaleAt(16)===fit*16'))
+ assert.ok(run('Array.from({length:21},(_,i)=>1+i/10).every(k=>scaleAt(k)<scaleAt(k+.01)&&Math.abs(levelAt(scaleAt(k))-k)<1e-9)'))
+ run('pinchAt(20,25)')
+ assert.ok(run('cell(x,y)===opening&&Math.abs(scale/full-1.25)<1e-8&&z>1&&z<2'))
+ run('const atPinch=scale;applyCamera({x:cx,y:cy,cell:atPinch,anchored:true});positionBoard()')
+ assert.ok(run('Math.abs(scale-atPinch)<1e-8&&cell(x,y)===opening'))
+ run('zoom(1.8,x,y);paint()')
+ assert.ok(run('z>2&&scale===z*fit&&cell(x,y)===opening'))
+ run('zoom(1/1.8,x,y);paint();pinchAt(25,20)')
+ assert.ok(run('z===1&&scale===full&&cell(x,y)===opening&&!filled[1]&&!touches.size&&!op'))
+})
 test('a clipped guide uses the space beside the ruler and previews every bead of the next stop',()=>{
  for(const [number,width,height,zoom,segments] of [
   [18,326,223,1,[52]],[18,326,223,4,[52]],[18,326,223,12,[18,17,17]],

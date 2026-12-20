@@ -138,7 +138,7 @@ function previewStop(){
   const last=skippedStops.at(-1)
   return last?returnFrame(last):null
  }
- if(outsideTarget)return closestTarget(fit*locateScale())
+ if(outsideTarget)return closestTarget(scaleAt(locateScale()))
  return focus&&tour?.current===focus&&!tour.only?tour.next:null
 }
 function endPreview(){
