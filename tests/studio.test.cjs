@@ -4268,6 +4268,35 @@ function restoreForm(offline=false){
  return run
 }
 
+test('a single-layer retouch accepts only the recorded earlier grid and keeps every marked position',async()=>{
+ const run=restoreForm()
+ run('a=>catalog.set(identity(a),a)')(ranger)
+ run(`
+  const hero=catalog.get('lotr-01-aragorn@1'),fine=hero.boards[hero.defaultSize]
+  const priorHero=JSON.parse(JSON.stringify(hero)),old=priorHero.boards[priorHero.defaultSize]
+  old.layers[0]=old.retouchedFrom;delete old.retouchedFrom
+  const was=decode(old.layers[0]),now=decode(fine.layers[0])
+  const changed=was.findIndex((v,i)=>v!==now[i])
+  const placed=was.map((v,i)=>Number(v!==now[i]||i===0))
+  const size=sizeID(fine),entry={current:size,boards:{
+   [size]:{project:identity(hero),size,stage:1,placed:encode(placed)}
+  }}
+  const backup={format:backupFormat,art:priorHero,entry}
+  previewRestore(backup)
+ `)
+ assert.ok(run('changed>0&&was.length===now.length&&selectedSizes().join()===size'))
+ assert.match(run('form.children[0].children[3].textContent'),/保留已拼位置，使用新版颜色/)
+ assert.ok(run('!compatibleBoards(hero,priorHero)&&!compatibleBoards(priorHero,hero,true)'))
+ for(const change of [
+  'const grid=decode(b.layers[0]);grid[changed]=now[changed];b.layers[0]=encode(grid)',
+  'b.retouchedFrom=fine.layers[0];b.layers[0]=encode(new Uint8Array(was.length))',
+  'value.art.palette[was[changed]][2]="000001"'
+ ])assert.throws(()=>run(`{const value=JSON.parse(JSON.stringify(backup)),b=value.art.boards[2];${change};restorePlan(value)}`),/图纸不同/)
+ await run('$("confirmImport").onclick()')
+ assert.ok(run('ART===hero&&key===size&&pack()===entry.boards[size].placed&&d[changed]===now[changed]&&m[changed]'))
+ assert.ok(run('portableData(ART).art.boards[2].layers[0]===fine.layers[0]'))
+})
+
 test('restoring a fine board leaves 6,057 local beads on the empty default size untouched',async()=>{
  const run=restoreForm()
  run(`
