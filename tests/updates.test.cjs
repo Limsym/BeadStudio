@@ -415,7 +415,7 @@ test('the scale fix keeps the most useful unread controls first and never repeat
 })
 
 test('the five-minute pattern can start from the summary or the log once the artwork is available',async()=>{
- const articles=articleTree('2026122010')
+ const articles=articleTree('2026122011')
  for(const hash of ['','#updates']){
   const p=launch({articles,hash,ready:false}),{context,nodes}=p
   let started=0,arrive
@@ -430,6 +430,8 @@ test('the five-minute pattern can start from the summary or the log once the art
   if(!hash){
    const tips=nodes.releaseList.children[0].children.filter(c=>c.tag==='ul').flatMap(c=>c.children)
    assert.match(tips[0].body,/薄荷糖[\s\S]*238 颗[\s\S]*拼 7 颗/)
+   assert.equal(tips.filter(t=>t.body.includes('薄荷糖')).length,1)
+   assert.match(tips[0].body,/七步推荐拼法[\s\S]*横竖切换/)
    assert.ok(tips.length<=4&&nodes.tryFish&&nodes.tryPractice)
   }
   nodes.tryMint.onclick()

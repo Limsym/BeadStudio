@@ -71,8 +71,8 @@ $('applyZoom').onclick=()=>{
   z=locateScale()
   anchored=false
   if(focus){
-   cx=focus[0]%w+(focus[1]-focus[0]+1)/2
-   cy=Math.floor(focus[0]/w)+.5
+   cx=focus[0]%w+runCols(focus)/2
+   cy=Math.floor(focus[0]/w)+runRows(focus)/2
   }
   invalidatePaintedView()
   viewChanged()
@@ -234,7 +234,7 @@ function revealRun([i,j]){
   return (start<inset?start-inset-pad:end-span+pad)/scale
  }
  const y=T+(Math.floor(i/w)+.5)*scale
- const dx=shift(L+(i%w+.5)*scale,L+(j%w+.5)*scale,X),dy=shift(y,y,Y)
+ const dx=shift(L+(i%w+.5)*scale,L+(j%w+.5)*scale,X),dy=shift(y,T+(Math.floor(j/w)+.5)*scale,Y)
  if(!dx&&!dy)return false
  cx+=dx;cy+=dy
  positionBoard()
@@ -252,15 +252,15 @@ function frameShift(){
  }
  const top=T+Math.floor(i/w)*scale
  const dx=shift(L+i%w*scale-inset,X-L-(j%w+1)*scale)
- const dy=shift(top-inset,Y-top-scale)
+ const dy=shift(top-inset,Y-top-runRows(focus)*scale)
  if(dx||dy)return {dx:dx/scale,dy:dy/scale}
 }
 function updateFrameButton(){
  const button=$('bringFrame'),hidden=!frameShift()
  if(button.hidden!==hidden)button.hidden=hidden
  if(hidden)return
- const [i,j]=focus,label=spotlight?'移回黄框':'移回绿框'
- const position=(Math.floor(i/w)+1)+'行 '+(i%w+1)+(i===j?'':'–'+(j%w+1))+'列'
+ const label=spotlight?'移回黄框':'移回绿框'
+ const position=runPosition(focus,true)
  $('bringLabel').textContent=label
  $('bringPosition').textContent=position
  button.title=label+' · '+position+'，保持当前倍率 (C)'

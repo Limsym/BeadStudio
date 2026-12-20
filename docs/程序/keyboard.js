@@ -64,9 +64,9 @@ function drawAim(g,x,y,s){
  if(guide&&focus&&tool===0){
   // Keep the suggested row visible, including when Enter has just
   // moved its start by one cell underneath the keyboard cursor.
-  const [first,last]=focus,pad=Math.min(2,s*.5)
+  const first=focus[0],pad=Math.min(2,s*.5)
   g.beginPath();g.rect(0,0,X,Y)
-  g.rect(L+first%w*s-pad,T+Math.floor(first/w)*s-pad,(last-first+1)*s+2*pad,s+2*pad)
+  g.rect(L+first%w*s-pad,T+Math.floor(first/w)*s-pad,runCols(focus)*s+2*pad,runRows(focus)*s+2*pad)
   g.clip('evenodd')
  }
  g.beginPath()

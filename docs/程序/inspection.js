@@ -59,7 +59,7 @@ function paintInspection(){
   g.fillText(Math.floor(hover/w)+1,left+15,y+s/2)
   g.beginPath();g.rect(left+30,top+30,X,Y);g.clip()
  }
- if(s<8&&mode===3&&guide&&focus&&hover>=focus[0]&&hover<=focus[1]){
+ if(s<8&&mode===3&&guide&&focus&&inRun(focus,hover)){
   outlineTarget(g,x,y,s,s,Math.min(1.5,s*.45))
  }else{
   const pad=Math.min(1,s*.22)
@@ -217,35 +217,40 @@ function previewBox(g,x,y,width,height,line=2){
  g.strokeStyle=previewBlue;g.lineWidth=line;g.strokeRect(x,y,width,height)
  g.restore()
 }
-function previewLine(g,x,y,width,line,outer){
- g.save();g.beginPath();g.moveTo(x+line/2,y);g.lineTo(x+width-line/2,y)
+function previewLine(g,x,y,width,line,outer,vertical=false){
+ g.save();g.beginPath()
+ if(vertical){g.moveTo(x,y+line/2);g.lineTo(x,y+width-line/2)}
+ else{g.moveTo(x+line/2,y);g.lineTo(x+width-line/2,y)}
  g.lineCap='round'
  g.strokeStyle='white';g.lineWidth=outer;g.stroke()
  g.strokeStyle=previewBlue;g.lineWidth=line;g.stroke()
  g.restore()
 }
 function drawPreview(g,run){
- const [i,j]=run,s=scale,x=L+i%w*s,y=T+Math.floor(i/w)*s,width=(j-i+1)*s
+ const i=run[0],s=scale,x=L+i%w*s,y=T+Math.floor(i/w)*s,width=runCols(run)*s,height=runRows(run)*s
  if(!visiblePart(run)){
   const a=s>=16?44:14
-  const u=x+width/2,v=y+s/2
+  const u=x+width/2,v=y+height/2
   const {dx,dy}=focus?runDirection(focus,run):{dx:u-X/2,dy:v-Y/2}
   const from=focus?L+(focus[0]%w+focus[1]%w+1)*s/2:u
   const aim=Math.max(x+s/2,Math.min(x+width-s/2,from))
+  const fromY=focus?T+(Math.floor(focus[0]/w)+runRows(focus)/2)*s:v
+  const aimY=Math.max(y+s/2,Math.min(y+height-s/2,fromY))
   g.save()
-  g.translate(Math.max(a,Math.min(X-14,aim)),Math.max(a,Math.min(Y-14,v)))
+  g.translate(Math.max(a,Math.min(X-14,aim)),Math.max(a,Math.min(Y-14,aimY)))
   g.rotate(Math.atan2(dy,dx))
   g.beginPath();g.moveTo(-5,-7);g.lineTo(6,0);g.lineTo(-5,7)
   g.lineJoin=g.lineCap='round'
   g.strokeStyle='white';g.lineWidth=6;g.stroke()
   g.strokeStyle=previewBlue;g.lineWidth=3;g.stroke()
   g.restore()
- }else if(s>=10)previewBox(g,x+1,y+1,width-2,s-2)
+ }else if(s>=10)previewBox(g,x+1,y+1,width-2,height-2)
  else{
   // An underline sits a whole row away at small scales. Centre the line
   // on the actual cells, including the two round ends in their width.
   const line=Math.min(2.75,s*.55)
-  previewLine(g,x,y+s/2,width,line,Math.min(line+2,s*.9))
+  if(verticalRun(run))previewLine(g,x+s/2,y,height,line,Math.min(line+2,s*.9),true)
+  else previewLine(g,x,y+s/2,width,line,Math.min(line+2,s*.9))
  }
 }
 
@@ -308,7 +313,7 @@ function clearTick(x,y,rx,ry,avoid){
  const t=Math.max(0,Math.floor((y-ry-T-pad)/s)),b=Math.min(h,Math.ceil((y+ry-T+pad)/s))
  if(avoid){
   const row=Math.floor(avoid[0]/w)
-  if(t<=row&&row<b&&l<=avoid[1]%w&&avoid[0]%w<r)return false
+  if(t<=Math.floor(avoid[1]/w)&&row<b&&l<=avoid[1]%w&&avoid[0]%w<r)return false
  }
  for(let v=t;v<b;v++)for(let u=l;u<r;u++){
   const i=u+v*w
@@ -321,9 +326,9 @@ function clearTick(x,y,rx,ry,avoid){
 function crossesFrame(x,y,toX,toY){
  const [a,b]=focus,s=scale,top=T+Math.floor(a/w)*s,edge=Math.min(1,s*.45)
  return Math.min(x,toX)<=L+(b%w+1)*s+edge&&Math.max(x,toX)>=L+a%w*s-edge&&
-  Math.min(y,toY)<=top+s+edge&&Math.max(y,toY)>=top-edge
+  Math.min(y,toY)<=top+runRows(focus)*s+edge&&Math.max(y,toY)>=top-edge
 }
-function tickLayout(left,right,y,near,avoid,preview,underPointer){
+function tickLayout(left,right,y,near,avoid,preview,underPointer,halfHeight){
  // Prefer a pair. If only one side is clear, point from that side
  // instead of hiding nearby beads under the second arrow.
  const mid=(left+right)/2
@@ -335,7 +340,7 @@ function tickLayout(left,right,y,near,avoid,preview,underPointer){
   for(const gap of gaps)for(const vertical of [false,true]){
    const offset=gap+size/2
    const sides=[-1,1].map(sign=>vertical?
-    fits(mid,y+sign*(scale/2+offset),size*1.5,size):
+    fits(mid,y+sign*(halfHeight+offset),size*1.5,size):
     fits((sign===1?right:left)+sign*offset,y,size,size*1.5))
    if(sides[0]&&sides[1])return {sides,vertical,gap,size}
    // A pair can drop the obstructed side without moving. A lone arrow
@@ -351,21 +356,22 @@ function tickLayout(left,right,y,near,avoid,preview,underPointer){
 // and leave the current frame clear. No pointer is drawn in a preview.
 function drawTargetTicks(g,next,preview){
  const [i,j]=preview||focus,s=scale,row=Math.floor(i/w),pointer=preview?-1:hover
- if((j-i+1)*s>44||pointer>=i&&pointer<=j)return
- const left=L+i%w*s,right=L+(j%w+1)*s,y=T+(row+.5)*s
+ const run=preview||focus,halfHeight=runRows(run)*s/2
+ if(runCount(run)*s>44||inRun(run,pointer))return
+ const left=L+i%w*s,right=L+(j%w+1)*s,y=T+row*s+halfHeight
  const mx=L+(pointer%w+.5)*s,my=T+(Math.floor(pointer/w)+.5)*s,margin=s/2+2
  function underPointer(sign,vertical,gap,size){
   if(pointer<0)return false
   const offset=gap+size/2
-  if(vertical)return Math.abs(mx-(left+right)/2)<size*1.5+margin&&Math.abs(my-y-sign*(s/2+offset))<size+margin
+  if(vertical)return Math.abs(mx-(left+right)/2)<size*1.5+margin&&Math.abs(my-y-sign*(halfHeight+offset))<size+margin
   return Math.abs(mx-(sign===1?right:left)-sign*offset)<size+margin&&Math.abs(my-y)<size*1.5+margin
  }
  let gap=Math.max(5,s+2.5),vertical=false,sides
  const sparse=spotlight||tool===0&&fewMatches()
- const layout=spotlight||tool===0?tickLayout(left,right,y,gap,next,preview,underPointer):null
+ const layout=spotlight||tool===0?tickLayout(left,right,y,gap,next,preview,underPointer,halfHeight):null
  if(layout){
   ;({gap,vertical,sides}=layout)
- }else if(sparse)return
+ }else if(sparse||verticalRun(run))return
  else if(next){
   const [a,b]=next,dy=Math.abs(Math.floor(a/w)-row)*s
   const distance=Math.max(a%w-j%w-1,i%w-b%w-1)*s
@@ -391,7 +397,7 @@ function drawTargetTicks(g,next,preview){
   if(sides&&!sides[sign<0?0:1])continue
   if(underPointer(sign,vertical,gap,size))continue
   if(vertical){
-   const x=(left+right)/2,v=y+sign*(s/2+gap)
+   const x=(left+right)/2,v=y+sign*(halfHeight+gap)
    if(!layout&&preview&&crossesFrame(x,v,x,y))continue
    g.moveTo(x-size,v+sign*size);g.lineTo(x,v);g.lineTo(x+size,v+sign*size)
   }else{
@@ -410,7 +416,7 @@ function detailIndex(preview){
  if(!preview&&hover>=0)return hover
  // Show the whole short run, or the first five beads of a longer one.
  const target=preview||mode===3&&tool<=2&&focus
- if(target)return target[0]+Math.min(2,Math.floor((target[1]-target[0])/2))
+ if(target)return target[0]+Math.min(2,Math.floor((runCount(target)-1)/2))*runStep(target)
  return Math.min(w-1,Math.max(0,Math.floor(cx)))+Math.min(h-1,Math.max(0,Math.floor(cy)))*w
 }
 function closeupHint(center,target){
@@ -431,7 +437,7 @@ function closeupHint(center,target){
  if(tool===3)return !placed?'只擦已拼格':touch&&scale<10?'轻点放大':'拖动擦除'
  if(placed){
   if(hover>=0&&target&&c===sel&&!op){
-   const [i,j]=target,goal=Math.floor(i/w),column=center%w
+   const [i,j]=target,goal=Math.max(Math.floor(i/w),Math.min(Math.floor(j/w),Math.floor(center/w))),column=center%w
    const dx=Math.max(0,i%w-column)-Math.max(0,column-j%w)
    return (spotlight?'黄框 ':'绿框 ')+arrowFor(dx,goal-Math.floor(center/w))+' '+(goal+1)+' 行'
   }
@@ -441,8 +447,8 @@ function closeupHint(center,target){
  if(tool===0&&c!==sel)return pickAction()
  // D always acts on the frame. Never suggest it over a neighbouring
  // same-colour bead where the user expects to place just that bead.
- if(tool===0&&!op&&!touches.size&&navigating===null&&target&&center>=target[0]&&center<=target[1]){
-  const action='拼 '+(target[1]-target[0]+1)+' 颗'
+ if(tool===0&&!op&&!touches.size&&navigating===null&&target&&inRun(target,center)){
+  const action='拼 '+runCount(target)+' 颗'
   return touch||boardInput==='pen'?'点「'+action+'」':'按 D '+action
  }
  if(touch&&scale<10)return '轻点放大'
@@ -494,10 +500,11 @@ function drawCloseup(preview){
  }
  const target=preview||mode===3&&tool<=2&&focus
  if(target){
-  const [i,j]=target,x=(i%w-column+2)*size,y=(Math.floor(i/w)-row+2)*size
-  if(y>=0&&y<220&&x<220&&x+(j-i+1)*size>0){
-   if(preview)previewBox(g,x+3,y+3,(j-i+1)*size-6,size-6,4)
-   else outlineTarget(g,x+1,y+1,(j-i+1)*size-2,size-2,5)
+  const i=target[0],x=(i%w-column+2)*size,y=(Math.floor(i/w)-row+2)*size
+  const width=runCols(target)*size,height=runRows(target)*size
+  if(y+height>0&&y<220&&x<220&&x+width>0){
+   if(preview)previewBox(g,x+3,y+3,width-6,height-6,4)
+   else outlineTarget(g,x+1,y+1,width-2,height-2,5)
   }
  }
  // Brackets show the actual pointer, even when the previous bead is still
@@ -505,8 +512,7 @@ function drawCloseup(preview){
  if(hover>=0&&!preview)pointerBrackets(g,110,110,17)
  const c=d[center],empty=c===255,placed=m[center]
  const span=(hover<0||preview)&&target&&target[0]!==target[1]
- const columns=span?(target[0]%w+1)+'–'+(target[1]%w+1):column+1
- $('where').textContent=(row+1)+' 行 · '+columns+' 列'
+ $('where').textContent=span?runPosition(target,false,' · '):(row+1)+' 行 · '+(column+1)+' 列'
  $('cellCode').textContent=empty?'':P[c][0]
  $('cellCode').style.cssText=empty?'':'background:'+css[c]+';color:'+ink[c]
  $('cellName').textContent=empty?'本层空格':P[c][1]
@@ -515,7 +521,7 @@ function drawCloseup(preview){
   $('pickHint').textContent=closeupHint(center,target)
   return
  }
- $('cellState').textContent=empty?'无需拼豆':placed?'已拼':tool===3?'未拼':tool===0&&c!==sel?'其他颜色':span?'待拼 '+(target[1]-target[0]+1)+' 颗':'待拼'
+ $('cellState').textContent=empty?'无需拼豆':placed?'已拼':tool===3?'未拼':tool===0&&c!==sel?'其他颜色':span?'待拼 '+runCount(target)+' 颗':'待拼'
  if(preview){
   $('pickHint').textContent='预览·'+(previewReason(preview)||previewLabel())
   return
