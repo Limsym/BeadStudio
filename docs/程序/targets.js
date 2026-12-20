@@ -16,7 +16,7 @@ function runPosition([i,j],compact=false,sep=' '){
  const rows=range(Math.floor(i/w),Math.floor(j/w)),cols=range(i%w,j%w)
  return compact?rows+'行 '+cols+'列':rows+' 行'+sep+cols+' 列'
 }
-function guidedAxes(){return tool===0&&(seasideBoard()||mintBoard())}
+function guidedAxes(){return tool===0&&(seasideBoard()||!!recipe)}
 let tour=null,outsideTarget=null,splitFrame=null
 const skippedStops=[]
 function clearTarget(){
@@ -148,12 +148,52 @@ function runsIn(left,top,right,bottom,skip){
  return runs
 }
 
+// One extra pass over the remaining cells, even on the 128 × 192 board.
+// A vertical stroke of n cells joins n-1 pairs, but removing those cells
+// may break horizontal pairs. Keep it only when the total stroke count
+// drops. A narrow post can be several columns thick: try its outer
+// edge first to expose the next column. Reject a more costly partition.
+function compactRuns(rows){
+ const mask=new Uint8Array(d.length),widths=new Uint8Array(d.length),runs=[]
+ for(const [a,b] of rows){
+  mask.fill(1,a,b+1)
+  widths.fill(b-a+1,a,b+1)
+ }
+ for(const [a,b] of rows)for(let i=a;i<=b;i++){
+  if(mask[i-w]||!mask[i+w])continue
+  const x=i%w
+  let end=i,cuts=0,area=0
+  for(let j=i;mask[j];j+=w){
+   if(x&&mask[j-1]===1)cuts++
+   if(x<w-1&&mask[j+1]===1)cuts++
+   area+=widths[j]
+   end=j
+  }
+  const n=(end-i)/w+1
+  const narrow=n>=5&&n>2*area/n&&cuts<=n+1
+  if(n-1>cuts||narrow){
+   markRun(mask,[i,end],2)
+   runs.push([i,end])
+  }
+ }
+ if(!runs.length)return rows
+ for(const [a,b] of rows)for(let i=a;i<=b;i++){
+  if(mask[i]!==1)continue
+  let j=i
+  while(j<b&&mask[j+1]===1)j++
+  runs.push([i,j]);i=j
+ }
+ // Row-major order keeps a fresh start and distance ties predictable.
+ if(runs.length>=rows.length)return rows
+ return runs.sort((a,b)=>a[0]-b[0])
+}
+
 // On the starter's small field reserve long strokes first so
 // approaching a ponytail from the side won't slice it into short rows.
 // Rebuild from real gaps after freehand edits, viewport changes or N skips.
 function strokeRuns(left,top,right,bottom,skip){
  if(!guidedAxes())return runsIn(left,top,right,bottom,skip)
- if(seasideBoard())return seasideRuns(runsIn(left,top,right,bottom,skip))
+ if(!mintBoard())return compactRuns(runsIn(left,top,right,bottom,skip))
  const open=d.map((c,i)=>c===sel&&!m[i]&&!skip?.[i]&&i%w>=left&&i%w<right&&
   Math.floor(i/w)>=top&&Math.floor(i/w)<bottom)
  const runs=[]
@@ -177,8 +217,7 @@ function strokeRuns(left,top,right,bottom,skip){
 function openingRun(runs){
  if(!guidedAxes())return
  if(seasideBoard())return seasideOpening(runs)
- for(const [row,col] of mintSteps[mintStep()][2]){
-  const cell=(row-1)*w+col-1
+ for(const cell of recipe[recipeIndex()].starts){
   const run=runs.find(r=>inRun(r,cell))
   if(run)return run
  }
@@ -492,7 +531,7 @@ function nextTarget(){
   else if(tool===0&&seasideBoard()&&seasidePart(tour.next[0])&&seasidePart(tour.next[0])!==seasidePart(i))tour.reason='拼'+seasidePart(tour.next[0])
   else if(!adjacent)tour.reason='最近同色'
   else if(verticalRun(tour.next))tour.reason='竖着拼'
-  else if(verticalRun(focus)||mintBoard())tour.reason=runCount(tour.next)>1?'横着拼':'相邻一颗'
+  else if(verticalRun(focus)||recipe)tour.reason=runCount(tour.next)>1?'横着拼':'相邻一颗'
   else tour.reason=!dy?'接着这一行':dy>0?'接下一行':'接上一行'
  }
  return tour

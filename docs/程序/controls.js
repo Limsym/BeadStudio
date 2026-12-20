@@ -32,7 +32,7 @@ function completeStroke(ids,action,anchor=tool===2?ids[0]:ids.at(-1)){
  let text=action+' '+fmt(ids.length)+' 颗'
  if(complete)text='本层完成 · '+text
  else if(before!==sel&&(tool===0||tool===2)){
-  const name=seaStep()?.name||(tool===0&&mintBoard()?mintSteps[mintStep()][1]:'')
+  const name=seaStep()?.name||(tool===0&&recipe?recipe[recipeIndex()].name:'')
   text+=' · 已换到 '+P[sel][0]+(name?' '+name:'')
  }
  else if(guide&&outsideTarget)text+=' · 画外 '+directionTo(outsideTarget)+' 按 N'

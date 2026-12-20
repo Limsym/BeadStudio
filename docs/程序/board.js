@@ -58,7 +58,27 @@ const mintSteps=[
  ['G','铺好背景',[[1,1]]]
 ]
 function mintBoard(){return workID===mintID&&w===17&&h===14&&N===1&&P.map(c=>c[0]).join('')==='ABCDEFG'}
-function mintStep(){return mintSteps.findIndex(([code])=>code===P[sel][0])}
+// A small design may use only a subset of the large print's colours and
+// place a feature somewhere entirely different. Read each route in isolation.
+let recipe=null
+function boardRecipe(board){
+ if(mintBoard())return mintSteps.map(([code,name,points])=>({
+  color:P.findIndex(c=>c[0]===code),name,starts:points.map(([y,x])=>(y-1)*w+x-1)
+ }))
+ const route=board.route
+ if(N!==1||!Array.isArray(route)||route.length!==colorCount)return null
+ const seen=new Set(),steps=[]
+ for(const item of route){
+  if(!Array.isArray(item))return null
+  const [code,name,start]=item,color=P.findIndex(c=>c[0]===code)
+  if(color<0||seen.has(color)||typeof name!=='string'||!name.trim()||name.length>12||
+     !Number.isInteger(start)||d[start]!==color)return null
+  steps.push({color,name,starts:[start]})
+  seen.add(color)
+ }
+ return steps
+}
+function recipeIndex(){return recipe.findIndex(s=>s.color===sel)}
 const mutedInk='#40524f'
 function labelInk(alpha){
  return paletteRGB.map(color=>{
@@ -73,11 +93,11 @@ function labelInk(alpha){
   return (luminance+.05)/.05>=1.05/(luminance+.05)?'#000':'#fff'
  })
 }
-function selectWork(a){
+function selectWork(a,size){
  if(ART)commitView()
  ART=a;workID=identity(a);P=a.palette;lessons=[[],...a.lessons];N=a.lessons.length
  if(!zoomChosen){
-  locateZoom=workID===mintID?1:2
+  locateZoom=workID===mintID||N===1&&a.boards.some(b=>Array.isArray(b.route))?1:2
   zoomLabel()
  }
  base=[a.series,a.title].filter(Boolean).join(' · ')
@@ -92,7 +112,7 @@ function selectWork(a){
  beads=css.map(bead)
  let entry=book.works[workID]||{current:'',boards:{}}
  snapshots={...entry.boards}
- let index=ART.boards.findIndex(b=>sizeID(b)===entry.current)
+ let index=ART.boards.findIndex(b=>sizeID(b)===(size||entry.current))
  load(index<0?a.defaultSize:index);bounds()
 }
 const shadowRGB=[31,26,35]
@@ -222,6 +242,7 @@ function load(index,custom,keepHistory=false){
  nums=Array.from({length:N+1},()=>P.map(()=>0));steps=nums.map(()=>0)
  for(let s=1;s<=N;s++)layers[s].forEach(c=>{if(c!==255){nums[s][c]++;steps[s]++}})
  seasidePlan=seasideBoard()?nums.map((_,s)=>s&&seasideGroups(s)):null
+ recipe=boardRecipe(b)
  total=steps.reduce((a,b)=>a+b)
  const trim=$('visibleOnly')
  trim.hidden=!seasidePlan
@@ -246,7 +267,7 @@ function load(index,custom,keepHistory=false){
 function recalc(){counts=nums.map(q=>q.slice());filled=steps.map(()=>0);for(let s=1;s<=N;s++)marks[s].forEach((v,i)=>{if(v){counts[s][layers[s][i]]--;filled[s]++}})}
 function order(){
  if(seasidePlan)return seasidePlan[st].flatMap(group=>group.colors)
- if(mintBoard())return mintSteps.map(([code])=>P.findIndex(c=>c[0]===code)).filter(i=>nums[st][i])
+ if(recipe)return recipe.map(step=>step.color)
  const first=P.findIndex(q=>q[0]===lessons[st][2])
  return P.map((_,i)=>i).filter(i=>nums[st][i]).sort((a,b)=>(b===first)-(a===first)||nums[st][b]-nums[st][a])
 }
@@ -322,6 +343,7 @@ function updatePalette(){
    b.dataset.color=c
    b.title='#'+P[c][2].toUpperCase()+' · 本层共 '+fmt(nums[st][c])+' 颗'
    if(seasidePlan)b.title=seasidePlan[st].find(group=>group.colors.includes(c)).name+' · '+b.title
+   if(recipe)b.title=recipe.find(step=>step.color===c).name+' · '+b.title
    const code=document.createElement('b'),name=document.createElement('span')
    code.textContent=P[c][0];name.textContent=P[c][1];name.className='colorName'
    b.append(a,code,name,document.createElement('small'))
@@ -420,20 +442,21 @@ function ui(){
  }
  $('undo').disabled=!historyBack.length;$('redo').disabled=!forward.length
  $('prev').disabled=st===1;$('next').disabled=st===N
- const step=mintBoard()&&mode===3&&guide&&tool===0&&remaining?mintStep():-1
- $('number').textContent=step>=0?'推荐拼法 · 第 '+(step+1)+' / 7 步':'第 '+pad(st)+' / '+pad(N)+' 层'
- $('title').textContent=step>=0?mintSteps[step][1]:lessons[st][0]
+ const step=recipe&&mode===3&&guide&&tool===0&&remaining?recipeIndex():-1
+ const subject=step>=0?(step+1)+'/'+recipe.length+' · '+recipe[step].name:''
+ $('number').textContent=step>=0?'推荐拼法 · 第 '+(step+1)+' / '+recipe.length+' 步':'第 '+pad(st)+' / '+pad(N)+' 层'
+ $('title').textContent=step>=0?recipe[step].name:lessons[st][0]
  const color=P[sel][0]+' '+P[sel][1]
  $('expand').hidden=mode!==3
- $('focusLayer').textContent=step>=0?(step+1)+'/7 · '+mintSteps[step][1]:pad(st)+' · '+lessons[st][0]
+ $('focusLayer').textContent=subject||pad(st)+' · '+lessons[st][0]
  if(sea){
   $('number').textContent='第 '+st+' 层 · 推荐 '+sea.label
   $('title').textContent=sea.name
   $('focusLayer').textContent=pad(st)+' · '+sea.name+' '+sea.label
  }
- if(mintBoard()){
+ if(recipe){
   const layer=$('layers').children[0]
-  layer.querySelector('b').textContent=step>=0?'推荐 '+(step+1)+'/7 · '+mintSteps[step][1]:lessons[st][0]
+  layer.querySelector('b').textContent=subject?'推荐 '+subject:lessons[st][0]
   layer.querySelector('i').hidden=step>=0
  }
  $('focusLayer').title='第 '+st+' 层 · '+fmt(filled[st])+' / '+fmt(steps[st])+' 颗'
@@ -465,14 +488,17 @@ function updateLesson(remaining=steps[st]-filled[st],color=P[sel][0]+' '+P[sel][
    const area=regionAt(f)
    if(area)lesson='点绿框可填入相连的 '+fmt(area.ids.length)+' 颗 '+color+'。按 N 找下一块。'
   }
+  else if(tool===0&&usesTouch()&&z*fit<10){
+   lesson='点「拼 '+runCount(focus)+' 颗」拼好绿框。轻点画面放大后可用手指拖动。'
+  }
   else if(seaStep()){
    const n=runCount(focus),drag=verticalRun(focus)?'竖拖':'横拖'
    lesson=runPosition(focus,true)+' · '+color+'。'+(n===1?'点框内这一颗。':drag+'或按 D 拼 '+n+' 颗。')
   }
-  else if(mintBoard()&&tool===0){
+  else if(recipe&&tool===0){
    const n=runCount(focus),drag=verticalRun(focus)?'竖着拖':'横着拖'
    const how=n===1?'点亮这一颗':drag+'，或按 D 拼好 '+n+' 颗'
-   lesson=!filled[st]&&focus[0]===w+5?'点「拼 '+n+' 颗」或按 D 拼好绿框。拼完一色会自动换色。':
+   lesson=!filled[st]&&recipe[0].color===sel&&inRun(focus,recipe[0].starts[0])?'点「拼 '+n+' 颗」或按 D 拼好绿框。拼完一色会自动换色。':
     runPosition(focus,true)+'。'+how+'。'
   }
   else lesson='第 '+y+' 行，第 '+x+(j===f?' 列。点绿框放一颗':' 至 '+(j%w+1)+' 列。沿绿框拖动，放 '+(j-f+1)+' 颗')+' '+color+'。'

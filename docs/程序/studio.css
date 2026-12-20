@@ -330,6 +330,24 @@ body:not(.connected) main,body:not(.connected) header{visibility:hidden}body:not
 .artCard.current{border-color:#128474;background:#e4f2ec}.artCard img{display:block;width:100%;aspect-ratio:4 / 5;object-fit:cover;border-radius:8px;margin-bottom:4px}.artCard :is(b,small){margin-left:4px;max-width:94%;overflow:hidden;text-overflow:ellipsis}.artCard b{font-size:15px}.artCard small{font-size:11px}
 .artCard.starter img{object-fit:contain;image-rendering:pixelated;background:#fff8e5}
 .artCard.starter b{color:#10685e}
+.collectionPair{display:flex;flex-direction:column;min-width:0;gap:4px;padding:4px;border:1px solid #dce4de;border-radius:12px}
+.collectionPair .artCard{border-radius:8px;gap:3px;padding:2px 2px 6px;border-color:transparent;flex:1}
+.collectionPair .artCard img{image-rendering:pixelated;background:var(--soft);border-radius:6px}
+.collectionPair .artCard b{font-size:14px;white-space:normal;text-wrap:balance;line-height:1.45}
+.collectionPair .artCard small{letter-spacing:0;white-space:normal}
+.study{display:flex;align-items:center;justify-content:center;gap:8px;padding:6px;color:var(--green);background:var(--soft);font-weight:600;font-size:12px}
+.study canvas{width:30px;height:30px;image-rendering:pixelated;border-radius:4px}
+.study.current,.collectionPair .artCard.current{border-color:var(--green)}
+.study:hover:enabled{background:#cde9de}
+#releaseList .study{margin-top:9px;padding-right:15px;color:white;background:var(--green);font-size:13px}
+#releaseList .study:hover:enabled{background:#0c564e}
+#releaseList .study canvas{width:42px;height:42px}
+#releaseList .study:after{content:'→'}
+@media(max-width:380px){
+ .collectionPair .artCard b{font-size:13px}
+ .collectionPair .study{font-size:11px;gap:5px;padding:5px 2px}
+ .collectionPair .study canvas{height:24px;width:24px}
+}
 .shelfFoot{margin-top:15px}
 #warning{white-space:pre-line;color:#ac542a;margin-bottom:0}
 #shelf:has(#maker:not([hidden])){width:min(640px,96vw);background:var(--paper)}
