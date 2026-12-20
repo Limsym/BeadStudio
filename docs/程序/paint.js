@@ -49,7 +49,7 @@ function drawMap(inset){
  const dest=previewStop()
  if(dest&&!visiblePart(dest)){
   g.beginPath()
-  g.arc((dest[0]%w+dest[1]%w+1)*sx/2,(Math.floor(dest[0]/w)+.5)*sy,9,0,Math.PI*2)
+  g.arc((dest[0]%w+dest[1]%w+1)*sx/2,(Math.floor(dest[0]/w)+runRows(dest)/2)*sy,9,0,Math.PI*2)
   g.strokeStyle='white';g.lineWidth=5;g.stroke()
   g.fillStyle=previewBlue;g.fill()
  }
@@ -175,11 +175,11 @@ function paint(){
  if(showingMatches())drawMatches(g,x1,y1,x2,y2)
  if(mode===3&&guide&&focus&&tool<=2){
   paintedTarget=focus
-  const [i,j]=focus,u=L+i%w*S,v=T+Math.floor(i/w)*S
+  const i=focus[0],u=L+i%w*S,v=T+Math.floor(i/w)*S
   // Keep the outer stroke short of the neighbouring cell centres, even
   // when a row is just two CSS pixels tall.
   const line=Math.min(2,S*.45),pad=Math.min(1,S*.45-line)
-  outlineTarget(g,u-pad,v-pad,(j-i+1)*S+2*pad,S+2*pad,line)
+  outlineTarget(g,u-pad,v-pad,runCols(focus)*S+2*pad,runRows(focus)*S+2*pad,line)
  }
  if(a){
  let left=Math.max(0,L-a),top=Math.max(0,T-a)

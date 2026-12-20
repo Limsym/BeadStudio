@@ -31,7 +31,7 @@ function completeStroke(ids,action,anchor=tool===2?ids[0]:ids.at(-1)){
  if(anchor!=null)rememberColorPoint(anchor)
  let text=action+' '+fmt(ids.length)+' 颗'
  if(complete)text='本层完成 · '+text
- else if(before!==sel&&(tool===0||tool===2))text+=' · 已换到 '+P[sel][0]
+ else if(before!==sel&&(tool===0||tool===2))text+=' · 已换到 '+P[sel][0]+(guidedAxes()?' '+mintSteps[mintStep()][1]:'')
  else if(guide&&outsideTarget)text+=' · 画外 '+directionTo(outsideTarget)+' 按 N'
  else if(guide&&step)text+=' · '+step
  boardNote(text)
@@ -47,11 +47,11 @@ function placeTarget(){
  }
  if(focus!==paintedTarget||visiblePart(focus)!==focus)return
  const [i,j]=focus,ids=[]
- for(let k=i;k<=j;k++){
+ for(let k=i;k<=j;k+=runStep(focus)){
   if(m[k]||d[k]!==sel)return
   ids.push(k)
  }
- m.fill(1,i,j+1)
+ markRun(m,focus,1)
  hover=-1
  completeStroke(ids,'已拼')
 }
@@ -312,16 +312,17 @@ function chooseTool(i){
  }
  clearNote()
  if(i===0||i===2)syncPendingTarget()
- const anchor=guide&&focus?Math.floor((focus[0]+focus[1])/2):palettePoint()
+ const anchor=guide&&focus?runMiddle(focus):palettePoint()
  const away=guide&&outsideTarget
  tool=i
  if(i===2)guide=true
- // A fill stop names one bead. A single-colour stop names a row. Rebuild
+ // A fill stop names one bead. A single-colour stop names a run. Rebuild
  // the frame around the same bead even if it is waiting offscreen.
  if(away&&(i===0||i===2)){
   clearTarget()
   const y=Math.floor(away[0]/w)
-  outsideTarget=fitTarget(nearestRun(runsIn(0,y,w,y+1),away),targetWidth(fit*locateScale()),away)
+  const runs=guidedAxes()?strokeRuns(0,0,w,h):runsIn(0,y,w,y+1)
+  outsideTarget=fitTarget(nearestRun(runs,away),fit*locateScale(),away)
  }else if(i===0||i===2&&anchor!=null)suggestTarget(anchor)
  else clearTarget()
  ui();rememberView()

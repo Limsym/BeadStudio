@@ -46,6 +46,19 @@ styleChange(pixel,true)
 let ART,P,lessons,css,paletteRGB,ink,hintInk,pixelInk,base,beads,N,workID
 const sizeID=b=>b.w+'x'+b.h, identity=a=>a.id+'@'+a.revision
 const mintID='miku-mint@1'
+// Colour, subject and opening cells (one-based row/column). Keep the recipe
+// tied to this revision so older saves and downloaded charts use it too.
+const mintSteps=[
+ ['C','刘海与双马尾',[[2,6]]],
+ ['A','眼睛与发饰',[[8,7],[8,11]]],
+ ['E','脸颊与额头',[[11,9]]],
+ ['B','勾勒发丝',[[4,1]]],
+ ['D','发丝高光',[[3,8]]],
+ ['F','腮红与微笑',[[10,6]]],
+ ['G','铺好背景',[[1,1]]]
+]
+function mintBoard(){return workID===mintID&&w===17&&h===14&&N===1&&P.map(c=>c[0]).join('')==='ABCDEFG'}
+function mintStep(){return mintSteps.findIndex(([code])=>code===P[sel][0])}
 const mutedInk='#40524f'
 function labelInk(alpha){
  return paletteRGB.map(color=>{
@@ -221,7 +234,11 @@ function load(index,custom){
  save();ui();revealInList($('layers'),$('layers').children[st-1])
 }
 function recalc(){counts=nums.map(q=>q.slice());filled=steps.map(()=>0);for(let s=1;s<=N;s++)marks[s].forEach((v,i)=>{if(v){counts[s][layers[s][i]]--;filled[s]++}})}
-function order(){let first=P.findIndex(q=>q[0]===lessons[st][2]);return P.map((_,i)=>i).filter(i=>nums[st][i]).sort((a,b)=>(b===first)-(a===first)||nums[st][b]-nums[st][a])}
+function order(){
+ if(mintBoard())return mintSteps.map(([code])=>P.findIndex(c=>c[0]===code)).filter(i=>nums[st][i])
+ const first=P.findIndex(q=>q[0]===lessons[st][2])
+ return P.map((_,i)=>i).filter(i=>nums[st][i]).sort((a,b)=>(b===first)-(a===first)||nums[st][b]-nums[st][a])
+}
 function pick(){let a=order();sel=a.find(c=>counts[st][c])??a[0]}
 function revealInList(list,el){
  if(!el)return
@@ -335,7 +352,7 @@ function palettePoint(){
   const i=paletteOrigin.index
   if(i==null||visiblePart([i,i]))return i
  }
- if(focus)return Math.floor((focus[0]+focus[1])/2)
+ if(focus)return runMiddle(focus)
 }
 function rememberColorPoint(index){
  paletteOrigin={target:focus||outsideTarget,index}
@@ -385,11 +402,17 @@ function ui(){
  }
  $('undo').disabled=!historyBack.length;$('redo').disabled=!forward.length
  $('prev').disabled=st===1;$('next').disabled=st===N
- $('number').textContent='第 '+pad(st)+' / '+pad(N)+' 层'
- $('title').textContent=lessons[st][0]
+ const step=mintBoard()&&mode===3&&guide&&tool===0&&remaining?mintStep():-1
+ $('number').textContent=step>=0?'推荐拼法 · 第 '+(step+1)+' / 7 步':'第 '+pad(st)+' / '+pad(N)+' 层'
+ $('title').textContent=step>=0?mintSteps[step][1]:lessons[st][0]
  const color=P[sel][0]+' '+P[sel][1]
  $('expand').hidden=mode!==3
- $('focusLayer').textContent=pad(st)+' · '+lessons[st][0]
+ $('focusLayer').textContent=step>=0?(step+1)+'/7 · '+mintSteps[step][1]:pad(st)+' · '+lessons[st][0]
+ if(mintBoard()){
+  const layer=$('layers').children[0]
+  layer.querySelector('b').textContent=step>=0?'推荐 '+(step+1)+'/7 · '+mintSteps[step][1]:lessons[st][0]
+  layer.querySelector('i').hidden=step>=0
+ }
  $('focusLayer').title='第 '+st+' 层 · '+fmt(filled[st])+' / '+fmt(steps[st])+' 颗'
  $('focusColor').textContent=remaining?color+' · 余 '+fmt(counts[st][sel]):'本层完成 ✓'
  $('focusColor').style.setProperty('--swatch',css[sel])
@@ -418,8 +441,11 @@ function updateLesson(remaining=steps[st]-filled[st],color=P[sel][0]+' '+P[sel][
    const area=regionAt(f)
    if(area)lesson='点绿框可填入相连的 '+fmt(area.ids.length)+' 颗 '+color+'。按 N 找下一块。'
   }
-  else if(workID===mintID&&tool===0&&!filled[st]){
-   lesson='第 '+y+' 行，点「拼 '+(j-f+1)+' 颗」或按 D 拼好绿框。拼完一种颜色会自动换色。'
+  else if(mintBoard()&&tool===0){
+   const n=runCount(focus),drag=verticalRun(focus)?'竖着拖':'横着拖'
+   const how=n===1?'点亮这一颗':drag+'，或按 D 拼好 '+n+' 颗'
+   lesson=!filled[st]&&focus[0]===w+5?'点「拼 '+n+' 颗」或按 D 拼好绿框。拼完一色会自动换色。':
+    runPosition(focus,true)+'。'+how+'。'
   }
   else lesson='第 '+y+' 行，第 '+x+(j===f?' 列。点绿框放一颗':' 至 '+(j%w+1)+' 列。沿绿框拖动，放 '+(j-f+1)+' 颗')+' '+color+'。'
  }
@@ -473,8 +499,7 @@ function status(pointerOnly=false){
   text=coords+(compact?'\n':'　')+name+(mode===2?chartState(hover):aimHint())
  }else if(index!=null){
   const row=1+Math.floor(index/w),col=1+index%w
-  const end=!isHover&&target[1]!==index?'–'+(target[1]%w+1):''
-  const coords=compact&&end?row+'行 '+col+end+'列':row+' 行 · '+col+end+' 列'
+  const coords=isHover?row+' 行 · '+col+' 列':runPosition(target,compact&&target[0]!==target[1],' · ')
   const marker=isHover?'':spotlight?'黄框 ':'绿框 '
   const state=isHover?beadState(index):''
   text=coords+(compact?'\n':'　')+marker+colorName(d[index])+(state?' · '+state:'')
@@ -494,12 +519,11 @@ function status(pointerOnly=false){
  }
  const preview=previewStop()
  if(preview){
-  const [a,b]=preview,cols=(a%w+1)+(a===b?'':'–'+(b%w+1))
-  const row=Math.floor(a/w)+1,away=!visiblePart(preview)
-  const coords=row+'行 '+cols+'列',label=previewLabel(),why=previewReason(preview)
+  const away=!visiblePart(preview)
+  const coords=runPosition(preview,true),label=previewLabel(),why=previewReason(preview)
   if(heldStop)text=coords+'\n'+(away?'画外 · ':'松开前往 ')+'滑出取消'
   else if(compact)text=away?coords+'\n'+label+' · 画外':label+(why?' '+why:'')+'\n'+coords
-  else text=label+' · '+row+' 行 '+cols+' 列'+(why?' · '+why:'')+(away?' · 画外':'')
+  else text=label+' · '+runPosition(preview,false)+(why?' · '+why:'')+(away?' · 画外':'')
  }
  $('info').classList.toggle('preview',!!preview)
  $('info').classList.toggle('tracking',!$('bringFrame').hidden&&isHover&&!usesTouch())

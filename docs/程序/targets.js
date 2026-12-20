@@ -1,5 +1,22 @@
-// A target is an inclusive horizontal interval of bead indices. Skips belong
-// to the current suggestion, and are always separate from placed beads.
+// Endpoints are inclusive and ordered left-to-right or top-to-bottom.
+// Their flat index range includes unrelated cells for a vertical stroke.
+function verticalRun([i,j]){return i!==j&&i%w===j%w}
+function runStep(run){return verticalRun(run)?w:1}
+function runCount(run){return (run[1]-run[0])/runStep(run)+1}
+function runCols([a,b]){return b%w-a%w+1}
+function runRows([a,b]){return Math.floor(b/w)-Math.floor(a/w)+1}
+function runMiddle(run){return run[0]+Math.floor((runCount(run)-1)/2)*runStep(run)}
+function inRun(run,k){return k>=run[0]&&k<=run[1]&&(k-run[0])%runStep(run)===0}
+function markRun(mask,run,value){
+ if(!verticalRun(run))mask.fill(value,run[0],run[1]+1)
+ else for(let k=run[0];k<=run[1];k+=w)mask[k]=value
+}
+function runPosition([i,j],compact=false,sep=' '){
+ const range=(a,b)=>a===b?a+1:(a+1)+'–'+(b+1)
+ const rows=range(Math.floor(i/w),Math.floor(j/w)),cols=range(i%w,j%w)
+ return compact?rows+'行 '+cols+'列':rows+' 行'+sep+cols+' 列'
+}
+function guidedAxes(){return tool===0&&mintBoard()}
 let tour=null,outsideTarget=null,splitFrame=null
 const skippedStops=[]
 function clearTarget(){
@@ -7,14 +24,14 @@ function clearTarget(){
  skippedStops.length=0
 }
 function containsRun(frame,run){
- return frame&&run&&run[0]>=frame[0]&&run[1]<=frame[1]
+ return frame&&run&&inRun(frame,run[0])&&inRun(frame,run[1])
 }
 function validTarget(value,allowPlaced=false,color=sel){
  if(!Array.isArray(value)||value.length!==2)return null
  const [i,j]=value
- if(!Number.isInteger(i)||!Number.isInteger(j)||i<0||j<i||j>=d.length||
-    Math.floor(i/w)!==Math.floor(j/w)||tool===2&&i!==j)return null
- for(let k=i;k<=j;k++)if(d[k]!==color||!allowPlaced&&m[k])return null
+ if(!Number.isInteger(i)||!Number.isInteger(j)||i<0||j<i||j>=d.length||tool===2&&i!==j)return null
+ if(Math.floor(i/w)!==Math.floor(j/w)&&!(guidedAxes()&&verticalRun(value)))return null
+ for(let k=i;k<=j;k+=runStep(value))if(d[k]!==color||!allowPlaced&&m[k])return null
  return [i,j]
 }
 // Save only unfinished skips. Trim empty bytes from both ends so skipping a
@@ -48,7 +65,7 @@ function restoreRoute(route,current=focus||outsideTarget){
   if(m[i])changed=true
   seen[i]=1
  }
- for(let i=origin[0];i<=origin[1];i++)if(!seen[i])return
+ for(let i=origin[0];i<=origin[1];i+=runStep(origin))if(!seen[i])return
  if(changed){
   // The preview marks the current patch as seen. Trace its old shape
   // before removing newly filled cells that may have split it in two.
@@ -64,8 +81,8 @@ function restoreRoute(route,current=focus||outsideTarget){
  // rows for the end of this pass, returning nearest the original start.
  if(!first){
   const exclude=seen.map(v=>!v)
-  exclude.fill(1,current[0],current[1]+1)
-  first=fitTarget(nearestRun(runsIn(0,0,w,h,exclude),origin),targetWidth(fit*locateScale()),origin)
+  markRun(exclude,current,1)
+  first=fitTarget(nearestRun(strokeRuns(0,0,w,h,exclude),origin),fit*locateScale(),origin)
  }
  if(first)tour={first,current,tool,seen}
 }
@@ -85,7 +102,7 @@ function resumeCoveredTarget(state){
  if(!old)return
  if(sel===state.sel){
   restoreRoute(state.route,old)
-  tour?.seen.fill(0,old[0],old[1]+1)
+  if(tour)markRun(tour.seen,old,0)
   const split=tool===0&&validTarget(state.split,true)
   if(tool===0)splitFrame=containsRun(split,old)?split:old
  }
@@ -93,16 +110,16 @@ function resumeCoveredTarget(state){
  if(!run&&tour){run=tour.first;tour=null}
  if(!run)return
  positionBoard()
- focus=visiblePart(fitTarget(run,targetWidth(scale),old))
- if(!focus)outsideTarget=fitTarget(run,targetWidth(fit*locateScale()),old)
+ focus=visiblePart(fitTarget(run,scale,old))
+ if(!focus)outsideTarget=fitTarget(run,fit*locateScale(),old)
  const current=focus||outsideTarget
  if(!containsRun(splitFrame,current))splitFrame=null
  if(tour)tour.current=current
 }
 function matchesTarget(ids){
  if(!focus)return false
- const [i,j]=focus
- return tool===0?ids.every(k=>k>=i&&k<=j):tool===2&&ids.includes(i)
+ const i=focus[0]
+ return tool===0?ids.every(k=>inRun(focus,k)):tool===2&&ids.includes(i)
 }
 // A guided undo restores the previous frame and any deliberate skips. Never
 // move a camera the user has since panned, or interfere with a free stroke.
@@ -129,6 +146,40 @@ function runsIn(left,top,right,bottom,skip){
   }
  }
  return runs
+}
+
+// Partition only the starter's small field. Reserve long strokes first so
+// approaching a ponytail from the side won't slice it into short rows.
+// Rebuild from real gaps after freehand edits, viewport changes or N skips.
+function strokeRuns(left,top,right,bottom,skip){
+ if(!guidedAxes())return runsIn(left,top,right,bottom,skip)
+ const open=d.map((c,i)=>c===sel&&!m[i]&&!skip?.[i]&&i%w>=left&&i%w<right&&
+  Math.floor(i/w)>=top&&Math.floor(i/w)<bottom)
+ const runs=[]
+ while(true){
+  let best=null,length=1
+  for(const step of [1,w]){
+   for(let i=0;i<open.length;i++){
+    if(!open[i]||open[i-step]&&(step===w||i%w))continue
+    let j=i
+    while(open[j+step]&&(step===w||j%w<w-1))j+=step
+    const n=(j-i)/step+1
+    if(n>length){best=[i,j];length=n}
+   }
+  }
+  if(!best)break
+  runs.push(best);markRun(open,best,0)
+ }
+ open.forEach((v,i)=>{if(v)runs.push([i,i])})
+ return runs
+}
+function openingRun(runs){
+ if(!guidedAxes())return
+ for(const [row,col] of mintSteps[mintStep()][2]){
+  const cell=(row-1)*w+col-1
+  const run=runs.find(r=>inRun(r,cell))
+  if(run)return run
+ }
 }
 
 // Flood filling and browsing in fill mode must agree on what one click covers.
@@ -178,13 +229,14 @@ function regionCount(area){
 // away even if its centre is far away. Break ties along the row, then down.
 function nearestRun(runs,from,width=w){
  const left=from?from[0]%width:cx-.5,right=from?from[1]%width:left
- const row=from?Math.floor(from[0]/width):cy-.5
+ const row=from?Math.floor(from[0]/width):cy-.5,bottom=from?Math.floor(from[1]/width):row
  let best=null,distance=Infinity,bias=Infinity,offset=Infinity
  for(const run of runs){
-  const [i,j]=run,x=i%width,end=j%width,dy=Math.floor(i/width)-row
+  const [i,j]=run,x=i%width,end=j%width
+  const dy=Math.max(0,Math.floor(i/width)-bottom)-Math.max(0,row-Math.floor(j/width))
   const dx=Math.max(0,x-right,left-end),dist=dx*dx+dy*dy
   const order=dy===0?0:dy>0?1:2
-  const shift=Math.abs(x+end-left-right)
+  const shift=Math.abs(x+end-left-right)+(bottom===row?0:Math.abs(Math.floor(i/width)+Math.floor(j/width)-row-bottom))
   if(dist<distance||dist===distance&&(order<bias||order===bias&&shift<=offset)){
    best=run;distance=dist;bias=order;offset=shift
   }
@@ -201,6 +253,12 @@ function visibleGrid(){
 function visiblePart(run){
  if(!scale)return null
  const [left,top,right,bottom]=visibleGrid(),y=Math.floor(run[0]/w)
+ if(verticalRun(run)){
+  const x=run[0]%w
+  if(x<left||x>=right)return null
+  const a=Math.max(run[0],top*w+x),b=Math.min(run[1],(bottom-1)*w+x)
+  return a>b?null:a===run[0]&&b===run[1]?run:[a,b]
+ }
  if(y<top||y>=bottom)return null
  const a=Math.max(run[0],y*w+left),b=Math.min(run[1],y*w+right-1)
  if(a>b)return null
@@ -211,7 +269,7 @@ function visiblePart(run){
 function focusTarget(target){
  const current=focus||outsideTarget
  if(target!==current&&tour?.current===current&&containsRun(current,target)){
-  tour.seen.fill(0,current[0],current[1]+1)
+  markRun(tour.seen,current,0)
   tour={first:tour.first===current?target:tour.first,current:target,tool,seen:tour.seen}
  }
  focus=target;outsideTarget=null
@@ -238,25 +296,34 @@ function syncPendingTarget(){
  if(scale!==z*fit||L!==X/2-cx*scale||T!==Y/2-cy*scale)positionBoard()
  syncVisibleTarget()
 }
-function nearbyRun(anchor,unfinished){
- if(!scale||!counts[st][sel])return null
- const visible=runsIn(...visibleGrid()),from=anchor==null?null:[anchor,anchor]
- // If a stroke started in the middle of the frame, finish its other end
- // before moving to the row above or below it.
- if(unfinished){
-  const rest=visible.filter(([i,j])=>i<=unfinished[1]&&j>=unfinished[0])
-   .map(([i,j])=>[Math.max(i,unfinished[0]),Math.min(j,unfinished[1])])
-  if(rest.length)return fitTarget(nearestRun(rest,from),targetWidth(scale),from)
+function piecesOf(frame,seen){
+ const parts=[],step=runStep(frame)
+ for(let i=frame[0];i<=frame[1];i+=step){
+  if(m[i]||seen?.[i]||d[i]!==sel)continue
+  let j=i
+  while(j+step<=frame[1]&&!m[j+step]&&!seen?.[j+step]&&d[j+step]===sel)j+=step
+  parts.push([i,j]);i=j
  }
- return fitTarget(nearestRun(visible,from),targetWidth(scale),from)
+ return parts
 }
-function suggestTarget(anchor,unfinished){
+function nearbyRun(anchor,unfinished,opening=false){
+ if(!scale||!counts[st][sel])return null
+ const from=anchor==null?null:[anchor,anchor]
+ if(unfinished){
+  const rest=piecesOf(unfinished).map(visiblePart).filter(Boolean)
+  if(rest.length)return fitTarget(nearestRun(rest,from),scale,from)
+ }
+ const visible=strokeRuns(...visibleGrid())
+ const first=opening&&openingRun(visible)
+ return fitTarget(first||nearestRun(visible,from),scale,from)
+}
+function suggestTarget(anchor,unfinished,opening=false){
  clearTarget()
  if(!counts[st][sel])return
- focus=nearbyRun(anchor,unfinished)
+ focus=nearbyRun(anchor,unfinished,opening)
  if(!focus){
-  const from=anchor==null?null:[anchor,anchor]
-  outsideTarget=fitTarget(nearestRun(runsIn(0,0,w,h),from),targetWidth(fit*locateScale()),from)
+  const from=anchor==null?null:[anchor,anchor],runs=strokeRuns(0,0,w,h)
+  outsideTarget=fitTarget(opening&&openingRun(runs)||nearestRun(runs,from),fit*locateScale(),from)
  }
 }
 function afterStroke(ids,anchor,before){
@@ -266,22 +333,25 @@ function afterStroke(ids,anchor,before){
  // hidden. Showing the guide again should pick up at the same bead.
  if(tool!==0&&tool!==2){clearTarget();return}
  if(focus&&anchor!=null&&before===sel&&counts[st][sel]){
-  const [i,j]=focus
   const inside=matchesTarget(ids)
-  if(tool===0&&inside&&ids.length<j-i+1){
-   const original=splitFrame||focus
+  if(tool===0&&inside&&ids.length<runCount(focus)){
+   const current=focus,original=splitFrame||current
    const previous=tour?.current===focus?tour:null
    suggestTarget(anchor,focus)
    if(containsRun(original,focus))splitFrame=original
    // A run can take several strokes. Keep deliberate N skips, but release
    // the unfinished pieces of the old frame so they remain reachable.
    if(focus&&previous&&previous.first!==previous.current){
-    previous.seen.fill(0,i,j+1)
+    markRun(previous.seen,current,0)
     tour={first:previous.first,current:focus,tool,seen:previous.seen}
    }
    // Describe only the next visible piece. A dab in the middle can
    // leave two ends, and D will fill just the one inside the new frame.
-   if(splitFrame)return (focus[0]>anchor?'向右':'向左')+'接 '+(focus[1]-focus[0]+1)+' 颗'
+   if(splitFrame){
+    const forward=focus[0]>anchor
+    const direction=verticalRun(splitFrame)?forward?'向下':'向上':forward?'向右':'向左'
+    return direction+'接 '+runCount(focus)+' 颗'
+   }
    return
   }
   // Completing the suggested run in either direction should give the same
@@ -300,48 +370,74 @@ function afterStroke(ids,anchor,before){
    }
   }
  }
- suggestTarget(anchor)
+ suggestTarget(anchor,null,before!==sel&&counts[st][sel]===nums[st][sel])
 }
-function targetWidth(sc){
+function targetWidth(sc,vertical=false){
  if(tool===2)return 1
- if(sc===fit)return w
- return w*sc+(sc>=16?60:0)<=X?w:Math.max(1,Math.floor((X-76)/sc))
+ const size=vertical?h:w,span=vertical?Y:X
+ if(sc===fit||size*sc+(sc>=16?60:0)<=span)return size
+ return Math.max(1,Math.floor((span-76)/sc))
 }
-// Keep the portion nearest the hand visible. Unseen ends of a long row stay
-// available in this same tour, even when the first frame was clipped by a pan.
-function fitTarget(run,limit,from){
- if(!run||run[1]-run[0]<limit)return run
- const x=from?(from[0]%w+from[1]%w)/2:cx-.5
- const a=Math.max(run[0],Math.min(run[1]-limit+1,run[0]-run[0]%w+Math.round(x-(limit-1)/2)))
- return [a,a+limit-1]
+// Limit a run along its own axis, keeping the end nearest the hand.
+function fitTarget(run,sc,from){
+ if(!run)return run
+ const vertical=verticalRun(run),limit=targetWidth(sc,vertical),step=runStep(run)
+ if(runCount(run)<=limit)return run
+ const axis=i=>vertical?Math.floor(i/w):i%w
+ const mid=from?(axis(from[0])+axis(from[1]))/2:(vertical?cy:cx)-.5
+ const start=Math.max(axis(run[0]),Math.min(axis(run[1])-limit+1,Math.round(mid-(limit-1)/2)))
+ const a=run[0]+(start-axis(run[0]))*step
+ return [a,a+(limit-1)*step]
 }
 function closestTarget(sc=scale){
- const run=outsideTarget||nearestRun(runsIn(0,0,w,h))
- return fitTarget(run,targetWidth(sc),outsideTarget)
+ const run=outsideTarget||nearestRun(strokeRuns(0,0,w,h))
+ return fitTarget(run,sc,outsideTarget)
 }
 function arrowFor(dx,dy){
  return ['→','↘','↓','↙','←','↖','↑','↗'][(8+Math.round(Math.atan2(dy,dx)*4/Math.PI))%8]
 }
 function directionTo([i,j]){
- return arrowFor((i%w+j%w+1)/2-cx,Math.floor(i/w)+.5-cy)
+ return arrowFor((i%w+j%w+1)/2-cx,(Math.floor(i/w)+Math.floor(j/w)+1)/2-cy)
 }
 function runDirection([i,j],[a,b]){
- const dy=Math.floor(a/w)-Math.floor(i/w)
+ const top=Math.floor(i/w),bottom=Math.floor(j/w),start=Math.floor(a/w),end=Math.floor(b/w)
+ const dy=Math.max(0,start-bottom)-Math.max(0,top-end)
  const gap=Math.max(0,a%w-j%w)-Math.max(0,i%w-b%w)
  // Two runs can touch at the very end of a long row. If the destination
  // misses its middle five cells, point toward that end as well as the row.
  const mid=(i%w+j%w)/2
  const side=Math.max(0,a%w-mid)-Math.max(0,mid-b%w)
  const dx=!gap&&Math.abs(side)>=3?Math.sign(side)*Math.min(Math.abs(side),Math.abs(dy)):gap
- return {dx,dy,touching:Math.abs(gap)+Math.abs(dy)===1,distance:Math.hypot(gap,dy)}
+ const center=(top+bottom)/2,offset=Math.max(0,start-center)-Math.max(0,center-end)
+ const y=!dy&&Math.abs(offset)>=3?Math.sign(offset)*Math.min(Math.abs(offset),Math.abs(gap)):dy
+ return {dx,dy:y,touching:Math.abs(gap)+Math.abs(dy)===1,distance:Math.hypot(gap,dy)}
 }
 function remainingInFrame(from,seen){
  if(tool!==0||!containsRun(splitFrame,from))return null
- const [a,b]=splitFrame,y=Math.floor(a/w)
- return nearestRun(runsIn(a%w,y,b%w+1,y+1,seen),from)
+ return nearestRun(piecesOf(splitFrame,seen),from)
+}
+// A nearby hair ornament is closer than the other eye. Keep a pair or
+// a lock of hair together, even when already placed beads divide it.
+function mintPart(i){
+ const x=i%w+1,y=Math.floor(i/w)+1
+ if(P[sel][0]==='A'&&(x===7||x===11)&&(y===8||y===9))return '眼睛'
+ if(P[sel][0]!=='C'||y>=13)return ''
+ return x<=3?'左马尾':x>=15?'右马尾':'刘海'
 }
 function afterFrame(from,seen){
- const runs=runsIn(0,0,w,h,seen),near=nearestRun(runs,from)
+ let runs=strokeRuns(0,0,w,h,seen)
+ if(guidedAxes()){
+  const part=mintPart(from[0])
+  if(part){
+   const same=runs.filter(r=>mintPart(r[0])===part)
+   if(same.length)runs=same
+   else if(part.endsWith('马尾')){
+    const other=runs.filter(r=>mintPart(r[0]).endsWith('马尾'))
+    if(other.length)runs=other
+   }
+  }
+ }
+ const near=nearestRun(runs,from)
  if(!near||tool!==0||!containsRun(splitFrame,from))return near
  // Finishing a row in several strokes should still lead to its original
  // neighbour. Allow two extra cells, the radius of the 5 × 5 detail.
@@ -351,28 +447,28 @@ function afterFrame(from,seen){
  return runDirection(from,original).distance<=runDirection(from,near).distance+2?original:near
 }
 function nextTarget(){
- const limit=targetWidth(fit*locateScale())
+ const sc=fit*locateScale(),limit=targetWidth(sc)+':'+targetWidth(sc,true)
  if(!tour||tour.current!==focus||tour.tool!==tool){
   tour={first:focus,current:focus,tool,seen:new Uint8Array(d.length)}
  }
  // Refit a preview after a zoom change without forgetting visited cells.
  if(tour.next&&tour.limit===limit)return tour
  tour.limit=limit
- const [i,j]=focus
+ const i=focus[0]
  if(tool===2)fillRegion(i,tour.seen)
- else tour.seen.fill(1,i,j+1)
+ else markRun(tour.seen,focus,1)
  // Starting in the middle can leave two or more pieces. Finish the frame
  // the user actually saw, without dragging in distant parts of a long row.
  const rest=remainingInFrame(focus,tour.seen)
  const next=rest||afterFrame(focus,tour.seen)
  if(!next){
   tour.only=tour.first===focus
-  tour.next=fitTarget(tour.first,limit,tour.first)
+  tour.next=fitTarget(tour.first,sc,tour.first)
   tour.arrow=tour.only?'◎':'↺'
   tour.reason=tour.only?(tool===2?'只剩这一块':'只剩这一段'):'回到本轮第一处'
   tour.wrap=true
  }else{
-  tour.next=fitTarget(next,limit,focus)
+  tour.next=fitTarget(next,sc,focus)
   const {dx,dy,touching}=runDirection(focus,tour.next)
   // The next row may touch the part already filled, a few columns
   // away from this end. Its arrow must still point up or down.
@@ -380,7 +476,13 @@ function nextTarget(){
   tour.arrow=arrowFor(adjacent&&dy?Math.sign(dx):dx,dy)
   if(rest)tour.reason='接完这一段'
   else if(tool===2)tour.reason='最近一块'
+  else if(guidedAxes()&&mintPart(tour.next[0])){
+   const part=mintPart(tour.next[0]),same=mintPart(i)===part
+   if(same&&part==='眼睛')tour.reason=i%w===tour.next[0]%w?'接着拼眼睛':'另一只眼'
+   else tour.reason=(same?'接着拼':'拼')+part
+  }
   else if(!adjacent)tour.reason='最近同色'
+  else if(guidedAxes())tour.reason=verticalRun(tour.next)?'竖着拼':runCount(tour.next)>1?'横着拼':'相邻一颗'
   else tour.reason=!dy?'接着这一行':dy>0?'接下一行':'接上一行'
  }
  return tour
@@ -404,7 +506,7 @@ function updateStart(remaining,color){
  place.hidden=mode!==3||!remaining||tool!==0||!guide
  place.disabled=!focus
  if(!place.hidden){
-  const count=focus?focus[1]-focus[0]+1:0
+  const count=focus?runCount(focus):0
   place.textContent=count?'拼 '+count+' 颗':'拼这段'
   place.title=count?'拼好'+(spotlight?'黄框':'绿框')+'中的 '+count+' 颗 '+P[sel][0]+' (D)':'按 N 定位后再拼这段'
   place.setAttribute('aria-label',place.title)
@@ -429,7 +531,8 @@ function updateStart(remaining,color){
   const target=stop?'第 '+(Math.floor(stop[0]/w)+1)+' 行，第 '+(stop[0]%w+1)+' 列':
    focus?'回到当前提示':'从视野中心就近找'
   const reason=plan?plan.reason+' · ':''
-  button.title=target+' (N) · '+reason+(tool===2?'每块只停一次':'先接同一行，再找相邻行，接不上就找最近的同色格')
+  const rule=guidedAxes()?'先接完这一段，再拼同一部位的横排或竖列':'先接同一行，再找相邻行，接不上就找最近的同色格'
+  button.title=target+' (N) · '+reason+(tool===2?'每块只停一次':rule)
  }
 }
 function showTarget(target,keepView=false){
@@ -440,17 +543,17 @@ function showTarget(target,keepView=false){
  if(keepView){
   const s=z*fit,pad=s>=16?38:8
   const x1=X/2+(i%w-cx)*s,x2=X/2+(j%w+1-cx)*s,top=Y/2+(y-cy)*s
-  if(x1>=pad&&x2<=X-pad&&top>=pad&&top+s<=Y-pad)return
+  if(x1>=pad&&x2<=X-pad&&top>=pad&&top+runRows(target)*s<=Y-pad)return
  }
  anchored=false
- cx=i%w+(j-i+1)/2
- cy=y+.5
+ cx=i%w+runCols(target)/2
+ cy=y+runRows(target)/2
 }
 // Backtrack N independently of Ctrl+Z. A drawing action, a new colour or a
 // manual search starts a new route. Older visits need no copy of the artwork.
 function sameViewport(stop){return stop.X===X&&stop.Y===Y&&stop.z===z}
 function returnFrame(stop){
- return sameViewport(stop)?stop.focus:fitTarget(stop.focus,targetWidth(z*fit),stop.focus)
+ return sameViewport(stop)?stop.focus:fitTarget(stop.focus,z*fit,stop.focus)
 }
 function previousSpot(){
  if(!ready||mode!==3||!guide||op||touches.size||navigating!==null)return
@@ -469,7 +572,7 @@ function previousSpot(){
   showTarget(target,true)
  }
  restoreSequence(stop)
- if(tour&&target!==stop.focus)tour.seen.fill(0,stop.focus[0],stop.focus[1]+1)
+ if(tour&&target!==stop.focus)markRun(tour.seen,stop.focus,0)
  boardNote('已返回 · '+(Math.floor(focus[0]/w)+1)+' 行 '+(focus[0]%w+1)+' 列')
  ui();rememberView()
 }
@@ -484,9 +587,9 @@ function startTarget(first){
  const level=locateScale(),sc=fit*level
  if(first){
   // Start at the opening stroke of a new lesson, not its middle.
-  const [i,j]=runsIn(0,0,w,h)[0]
-  showTarget([i,Math.min(j,i+targetWidth(sc)-1)])
- }else showTarget(focus?fitTarget(focus,targetWidth(sc),focus):closestTarget(sc))
+  const runs=strokeRuns(0,0,w,h),run=openingRun(runs)||runs[0]
+  showTarget(fitTarget(run,sc,[run[0],run[0]]))
+ }else showTarget(focus?fitTarget(focus,sc,focus):closestTarget(sc))
  z=level
 }
 function locate(){

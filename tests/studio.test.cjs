@@ -86,7 +86,7 @@ test('the starter is published alongside Seaside with matching reference and fas
  assert.equal(run(`identity(verifyArt(${JSON.stringify(mint)}))`),run('mintID'))
 })
 
-test('Mint plays from the shelf at full view, finishes by row and keeps both artworks independent',()=>{
+test('Mint plays from the shelf at full view, finishes in 92 strokes and keeps both artworks independent',()=>{
  const run=studio()
  run(`
   loading=false;pixel=true;ui=updateWorkbench
@@ -110,11 +110,125 @@ test('Mint plays from the shelf at full view, finishes by row and keeps both art
   }
   return n
  })()`)
- assert.equal(actions,133)
+ assert.equal(actions,92)
  assert.ok(run('m.every(Boolean)&&$("percent").textContent==="100%"&&valid(snapshot())'))
  assert.ok(run('decodeBook(localStorage.getItem(webKey)).works[identity(old)].boards["96x144"].placed===oldMarks'))
  run('selectWork(old);openMint();paint()')
  assert.ok(run('filled[1]===238&&!$("viewer").open'))
+})
+
+function startMint(){
+ const run=studio()
+ run(`loading=false;pixel=true;ui=updateWorkbench
+  catalog.set(mintID,${JSON.stringify(mint)});openMint();paint()
+  function place(){placeTarget();paint()}
+  function outline(){bulk(false);bulk(false);bulk(false);paint()}
+ `)
+ return run
+}
+
+test('Mint pairs the eyes, completes the face before outlines, and keeps every D aligned with N',()=>{
+ const run=startMint()
+ assert.equal(run('order().map(c=>P[c][0]).join("")'),'CAEBDFG')
+ const result=run(`(()=>{
+  const starts=[],directions=[0,0,0],parts=[]
+  for(let stroke=0;filled[1]<total&&stroke<total;stroke++){
+   const [a,b]=focus,code=P[sel][0],next=tour.next.join(),last=tour.only,old=filled[1]
+   const part=mintPart(a)
+   if(code==='C'&&part!==parts.at(-1))parts.push(part)
+   if(counts[1][sel]===nums[1][sel])starts.push([code,old,runPosition(focus,true)])
+   if(old===75&&tour.reason!=='另一只眼')throw Error(tour.reason)
+   if(old===77&&focus.join()!=='129,146')throw Error('Missed right eye')
+   const stride=a%w===b%w?w:1
+   const ids=Array.from({length:(b-a)/stride+1},(_,n)=>a+n*stride)
+   directions[a===b?0:stride===1?1:2]++
+   if($('place').textContent!=='拼 '+ids.length+' 颗')throw Error('Wrong count')
+   place()
+   if(historyBack.at(-1).ids.join()!==ids.join()||filled[1]!==old+ids.length)throw Error('Painted outside frame')
+   if(!last&&focus.join()!==next)throw Error('Preview changed')
+  }
+  return JSON.stringify({starts,directions,parts})
+ })()`)
+ const {starts,directions,parts}=JSON.parse(result)
+ assert.deepEqual(starts.map(([c,n])=>[c,n]),[['C',0],['A',75],['E',104],['B',134],['D',178],['F',185],['G',190]])
+ assert.equal(starts[3][2],'4–13行 1列')
+ assert.deepEqual(directions,[43,30,19])
+ assert.deepEqual(parts,['刘海','左马尾','右马尾',''])
+})
+
+test('a vertical frame can be split, skipped, reopened, returned to, undone and redone without touching neighbours',()=>{
+ const run=startMint()
+ run('outline()')
+ assert.ok(run('focus.join()==="51,204"&&$("lesson").textContent.includes("竖着拖")'))
+ assert.ok(run('!matchesTarget([52])&&!validTarget([51,205])&&runMiddle(focus)===119'))
+ run('m[119]=1;completeStroke([119],"已拼");paint()')
+ assert.ok(run('focus.join()==="136,204"&&tour.next.join()==="51,102"&&$("notify").textContent.includes("向下接 5 颗")'))
+ run('locate();paint();previousSpot();paint()')
+ assert.ok(run('focus.join()==="136,204"&&tour.next.join()==="51,102"'))
+ run('locate();paint();const stop=snapshot();load(0,stop);paint()')
+ assert.ok(run('tour.first.join()==="136,204"&&focus.join()==="51,102"&&splitFrame.join()==="51,204"'))
+ run('place();$("undo").click();paint()')
+ assert.ok(run('filled[1]===135&&tour.first.join()==="136,204"&&focus.join()==="51,102"'))
+ run('$("redo").click();paint()')
+ assert.ok(run('filled[1]===139&&historyBack.at(-1).ids.join()==="51,68,85,102"'))
+ run('for(let i=0;i<44&&counts[1][sel]>5;i++)place()')
+ assert.ok(run('focus.join()==="136,204"&&tour.only'))
+})
+
+test('vertical clipping and the 5 by 5 detail use rows, and a freehand detour follows the sampled bead',()=>{
+ const run=startMint()
+ run('outline();drawCloseup(null)')
+ assert.ok(run('$("where").textContent==="4–13 行 · 1 列"&&$("cellState").textContent==="待拼 10 颗"'))
+ assert.ok(run('detailIndex(null)===85&&closeupHint(85,focus)==="按 D 拼 10 颗"'))
+ run('pendingZoom=3;$("applyZoom").click();paint();const cropped=focus.slice(),startCount=filled[1]')
+ assert.ok(run('verticalRun(focus)&&runCount(focus)<10&&visiblePart(focus)===focus'))
+ run('place()')
+ assert.ok(run('filled[1]===startCount+runCount(cropped)&&historyBack.at(-1).ids.every(i=>inRun(cropped,i))'))
+ run('pendingZoom=1;$("applyZoom").click();paint();sampleColor(67);paint()')
+ assert.ok(run('focus.join()==="67,220"&&P[sel][0]==="B"&&z===1'))
+ run('chooseTool(2);paint()')
+ assert.ok(run('focus[0]===focus[1]&&focus[0]%17===16&&!validTarget([67,220])'))
+ run('chooseTool(0);paint()')
+ assert.ok(run('focus.join()==="67,220"'))
+})
+
+test('a clipped eye keeps its own second bead before previewing the other eye',()=>{
+ const run=startMint()
+ run('bulk(false);paint();focus=[125,125];updateLesson();paint()')
+ assert.ok(run('tour.next.join()==="142,142"&&tour.reason==="接着拼眼睛"'))
+ run('place()')
+ assert.ok(run('focus.join()==="142,142"&&tour.reason==="另一只眼"'))
+})
+
+test('N visits every unplaced Mint bead exactly once per tour even after clipping, backtracking and reloading',()=>{
+ const run=startMint()
+ run(`pendingZoom=3;$("applyZoom").click();paint()
+  function visit(){
+   const cells=new Set(),left=counts[1][sel]
+   if(!focus){locate();paint()}
+   for(let n=0;n<left;n++){
+    const [i,j]=focus,step=i%w===j%w?w:1,old=focus.join(),next=tour.next.join(),wrap=tour.wrap
+    for(let k=i;k<=j;k+=step){
+     if(cells.has(k)||d[k]!==sel||m[k])throw Error('Bad stop '+k)
+     cells.add(k)
+    }
+    locate();paint()
+    if(focus.join()!==next)throw Error('N missed the preview')
+    if(wrap)return cells.size===left
+    if(n===1){
+     previousSpot();paint()
+     if(focus.join()!==old)throw Error('Lost previous frame')
+     locate();paint()
+     load(0,snapshot());paint()
+     if(focus.join()!==next)throw Error('Lost saved frame')
+    }
+   }
+   return false
+  }`)
+ for(let c=0;c<7;c++){
+  assert.ok(run('visit()'))
+  run('bulk(false);paint()')
+ }
 })
 
 test('the beginner default does not overwrite a chosen zoom or the other artwork',()=>{
