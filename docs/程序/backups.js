@@ -26,17 +26,19 @@ function saveJSON(value,name){
  $('modal').close()
 }
 // The online preview and its original must describe exactly the same boards.
-// A backup may predate additional sizes, but all its colours and layers must
-// still map to exactly the same cells in the current work.
-function compatibleBoards(current,source,allowAddedSizes=false){
+// A backup can predate additional sizes or a colour retouch. Only the
+// installed chart can identify an earlier, position-compatible layer.
+function compatibleBoards(current,source,forRestore=false){
  if(identity(current)!==identity(source))return false
- if(allowAddedSizes&&current.boards.length>source.boards.length){
+ if(forRestore&&current.boards.length>source.boards.length){
   if(current.palette.length<source.palette.length)return false
  }else if(current.palette.length!==source.palette.length||current.boards.length!==source.boards.length)return false
  if(source.palette.some((p,i)=>p[0]!==current.palette[i][0]||p[2].toLowerCase()!==current.palette[i][2].toLowerCase()))return false
  return source.boards.every(board=>{
   const match=current.boards.find(other=>sizeID(other)===sizeID(board))
-  return match&&match.layers.length===board.layers.length&&board.layers.every((v,i)=>v===match.layers[i])
+  if(!match||match.layers.length!==board.layers.length)return false
+  if(forRestore&&board.layers.length===1&&match.retouchedFrom===board.layers[0])return true
+  return board.layers.every((v,i)=>v===match.layers[i])
  })
 }
 function portableData(art){
@@ -174,9 +176,12 @@ function previewRestore(value){
   box.setAttribute('aria-label',name+'，当前 '+fmt(diff.local)+' 颗，备份 '+fmt(diff.saved)+' 颗'+
    (diff.lost?'，本地独有 '+fmt(diff.lost)+' 颗，备份独有 '+fmt(diff.added)+' 颗':''))
   row.append(title,old,next)
-  if(diff.lost){
+  const original=value?.format===backupFormat&&value.art.boards.find(b=>sizeID(b)===size)
+  const recolored=original&&original.layers[0]!==art.boards.find(b=>sizeID(b)===size).layers[0]
+  if(diff.lost||recolored){
    const detail=document.createElement('small')
-   detail.textContent='本地独有 '+fmt(diff.lost)+' 颗 · 备份独有 '+fmt(diff.added)+' 颗'
+   detail.textContent=(diff.lost?'本地独有 '+fmt(diff.lost)+' 颗 · 备份独有 '+fmt(diff.added)+' 颗。':'')+
+    (recolored?'此图已修色。恢复后保留已拼位置，使用新版颜色。':'')
    row.append(detail)
   }
   $('importSizes').append(row)

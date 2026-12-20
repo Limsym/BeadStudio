@@ -583,6 +583,25 @@ test('a new edition opens that exact chart and its painting without counting ano
  assert.equal(opened[2],fine)
 })
 
+test('a retouch replaces the original edition in the digest and keeps both dates in the log',()=>{
+ const articles=articleTree('2026122040'),local=storage()
+ local.setItem(key,'2026122038')
+ const {context,nodes,document,popup}=launch({articles,local,ready:false})
+ const fine={w:160,h:200},hero={title:'北境游侠',boards:[fine]}
+ context.catalog.set('lotr-01-aragorn@1',hero)
+ context.sizeID=b=>b.w+'x'+b.h
+ context.studyBoard=()=>null
+ context.studyButton=(button,art,board)=>{button.chart=board}
+ context.ready=true;context.ART={};document.other=false;document.fire('close')
+ const editions=()=>nodes.releaseList.querySelectorAll('button[data-edition]')
+ assert.equal(editions().length,1)
+ assert.equal(editions()[0].chart,fine)
+ assert.equal(nodes.releaseList.querySelectorAll('button[data-study]').length,0)
+ assert.ok(!nodes.releaseList.children[0].children.some(e=>e.className==='recentArt'))
+ popup.close();nodes.openUpdates.onclick()
+ assert.equal(editions().length,2)
+})
+
 test('one new work keeps its existing buttons without an extra gallery link',()=>{
  const articles=articleTree('2026122016'),local=storage()
  local.setItem(key,'2026122015')
