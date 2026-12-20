@@ -414,6 +414,12 @@ test('the scale fix keeps the most useful unread controls first and never repeat
  }
 })
 
+test('Seaside explains the optional projection and how to follow the guide in full view',()=>{
+ const help=releases.find(([,id])=>id==='2026122012')[2]
+ assert.match(help,/精简图层[\s\S]*13,824[\s\S]*原有进度保留/)
+ assert.match(help,/横排.*竖排.*全图 1×.*<kbd>D<\/kbd>.*<kbd>N<\/kbd>/)
+})
+
 test('the five-minute pattern can start from the summary or the log once the artwork is available',async()=>{
  const articles=articleTree('2026122011')
  for(const hash of ['','#updates']){

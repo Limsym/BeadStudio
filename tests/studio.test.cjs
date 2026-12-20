@@ -7,7 +7,7 @@ const path=require('node:path')
 const {gunzipSync}=require('node:zlib')
 const preview=require('../docs/preview.json')
 const art=JSON.parse(gunzipSync(Buffer.from(Object.values(preview)[0],'base64')))
-const scripts=['board','targets','view','surface','paint','inspection','controls','keyboard','guide','output','library','picture','web','backups','session'].map(name=>
+const scripts=['board','seaside','targets','view','surface','paint','inspection','controls','keyboard','guide','output','library','picture','web','backups','session'].map(name=>
  fs.readFileSync(path.join(__dirname,'../docs/程序',name+'.js'),'utf8').replace(/\nbegin\(\)\s*$/,'')
 ).join('\n;\n')
 
@@ -241,6 +241,88 @@ test('the beginner default does not overwrite a chosen zoom or the other artwork
  assert.ok(run('locateZoom===1.5&&z===1.5'))
  run('selectWork(prior)')
  assert.ok(run('locateZoom===1.5&&localStorage.getItem(zoomKey)==="1.5"'))
+})
+
+test('both Seaside routes cover every swatch once in all 24 layers, leaving the final picture intact',()=>{
+ for(let index=0;index<3;index++){
+  const run=studio(index)
+  run(`const picture=finalGrid.slice(),all=total
+   function checkLayers(){
+    return seasidePlan.slice(1).every((groups,i)=>{
+     const codes=groups.flatMap(group=>group.colors)
+     return groups.every(g=>g.name!=='细节'&&g.colors.length)&&
+      codes.length===new Set(codes).size&&codes.length===nums[i+1].filter(Boolean).length&&
+      P[codes[0]][0]===lessons[i+1][2]
+    })
+   }`)
+  assert.ok(run('checkLayers()&&!coveredMarks&&all>w*h'))
+  run('$("visibleOnly").click()')
+  assert.ok(run('checkLayers()&&total===w*h&&steps.slice(1).every(Boolean)'))
+  assert.ok(run('picture.every((c,i)=>c===topAt(i,8,false)&&layers.slice(1).filter(l=>l[i]!==255).length===1)'))
+  run('setMode(2);const empty=d.indexOf(255)')
+  assert.ok(run('empty>=0&&tileAt(empty,false)===tile.paper'))
+  run('for(let s=1;s<=8;s++){stage(s);bulk(true)}')
+  assert.ok(run('valid(snapshot())&&visibleProgress(ART.boards[index],snapshot())===total&&picture.every((c,i)=>c===topAt(i,8,true))'))
+  run('$("visibleOnly").click()')
+  assert.ok(run('!coveredMarks&&total===all&&filled.reduce((n,v)=>n+v,0)===w*h'))
+ }
+})
+
+test('switching Seaside layers keeps covered work in the backup and can be undone separately from a stroke',()=>{
+ const run=studio()
+ run(`ui=updateWorkbench;pixel=true;locateZoom=1;locate();paint()
+  const covered=layers[2].findIndex(c=>c!==255)
+  m[covered]=1;completeStroke([covered],"已拼");paint()
+  const original=pack()
+  $('visibleOnly').click();paint()
+ `)
+ assert.ok(run('pack()===original&&total===13824&&filled[1]===0&&d[covered]===255&&valid(snapshot())'))
+ run('placeTarget();paint();const after=pack(),saved=portableData(ART)')
+ assert.ok(run('after!==original&&beadCount(snapshot())===filled[1]+1&&visibleProgress(ART.boards[1],snapshot())===filled[1]'))
+ run('$("undo").click();paint()')
+ assert.ok(run('coveredMarks&&pack()===original'))
+ run('$("undo").click();paint()')
+ assert.ok(run('!coveredMarks&&m[covered]&&pack()===original&&total===26866'))
+ run('$("redo").click();paint();$("redo").click();paint()')
+ assert.ok(run('coveredMarks&&pack()===after'))
+ run('load(0);paint()')
+ assert.ok(run('!coveredMarks&&total===11968'))
+ run('load(1,saved.entry.boards["96x144"]);paint()')
+ assert.ok(run('coveredMarks&&pack()===after&&total===13824'))
+ run('$("visibleOnly").click();paint()')
+ assert.ok(run('!coveredMarks&&m[covered]&&pack()===after'))
+})
+
+test('switching Seaside layers keeps a zoomed blank blueprint and its parked camera',()=>{
+ const run=studio()
+ run(`stage(3);zoom(2,165,225);paint();const view=JSON.stringify(camera())
+  $('visibleOnly').click();paint()`)
+ assert.ok(run('mode===2&&z>1&&view===JSON.stringify(camera())&&coveredMarks'))
+ run('switchTo(1);$("visibleOnly").click();switchTo(2);paint()')
+ assert.ok(run('mode===2&&view===JSON.stringify(camera())&&!coveredMarks'))
+})
+
+test('small-scale Seaside station pillars stay vertical through skip, return, reload, split and undo',()=>{
+ const run=guidedStudio(2)
+ run(`stage(2,true);updateLesson();paint()
+  for(let n=0;n<200&&(!verticalRun(focus)||runCount(focus)<30);n++){
+   press('n');updateLesson();paint()
+  }
+  const post=focus,expected=tour.next.join(),old=pack(),mid=runMiddle(post)
+ `)
+ assert.ok(run('verticalRun(post)&&runCount(post)>=30&&scale<2&&z===1'))
+ run('press("n");updateLesson();paint()')
+ assert.ok(run('focus.join()===expected&&pack()===old'))
+ run('press("N",{shiftKey:true});updateLesson();paint()')
+ assert.ok(run('focus.join()===post.join()&&tour.next.join()===expected'))
+ run('load(index,snapshot());updateLesson();paint()')
+ assert.ok(run('focus.join()===post.join()&&tour.next.join()===expected'))
+ run('m[mid]=1;completeStroke([mid],"已拼");updateLesson();paint()')
+ assert.ok(run('containsRun(post,focus)&&containsRun(post,tour.next)&&runCount(focus)+runCount(tour.next)+1===runCount(post)'))
+ run('press("d");updateLesson();paint();press("d");updateLesson();paint()')
+ assert.ok(run('filled[2]===runCount(post)&&m.every((v,i)=>!!v===inRun(post,i))'))
+ run('for(let i=0;i<3;i++){rewind(historyBack,forward);updateLesson();paint()}')
+ assert.ok(run('focus.join()===post.join()&&pack()===old&&tour.next.join()===expected'))
 })
 
 test('startup builds the correct selected swatch and contrast labels',()=>{
@@ -1651,17 +1733,18 @@ test('switching swatches on the same frame as a zoom uses the new view and the s
     sampleColor(i);paint()
     zoom(5,L+(i%w+.5)*scale,T+(Math.floor(i/w)+.5)*scale)
    }
-   const eye=45*w+47,sky=19*w+25
+   // In the illustrated route E6 follows E2 and C6 leads into B6.
+   const eye=66*w+59,sky=20*w+100
    magnify(eye);paint()
    press('0')
   `)
   if(when==='painted')run('paint()')
   run('press("[");paint()')
-  assert.ok(run('z===1&&P[sel][0]==="E2"&&focus[0]===39*w+34&&palettePoint()===eye'),when)
+  assert.ok(run('z===1&&P[sel][0]==="E2"&&focus[0]===69*w+57&&palettePoint()===eye'),when)
   run('stage(1);paint();magnify(sky)')
   if(when==='painted')run('paint()')
   run('press("]");paint()')
-  assert.ok(run('palettePoint()===sky&&P[sel][0]==="B1"&&outsideTarget[0]===144*w'),when)
+  assert.ok(run('palettePoint()===sky&&P[sel][0]==="B6"&&outsideTarget[0]===147*w+95'),when)
   assert.ok(run('z===5&&!filled.some(Boolean)&&!historyBack.length'))
  }
 })

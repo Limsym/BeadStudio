@@ -166,7 +166,7 @@ function boardNote(text){
 }
 let layers,marks,total,finalGrid,colorCount
 function pack(){
- const n=w*h,bits=new Uint8Array(n*Math.ceil(N/8))
+ const n=w*h,bits=coveredMarks?coveredMarks.slice():new Uint8Array(n*Math.ceil(N/8))
  for(let k=1;k<=N;k++)marks[k].forEach((v,i)=>{if(v)bits[i+((k-1)>>3)*n]|=1<<((k-1)%8)})
  return encode(bits)
 }
@@ -198,7 +198,7 @@ function convert(a){
 }
 function selectLayer(s){st=s;d=layers[s];m=marks[s];o=d.map(c=>c===255?0:s);clearTarget()}
 function topAt(i,k,placed){for(let j=k;j>0;j--)if(layers[j][i]!==255&&(!placed||marks[j][i]))return layers[j][i];return 255}
-function load(index,custom){
+function load(index,custom,keepHistory=false){
  setExpanded(false)
  clearNote()
  spotlight=false
@@ -208,18 +208,27 @@ function load(index,custom){
  finalGrid=new Uint8Array(w*h)
  for(let i=0;i<finalGrid.length;i++)finalGrid[i]=topAt(i,N,false)
  colorCount=new Set(finalGrid).size
- let a=custom||snapshots[key]
- if(a){
- let bits=decode(a.placed)
- for(let s=1;s<=N;s++)marks[s].forEach((_,i)=>marks[s][i]=bits[i+((s-1)>>3)*w*h]>>((s-1)%8)&1)
+ const a=custom||snapshots[key],bits=a&&decode(a.placed)
+ coveredMarks=seasideBoard()&&a?.workspace?.visibleOnly===true?projectSeaside(bits):null
+ if(bits){
+ for(let s=1;s<=N;s++)marks[s].forEach((_,i)=>marks[s][i]=layers[s][i]===255?0:bits[i+((s-1)>>3)*w*h]>>((s-1)%8)&1)
  }
  sizeMap()
  bounds(false)
  $('colors').scrollTop=0
- selectLayer(a?a.stage:1);historyBack=[];forward=[];hover=-1;sel=-1;mode=marks.some(q=>q&&q.some(Boolean))||a?.workspace?.painting===true?3:1;tool=0;solo=false;guide=true
+ selectLayer(a?a.stage:1)
+ if(!keepHistory){historyBack=[];forward=[]}
+ hover=-1;sel=-1;mode=marks.some(q=>q&&q.some(Boolean))||a?.workspace?.painting===true?3:1;tool=0;solo=false;guide=true
  nums=Array.from({length:N+1},()=>P.map(()=>0));steps=nums.map(()=>0)
  for(let s=1;s<=N;s++)layers[s].forEach(c=>{if(c!==255){nums[s][c]++;steps[s]++}})
+ seasidePlan=seasideBoard()?nums.map((_,s)=>s&&seasideGroups(s)):null
  total=steps.reduce((a,b)=>a+b)
+ const trim=$('visibleOnly')
+ trim.hidden=!seasidePlan
+ trim.classList.toggle('on',!!coveredMarks)
+ trim.setAttribute('aria-pressed',!!coveredMarks)
+ trim.title=coveredMarks?'恢复叠画，保留已拼进度':'只拼成品露出的格子，少拼 '+fmt(total-w*h)+' 颗。可随时切回。'
+ $('foot').textContent=coveredMarks?'每格只拼一次。空白处会由后面的图层补齐。':'逐层叠画，选中前层会隐藏后续层。'
  $('layers').replaceChildren()
  for(let s=1;s<=N;s++){
  let btn=document.createElement('button');btn.className='layer';btn.innerHTML='<i>'+pad(s)+'</i><canvas></canvas><div><b></b><small></small></div><em></em>'
@@ -231,10 +240,12 @@ function load(index,custom){
  }
  recalc();pick();guide=filled[st]!==steps[st]
  restoreWorkspace(a?.workspace)
- save();ui();revealInList($('layers'),$('layers').children[st-1])
+ if(!keepHistory)save()
+ ui();revealInList($('layers'),$('layers').children[st-1])
 }
 function recalc(){counts=nums.map(q=>q.slice());filled=steps.map(()=>0);for(let s=1;s<=N;s++)marks[s].forEach((v,i)=>{if(v){counts[s][layers[s][i]]--;filled[s]++}})}
 function order(){
+ if(seasidePlan)return seasidePlan[st].flatMap(group=>group.colors)
  if(mintBoard())return mintSteps.map(([code])=>P.findIndex(c=>c[0]===code)).filter(i=>nums[st][i])
  const first=P.findIndex(q=>q[0]===lessons[st][2])
  return P.map((_,i)=>i).filter(i=>nums[st][i]).sort((a,b)=>(b===first)-(a===first)||nums[st][b]-nums[st][a])
@@ -310,6 +321,7 @@ function updatePalette(){
    b.className='sw'
    b.dataset.color=c
    b.title='#'+P[c][2].toUpperCase()+' · 本层共 '+fmt(nums[st][c])+' 颗'
+   if(seasidePlan)b.title=seasidePlan[st].find(group=>group.colors.includes(c)).name+' · '+b.title
    const code=document.createElement('b'),name=document.createElement('span')
    code.textContent=P[c][0];name.textContent=P[c][1];name.className='colorName'
    b.append(a,code,name,document.createElement('small'))
@@ -394,8 +406,14 @@ function ui(){
   $(id).setAttribute('aria-pressed',on)
  }
  $('hide').textContent=guide?'隐藏提示':'显示提示'
+ const sea=seaStep()
  for(let s=1;s<=N;s++){
   let e=$('layers').children[s-1]
+  if(seasidePlan){
+   const text=e.querySelector('div')
+   if(sea&&s===st)text.dataset.subject=sea.label+' '+sea.name
+   else delete text.dataset.subject
+  }
   e.querySelector('small').textContent=fmt(filled[s])+' / '+fmt(steps[s])
   e.lastChild.textContent=filled[s]===steps[s]?'✓':''
   e.style.setProperty('--progress',100*filled[s]/steps[s]+'%')
@@ -408,6 +426,11 @@ function ui(){
  const color=P[sel][0]+' '+P[sel][1]
  $('expand').hidden=mode!==3
  $('focusLayer').textContent=step>=0?(step+1)+'/7 · '+mintSteps[step][1]:pad(st)+' · '+lessons[st][0]
+ if(sea){
+  $('number').textContent='第 '+st+' 层 · 推荐 '+sea.label
+  $('title').textContent=sea.name
+  $('focusLayer').textContent=pad(st)+' · '+sea.name+' '+sea.label
+ }
  if(mintBoard()){
   const layer=$('layers').children[0]
   layer.querySelector('b').textContent=step>=0?'推荐 '+(step+1)+'/7 · '+mintSteps[step][1]:lessons[st][0]
@@ -435,11 +458,16 @@ function ui(){
 }
 function updateLesson(remaining=steps[st]-filled[st],color=P[sel][0]+' '+P[sel][1]){
  let lesson=lessons[st][1]
+ if(coveredMarks&&st===1)lesson='先铺晚霞，再拼海面。站台和人物的位置留白，后面的图层会补齐。'
  if(mode===3&&focus&&tool<=2&&guide){
   let [f,j]=focus,x=f%w+1,y=Math.floor(f/w)+1
   if(tool===2){
    const area=regionAt(f)
    if(area)lesson='点绿框可填入相连的 '+fmt(area.ids.length)+' 颗 '+color+'。按 N 找下一块。'
+  }
+  else if(seaStep()){
+   const n=runCount(focus),drag=verticalRun(focus)?'竖拖':'横拖'
+   lesson=runPosition(focus,true)+' · '+color+'。'+(n===1?'点框内这一颗。':drag+'或按 D 拼 '+n+' 颗。')
   }
   else if(mintBoard()&&tool===0){
    const n=runCount(focus),drag=verticalRun(focus)?'竖着拖':'横着拖'

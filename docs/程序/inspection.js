@@ -357,7 +357,7 @@ function tickLayout(left,right,y,near,avoid,preview,underPointer,halfHeight){
 function drawTargetTicks(g,next,preview){
  const [i,j]=preview||focus,s=scale,row=Math.floor(i/w),pointer=preview?-1:hover
  const run=preview||focus,halfHeight=runRows(run)*s/2
- if(runCount(run)*s>44||inRun(run,pointer))return
+ if(inRun(run,pointer)||runCount(run)*s>44&&!(verticalRun(run)&&s<5))return
  const left=L+i%w*s,right=L+(j%w+1)*s,y=T+row*s+halfHeight
  const mx=L+(pointer%w+.5)*s,my=T+(Math.floor(pointer/w)+.5)*s,margin=s/2+2
  function underPointer(sign,vertical,gap,size){

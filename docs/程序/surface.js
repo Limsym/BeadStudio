@@ -7,7 +7,8 @@ function tileAt(i,guiding){
  const c=d[i]
  if(mode===2){
   if(c!==255)return (chartChecked(i)?tile.checked:tile.chart)+c
-  return solo?tile.paper:tile.ghost+topAt(i,st-1,false)
+  const lower=solo?255:topAt(i,st-1,false)
+  return lower===255?tile.paper:tile.ghost+lower
  }
  if(m[i])return tile.placed+c
  if(guide&&c!==255)return (tool===0&&c!==sel?tile.muted:tile.hint)+c

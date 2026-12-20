@@ -180,6 +180,12 @@ function paint(){
   // when a row is just two CSS pixels tall.
   const line=Math.min(2,S*.45),pad=Math.min(1,S*.45-line)
   outlineTarget(g,u-pad,v-pad,runCols(focus)*S+2*pad,runRows(focus)*S+2*pad,line)
+  // At one or two pixels per bead a hollow outline can disappear into
+  // the artwork. Fill its centre without extending into adjacent cells.
+  if(S<3&&tool===0&&seasideBoard()){
+   g.fillStyle=spotlight?'#ffcf43':'#005a48'
+   g.fillRect(u,v,runCols(focus)*S,runRows(focus)*S)
+  }
  }
  if(a){
  let left=Math.max(0,L-a),top=Math.max(0,T-a)

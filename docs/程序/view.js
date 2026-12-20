@@ -135,7 +135,7 @@ function setMode(next){
 // Extra fields are optional, so an older progress file still opens at full view.
 function workspace(){
  const view=drawingView?.camera||camera()
- return {view,painting:mode===3,detail:drawingView?drawingView.detail:detailView,sel,tool,guide,solo,
+ return {view,painting:mode===3,detail:drawingView?drawingView.detail:detailView,sel,tool,guide,solo,visibleOnly:coveredMarks?true:undefined,
   focus,outside:outsideTarget||undefined,split:splitFrame||undefined,spotlight:spotlight||undefined,route:savedRoute()}
 }
 function restoreWorkspace(state){
