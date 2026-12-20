@@ -454,6 +454,34 @@ test('the five-minute pattern can start from the summary or the log once the art
  }
 })
 
+test('a collection link waits for published charts and never consumes unread updates or selects a chart',async()=>{
+ for(const [hash,num] of [['#lotr',''],['#lotr-02','02']]){
+  const p=launch({hash,ready:false}),{context,document,nodes}=p
+  const opened=[]
+  let resolve
+  context.studyBoard=a=>a?.study
+  context.openShelf=(...args)=>opened.push(args)
+  context.webRemainder=new Promise(r=>{resolve=r})
+  context.ready=true;context.ART={id:'local'}
+  document.other=false;document.fire('close')
+  assert.equal(p.opens(),0)
+  assert.equal(opened.length,0)
+  context.catalog.set('lotr-02-rivendell@1',{study:true})
+  const pending=context.webRemainder
+  context.webRemainder=null
+  resolve();await pending
+  assert.deepEqual(opened,[['middleWorks',num]])
+  assert.equal(context.ART.id,'local')
+  assert.equal(p.history.replaced,'/BeadStudio/?keep=1')
+  document.fire('close')
+  assert.equal(p.opens(),0)
+  assert.ok(nodes.openUpdates.classList.contains('unread'))
+  assert.equal(p.window.localStorage.getItem(key),null)
+  nodes.openUpdates.onclick()
+  assert.equal(p.window.localStorage.getItem(key),current)
+ }
+})
+
 test('Middle-earth releases share one digest item and open the right study from the full log too',async()=>{
  const articles=articleTree(releases.find(([,id,body])=>body.includes('data-study='))[1])
  const {context,nodes,document,popup}=launch({articles,ready:false})

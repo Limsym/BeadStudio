@@ -132,6 +132,30 @@ function studyButton(button,art,study,dialog){
  button.replaceChildren(icon,(dialog===$('updates')?(num?'打开':'拼'):'')+label)
  button.onclick=()=>{dialog.close();openGuided(art,study)}
 }
+// One illustration and its small study count as one work. Changing the
+// filter never selects a chart or writes a save.
+const shelfGroups={allWorks:'全部',middleWorks:'指环王',startedWorks:'有进度'}
+let shelfGroup='allWorks'
+function filterShelf(id=shelfGroup){
+ const list=$('catalog'),cards=[...list.children]
+ const works=cards.filter(card=>card.dataset.work)
+ const includes=(card,group)=>group==='allWorks'||(group==='middleWorks'?card.dataset.number:card.dataset.started)
+ const amounts={}
+ for(const key of Object.keys(shelfGroups))amounts[key]=works.filter(card=>includes(card,key)).length
+ shelfGroup=amounts[id]?id:'allWorks'
+ $('shelfGroups').hidden=!amounts.middleWorks&&(!amounts.startedWorks||amounts.startedWorks===works.length)
+ for(const [key,label] of Object.entries(shelfGroups)){
+  const button=$(key)
+  button.hidden=!amounts[key]
+  button.textContent=label+' '+amounts[key]
+  button.setAttribute('aria-pressed',key===shelfGroup)
+ }
+ for(const card of works)card.hidden=!includes(card,shelfGroup)
+}
+for(const id of Object.keys(shelfGroups))$(id).onclick=()=>{
+ filterShelf(id)
+ $('catalog').scrollTop=0
+}
 function tiles(){
  let list=$('catalog');list.replaceChildren()
  $('dismiss').hidden=!ART
@@ -140,20 +164,22 @@ function tiles(){
  let card=document.createElement('button'),cover=new Image(),title=document.createElement('b'),by=document.createElement('small'),info=document.createElement('small')
  const study=studyBoard(a)
  card.className='artCard'+(id===workID&&(!study||key!==sizeID(study))?' current':'')
- cover.src=a.reference;title.textContent=a.title;by.textContent=(a.series||'我的图片')+' · '+a.lessons.length+' 层'
+ cover.alt='';cover.src=a.reference;title.textContent=a.title;by.textContent=(a.series||'我的图片')+' · '+a.lessons.length+' 层'
  if(id===mintID){
   card.classList.add('starter')
   by.textContent='初音未来 · 约 5 分钟'
   title.textContent='薄荷糖 · 入门'
  }
  const e=book.works[id],b=(!study&&a.boards.find(b=>sizeID(b)===e?.current))||a.boards[a.defaultSize]
- let progress=study?fmt(b.w*b.h)+' 颗':'未开始'
+ let started=e&&Object.entries(e.boards).some(([size,snapshot])=>size!==sizeID(b)&&beadCount(snapshot)>0)
+ let progress=study?fmt(b.w*b.h)+' 颗':started?'其他尺寸有进度':'未开始'
  const saved=e?.boards[sizeID(b)]
  if(saved){
  const trim=id==='miku-seaside@1'&&saved.workspace?.visibleOnly===true
  const num=trim?visibleProgress(b,saved):beadCount(saved)
  const sum=trim?b.w*b.h:b.layers.reduce((n,s)=>n+decode(s).filter(q=>q!==255).length,0)
- if(num)progress=progressText(num,sum)
+ if(num){progress=progressText(num,sum);started=true}
+ else if(trim&&beadCount(saved)){progress='叠画有进度';started=true}
  if(trim)progress='精简 · '+progress
  }
  info.textContent=b.w+' × '+b.h+'　'+progress+(id===workID&&key===sizeID(b)?' · 当前':'')
@@ -167,15 +193,31 @@ function tiles(){
  if(study){
   const pair=document.createElement('div'),start=document.createElement('button')
   pair.className='collectionPair'
+  pair.dataset.number=collectionNumber(a)
   by.textContent=a.series+' '+collectionNumber(a)+' · 插画'
   start.className='study'
   studyButton(start,a,study,$('shelf'))
   pair.append(card,start)
   list.append(pair)
  }else list.append(card)
+ list.lastChild.dataset.work=id
+ if(started)list.lastChild.dataset.started='1'
+ }
+ filterShelf()
+}
+function openShelf(group='allWorks',number){
+ if(!ready||op||touches.size||navigating!==null)return
+ resetShelf();shelfGroup=group;tiles()
+ $('shelf').showModal()
+ const list=$('catalog')
+ list.scrollTop=0
+ const entry=[...list.children].find(card=>!card.hidden&&(number?card.dataset.number===number:card.dataset.work===workID))
+ if(entry){
+  if(number)entry.firstChild.focus?.({preventScroll:true})
+  entry.scrollIntoView?.({block:'nearest'})
  }
 }
-$('library').onclick=()=>{if(!ready||op||touches.size)return;resetShelf();tiles();$('shelf').showModal()}
+$('library').onclick=()=>openShelf()
 $('shelf').onclose=()=>{if(!$('shelf').open)resetShelf()}
 $('shelf').oncancel=e=>{
  if(!$('maker').hidden&&!$('cancelPic').disabled){e.preventDefault();$('cancelPic').click()}

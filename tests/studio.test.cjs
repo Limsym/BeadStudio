@@ -166,6 +166,29 @@ test('choosing a small portrait, its full illustration and the same portrait res
  run('selectWork(prior)')
  assert.ok(run('!recipe&&locateZoom===2&&seasideBoard()'))
 })
+test('a series link filters the shelf without changing the live board, including a small study in progress',()=>{
+ const run=studio()
+ const valley=require('../docs/作品/指环王-02-瑞文戴尔.bead.json')
+ run(`
+  loading=false;pixel=true;ui=updateWorkbench
+  const other=ART,hero=${JSON.stringify(ranger)},valley=${JSON.stringify(valley)}
+  catalog.set(identity(hero),hero);catalog.set(identity(valley),valley)
+  const selected=()=>$("catalog").children.filter(card=>!card.hidden).map(c=>c.dataset.work).join()
+  const initial=encodeBook()
+  openShelf('middleWorks','02')
+ `)
+ assert.ok(run('$("shelf").open&&selected()===[identity(hero),identity(valley)].join()&&$("middleWorks").textContent==="指环王 2"'))
+ assert.ok(run('encodeBook()===initial&&ART===other&&$("startedWorks").hidden'))
+ run('$("catalog").children[2].children[1].click();paint();placeTarget();paint()')
+ assert.ok(run('ART===valley&&w===16&&filled[1]===5'))
+ run('const marked=pack(),frame=focus.join();$("library").click();$("startedWorks").click()')
+ assert.equal(run('selected()'),run('identity(valley)'))
+ run('$("allWorks").click()')
+ assert.equal(run('selected()'),run('[identity(other),identity(hero),identity(valley)].join()'))
+ assert.ok(run('pack()===marked&&focus.join()===frame'))
+ run('$("middleWorks").click();catalog.delete(identity(hero));tiles()')
+ assert.ok(run('shelfGroup==="middleWorks"&&selected()===identity(valley)'))
+})
 test('a finger can finish the illustrated cloak at full view without a tap-to-zoom detour',()=>{
  const run=studio()
  run(`loading=false;pixel=true;ui=updateWorkbench;boardInput='touch'
@@ -204,6 +227,20 @@ test('every guided study finishes at full view, following the preview and the co
   })(${JSON.stringify(art)})`)
   assert.equal(steps,art.boards[1].route.map(r=>r[0]).join())
  }
+})
+test('the Rivendell waterfall takes two full drops and the ranger’s blade stays in one piece',()=>{
+ const run=studio()
+ const valley=require('../docs/作品/指环王-02-瑞文戴尔.bead.json')
+ run(`loading=false;pixel=true;ui=updateWorkbench
+  const valley=${JSON.stringify(valley)},hero=${JSON.stringify(ranger)}
+  openGuided(valley,studyBoard(valley));paint()
+  for(let i=0;i<4;i++){bulk(false);paint()}
+ `)
+ assert.ok(run('P[sel][0]==="F"&&focus.join()==="99,147"&&tour.next.join()==="100,148"'))
+ run('locate();paint();previousSpot();paint();placeTarget();paint()')
+ assert.ok(run('focus.join()==="100,148"&&m[99]&&m[147]&&!m[100]&&!m[148]'))
+ run('openGuided(hero,studyBoard(hero));paint();for(let i=0;i<4;i++){bulk(false);paint()}')
+ assert.ok(run('P[sel][0]==="H"&&verticalRun(focus)&&runCount(focus)===11'))
 })
 test('a malformed optional route falls back to regular single-layer controls without losing colours',()=>{
  const run=studio()

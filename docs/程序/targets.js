@@ -162,16 +162,20 @@ function compactRuns(rows){
  for(const [a,b] of rows)for(let i=a;i<=b;i++){
   if(mask[i-w]||!mask[i+w])continue
   const x=i%w
+  // Two adjacent columns may only pay off together. Keep both ends
+  // aligned so an overhanging crossbar (e.g. a sword) stays intact.
+  let paired=x<w-1&&!mask[i-w+1]
   let end=i,cuts=0,area=0
   for(let j=i;mask[j];j+=w){
    if(x&&mask[j-1]===1)cuts++
    if(x<w-1&&mask[j+1]===1)cuts++
+   if(widths[j]!==2||mask[j+1]!==1)paired=false
    area+=widths[j]
    end=j
   }
   const n=(end-i)/w+1
   const narrow=n>=5&&n>2*area/n&&cuts<=n+1
-  if(n-1>cuts||narrow){
+  if(n-1>cuts||narrow||paired&&n>=3&&!mask[end+w+1]){
    markRun(mask,[i,end],2)
    runs.push([i,end])
   }

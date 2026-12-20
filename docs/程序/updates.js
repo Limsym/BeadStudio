@@ -6,7 +6,8 @@
  if(!latest){button.hidden=true;return}
  const key='BeadStudio:lastSeenRelease'
  const stores=['localStorage','sessionStorage']
- let shown=false,direct=location.hash==='#updates',archive=null
+ const destination=()=>/^#(?:updates|lotr(?:-\d{2})?)$/.test(location.hash)?location.hash:''
+ let shown=false,direct=destination(),archive=null
 
  function lastSeen(){
   let newest=''
@@ -126,7 +127,23 @@
  function onReady(){
   if((shown&&!direct)||!ready||!ART||document.hidden)return
   if(document.querySelector('dialog[open]')&&!dialog.open)return
-  if(direct){show(false);return}
+  if(direct==='#updates'){show(false);return}
+  if(direct){
+   // A link opens the shelf, leaving the previous chart and unread tips
+   // untouched. A local work may have restored before the catalogue.
+   if(dialog.open||op||touches.size||navigating!==null)return
+   if(lastSeen()<latest)button.classList.add('unread')
+   if($('disk').dataset.state==='bad')return
+   if(webRemainder&&![...catalog.values()].some(studyBoard)){
+    const target=direct
+    webRemainder.then(()=>{if(target===direct)onReady()})
+    return
+   }
+   openShelf('middleWorks',direct.slice(6))
+   direct='';shown=true
+   try{history.replaceState(history.state,'',location.pathname+location.search)}catch{}
+   return
+  }
   if(lastSeen()>=latest){shown=true;return}
   if($('disk').dataset.state==='bad'){
    // Don't cover a warning about unsaved work.
@@ -137,6 +154,6 @@
  }
  document.addEventListener('close',onReady,true)
  document.addEventListener('visibilitychange',onReady)
- window.addEventListener('hashchange',()=>{direct=location.hash==='#updates';onReady()})
+ window.addEventListener('hashchange',()=>{direct=destination();onReady()})
  onReady()
 })()
