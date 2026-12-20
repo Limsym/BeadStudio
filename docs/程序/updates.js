@@ -126,6 +126,22 @@
    if(mint.hidden&&webRemainder)webRemainder.then(refresh)
    mint.onclick=()=>{dialog.close();openMint()}
   }
+  // Additional charts belong to existing works. Keep them out of the
+  // new-work count and hide their actions in older offline collections.
+  for(const start of list.querySelectorAll('button[data-edition]')){
+   const print=start.parentElement.querySelector('.seeSeries')
+   const refresh=()=>{
+    const art=catalog.get(start.dataset.edition)
+    const board=art?.boards.find(b=>sizeID(b)===start.dataset.size)
+    start.hidden=print.hidden=!board
+    if(!board)return
+    studyButton(start,art,board,dialog)
+    print.setAttribute('aria-label','查看《'+art.title+'》原画')
+    print.onclick=()=>viewPrint(art)
+   }
+   refresh()
+   if(start.hidden&&webRemainder)webRemainder.then(refresh)
+  }
   for(const start of list.querySelectorAll('button[data-study]')){
    const more=start.parentElement?.querySelector('.seeSeries')
    const refresh=()=>{

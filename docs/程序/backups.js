@@ -25,11 +25,17 @@ function saveJSON(value,name){
  download(new Blob([JSON.stringify(value)],{type:'application/json'}),name+'.json')
  $('modal').close()
 }
-function compatibleBoards(a,b){
- if(identity(a)!==identity(b)||a.palette.length!==b.palette.length||a.boards.length!==b.boards.length)return false
- if(a.palette.some((p,i)=>p[0]!==b.palette[i][0]||p[2].toLowerCase()!==b.palette[i][2].toLowerCase()))return false
- return a.boards.every(board=>{
-  const match=b.boards.find(other=>sizeID(other)===sizeID(board))
+// The online preview and its original must describe exactly the same boards.
+// A backup may predate additional sizes, but all its colours and layers must
+// still map to exactly the same cells in the current work.
+function compatibleBoards(current,source,allowAddedSizes=false){
+ if(identity(current)!==identity(source))return false
+ if(allowAddedSizes&&current.boards.length>source.boards.length){
+  if(current.palette.length<source.palette.length)return false
+ }else if(current.palette.length!==source.palette.length||current.boards.length!==source.boards.length)return false
+ if(source.palette.some((p,i)=>p[0]!==current.palette[i][0]||p[2].toLowerCase()!==current.palette[i][2].toLowerCase()))return false
+ return source.boards.every(board=>{
+  const match=current.boards.find(other=>sizeID(other)===sizeID(board))
   return match&&match.layers.length===board.layers.length&&board.layers.every((v,i)=>v===match.layers[i])
  })
 }
@@ -77,9 +83,10 @@ function restorePlan(value){
  if(value?.format===backupFormat){
   const incoming=verifyArt(value.art)
   const existing=catalog.get(identity(incoming))
-  if(existing&&!compatibleBoards(existing,incoming))throw Error('编号相同但图纸不同。')
+  if(existing&&!compatibleBoards(existing,incoming,true))throw Error('编号相同但图纸不同。')
   art=existing||incoming
   entry=value.entry
+  if(art.boards.length>incoming.boards.length)verifyEntry(incoming,entry)
  }else if(ART?.legacy?.book&&value?.format===ART.legacy.book){
   const entries=value.boards.map(convert)
   const current=entries.find(v=>parseInt(v.size)===value.current)||entries[0]

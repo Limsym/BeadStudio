@@ -74,10 +74,12 @@ function articleTree(start){
     const topic=attrs.match(/data-topic="([^"]+)"/)?.[1]
     const priority=attrs.match(/data-priority="([^"]+)"/)?.[1]
     const study=body.match(/data-study="([^"]+)"/)?.[1]
+    const edition=body.match(/data-edition="([^"]+)"/)?.[1]
+    const size=body.match(/data-size="([^"]+)"/)?.[1]
     const studyButton=()=>{
-     if(!study)return null
+     if(!study&&!edition)return null
      const more=body.includes('class="seeSeries"')?{hidden:true,setAttribute(){},replaceChildren(icon,label){this.icon=icon;this.label=label}}:null
-     return {dataset:{study},hidden:true,closest:()=>article,parentElement:{querySelector:q=>q==='.seeSeries'?more:null},more}
+     return {dataset:{study,edition,size},hidden:true,closest:()=>article,parentElement:{querySelector:q=>q==='.seeSeries'?more:null},more}
     }
     items.push({keep,study:studyButton(),dataset:{brief:keep?'keep':'',topic,priority},parentElement,closest:()=>article,
      cloneNode:()=>({body,study:studyButton(),practice:body.includes('id="tryPractice"')?{}:null,fish:body.includes('id="tryFish"')?{}:null,
@@ -109,7 +111,10 @@ function launch({release=current,local=storage(),session=storage(),ready=true,ha
  list.querySelector=()=>articles[0]||{dataset:{release},querySelectorAll:()=>[]}
  list.querySelectorAll=selector=>{
   if(selector==='article+article li[data-brief="keep"]')return articles.slice(1).flatMap(a=>a.items.filter(i=>i.keep))
-  if(selector==='button[data-study]')return list.children.flatMap(a=>a.items||a.children.flatMap(g=>g.children||[])).map(i=>i.study).filter(Boolean)
+  if(selector==='button[data-study]'||selector==='button[data-edition]'){
+   const field=selector==='button[data-study]'?'study':'edition'
+   return list.children.flatMap(a=>a.items||a.children.flatMap(g=>g.children||[])).map(i=>i.study).filter(b=>b?.dataset[field])
+  }
   return []
  }
  list.replaceChildren=(...children)=>{
@@ -545,6 +550,37 @@ test('the size-search release lists all unread designs once without displacing t
  assert.ok(!launch({articles,local:window.localStorage}).popup.open)
  nodes.openUpdates.onclick()
  assert.deepEqual(nodes.releaseList.children,articles)
+})
+
+test('a new edition opens that exact chart and its painting without counting another work',async()=>{
+ const articles=articleTree('2026122039'),local=storage()
+ local.setItem(key,'2026122038')
+ const {context,nodes,document,popup}=launch({articles,local,ready:false})
+ const hero={id:'lotr-01-aragorn',title:'阿拉贡',boards:[{w:48,h:60},{w:16,h:16}]}
+ const fine={w:160,h:200},opened=[]
+ context.catalog.set(hero.id+'@1',hero)
+ context.studyBoard=art=>art?.boards[1]
+ context.chartThumbnail=(art,board)=>board
+ context.sizeID=b=>b.w+'x'+b.h
+ context.studyButton=(button,art,board,dialog)=>button.onclick=()=>{dialog.close();opened.push(board)}
+ context.viewPrint=art=>opened.push(art)
+ let resolve
+ context.webRemainder=new Promise(r=>{resolve=r})
+ context.ready=true;context.ART={};document.other=false;document.fire('close')
+ const editions=()=>nodes.releaseList.querySelectorAll('button[data-edition]')
+ const [start]=editions()
+ assert.ok(start.hidden&&start.more.hidden)
+ assert.equal(nodes.releaseList.querySelectorAll('button[data-study]').length,0)
+ hero.boards.push(fine);resolve();await context.webRemainder
+ assert.ok(!start.hidden&&!start.more.hidden)
+ start.more.onclick()
+ assert.ok(popup.open&&opened[0]===hero)
+ start.onclick()
+ assert.ok(!popup.open&&opened[1]===fine)
+ nodes.openUpdates.onclick()
+ assert.notEqual(editions()[0],start)
+ editions()[0].onclick()
+ assert.equal(opened[2],fine)
 })
 
 test('one new work keeps its existing buttons without an extra gallery link',()=>{
