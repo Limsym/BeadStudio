@@ -85,6 +85,17 @@
   if(practice)practice.onclick=()=>{dialog.close();$('help').click()}
   const fish=$('tryFish')
   if(fish)fish.onclick=()=>{dialog.close();$('help').click();$('tryColors').click()}
+  const mint=$('tryMint')
+  if(mint){
+   const refresh=()=>{
+    const art=catalog.get(mintID)
+    mint.hidden=!art
+    if(art)mint.querySelector('img').src=art.reference
+   }
+   refresh()
+   if(mint.hidden&&webRemainder)webRemainder.then(refresh)
+   mint.onclick=()=>{dialog.close();openMint()}
+  }
   if(!dialog.open)dialog.showModal()
   list.scrollTop=0
   $('updatesTitle').focus({preventScroll:true})

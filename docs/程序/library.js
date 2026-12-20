@@ -97,6 +97,13 @@ async function storeArtwork(a){
  }
  catalog.set(id,a)
 }
+function openMint(){
+ const art=catalog.get(mintID)
+ if(!art)return
+ if(workID!==mintID)selectWork(art)
+ // A returning maker should keep the precise frame they left on screen.
+ if(mode===1&&!filled[st])locate()
+}
 function tiles(){
  let list=$('catalog');list.replaceChildren()
  $('dismiss').hidden=!ART
@@ -105,6 +112,11 @@ function tiles(){
  let card=document.createElement('button'),cover=new Image(),title=document.createElement('b'),by=document.createElement('small'),info=document.createElement('small')
  card.className='artCard'+(id===workID?' current':'')
  cover.src=a.reference;title.textContent=a.title;by.textContent=(a.series||'我的图片')+' · '+a.lessons.length+' 层'
+ if(id===mintID){
+  card.classList.add('starter')
+  by.textContent='初音未来 · 约 5 分钟'
+  title.textContent='薄荷糖 · 入门'
+ }
  let e=book.works[id],b=a.boards.find(b=>sizeID(b)===e?.current)||a.boards[a.defaultSize]
  let progress='未开始'
  if(e){
@@ -112,7 +124,13 @@ function tiles(){
  if(num)progress=(num<sum/1000?'<0.1':Math.floor(1000*num/sum)/10)+'%'
  }
  info.textContent=b.w+' × '+b.h+'　'+progress+(id===workID?' · 当前':'')
- card.append(cover,by,title,info);card.onclick=()=>{if(id!==workID)selectWork(a);$('shelf').close()};list.append(card)
+ card.append(cover,by,title,info)
+ card.onclick=()=>{
+  if(id===mintID)openMint()
+  else if(id!==workID)selectWork(a)
+  $('shelf').close()
+ }
+ list.append(card)
  }
 }
 $('library').onclick=()=>{if(!ready||op||touches.size)return;resetShelf();tiles();$('shelf').showModal()}

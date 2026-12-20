@@ -2,5 +2,6 @@
 **/*-进度.json
 docs/作品/*.bead.json
 !docs/作品/初音未来-海边末班车.bead.json
+!docs/作品/初音未来-薄荷糖.bead.json
 .DS_Store
 Thumbs.db

@@ -74,7 +74,8 @@ function articleTree(start){
     const topic=attrs.match(/data-topic="([^"]+)"/)?.[1]
     const priority=attrs.match(/data-priority="([^"]+)"/)?.[1]
     items.push({keep,dataset:{brief:keep?'keep':'',topic,priority},parentElement,closest:()=>article,
-     cloneNode:()=>({body,practice:body.includes('id="tryPractice"')?{}:null,fish:body.includes('id="tryFish"')?{}:null})})
+     cloneNode:()=>({body,practice:body.includes('id="tryPractice"')?{}:null,fish:body.includes('id="tryFish"')?{}:null,
+      mint:body.includes('id="tryMint"')?{querySelector:()=>({})}:null})})
    }
   }
   return article
@@ -96,7 +97,8 @@ function launch({release=current,local=storage(),session=storage(),ready=true,ha
    classList:{add:c=>classes.add(c),remove:c=>classes.delete(c),
     toggle:(c,on)=>on?classes.add(c):classes.delete(c),contains:c=>classes.has(c)}}
  }
- const list=nodes.releaseList,original=nodes.tryPractice,fish=nodes.tryFish
+ const list=nodes.releaseList,original=nodes.tryPractice,fish=nodes.tryFish,mint=nodes.tryMint
+ mint.querySelector=()=>({});mint.hidden=true
  list.children=articles
  list.querySelector=()=>articles[0]||{dataset:{release},querySelectorAll:()=>[]}
  list.querySelectorAll=selector=>selector==='article+article li[data-brief="keep"]'?
@@ -106,6 +108,7 @@ function launch({release=current,local=storage(),session=storage(),ready=true,ha
   const copy=children[0].dataset?null:children[0].children.flatMap(c=>c.children||[])
   nodes.tryPractice=copy?copy.find(i=>i.practice)?.practice:original
   nodes.tryFish=copy?copy.find(i=>i.fish)?.fish:fish
+  nodes.tryMint=copy?copy.find(i=>i.mint)?.mint:mint
  }
  nodes.disk.dataset.state=bad?'bad':'ok'
  const popup=nodes.updates,location={hash,pathname:'/BeadStudio/',search:'?keep=1'}
@@ -122,6 +125,7 @@ function launch({release=current,local=storage(),session=storage(),ready=true,ha
   popup.fire('close',popup)
  }
  const context={window,document,location,history,ready,ART:ready?{}:null,op:null,
+  mintID:'miku-mint@1',catalog:new Map(),webRemainder:null,
   touches:new Map(),navigating:null,$:id=>nodes[id]}
  vm.runInNewContext(source,context)
  return {nodes,popup,context,document,window,location,history,opens:()=>opens}
@@ -407,6 +411,33 @@ test('the scale fix keeps the most useful unread controls first and never repeat
   assert.ok(n.tryFish&&n.tryPractice)
   page.popup.close()
   assert.equal(launch({articles,local}).opens(),0)
+ }
+})
+
+test('the five-minute pattern can start from the summary or the log once the artwork is available',async()=>{
+ const articles=articleTree('2026122010')
+ for(const hash of ['','#updates']){
+  const p=launch({articles,hash,ready:false}),{context,nodes}=p
+  let started=0,arrive
+  context.openMint=()=>{assert.ok(!p.popup.open);started++}
+  context.ready=true;context.ART={}
+  context.webRemainder=new Promise(resolve=>{arrive=resolve})
+  p.document.other=false;p.document.fire('close')
+  assert.ok(nodes.tryMint.hidden)
+  context.catalog.set(context.mintID,{reference:'mint.png'})
+  arrive();await context.webRemainder
+  assert.equal(nodes.tryMint.hidden,false)
+  if(!hash){
+   const tips=nodes.releaseList.children[0].children.filter(c=>c.tag==='ul').flatMap(c=>c.children)
+   assert.match(tips[0].body,/薄荷糖[\s\S]*238 颗[\s\S]*拼 7 颗/)
+   assert.ok(tips.length<=4&&nodes.tryFish&&nodes.tryPractice)
+  }
+  nodes.tryMint.onclick()
+  assert.equal(started,1)
+  nodes.openUpdates.onclick()
+  assert.equal(nodes.tryMint.hidden,false)
+  nodes.tryMint.onclick()
+  assert.equal(started,2)
  }
 })
 
