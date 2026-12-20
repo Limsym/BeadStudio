@@ -22,13 +22,14 @@
 
 打开[指环王作品库](https://limsym.github.io/BeadStudio/#lotr)，按「人物」或「场景」筛选，输入「瑞文戴尔」、`Rivendell` 或 `02` 都能找到秋水长歌。[人物与场景图鉴](MIDDLE-EARTH.md)列出了第一辑的构图、基础拼法和收录进度。
 
-点「看原画」放大或下载，点封面进入标明的主图尺寸。比如《灰袍星火》从 96 × 120 的杖尖星光开始，封面下还有 48 × 60 的转身插画和 16 × 16 的小像。每个尺寸都有独立的拼法和进度。用「单色」沿绿框拖动或按 `D`，按 `N` 前往下一处。点「有进度」找回拼过的作品，也可以从[更新日志](https://limsym.github.io/BeadStudio/#updates)直接打开小图。
+点「看原画」放大或下载，点封面进入标明的主图尺寸。比如《灰袍星火》从 96 × 120 的杖尖星光开始，封面下还有 48 × 60 的转身插画和 16 × 16 的小像。每个尺寸都有独立的拼法和进度。用「单色」沿绿框拖动或按 `D`，按 `N` 前往下一处。点「有进度」找回拼过的作品，也可以从[更新日志](https://limsym.github.io/BeadStudio/#updates)直接打开用豆最少的一档。
 
-| 序号 | 作品与原画 | 标准图 | 小图 | 精细图 | 拼制 |
-| --- | --- | --- | --- | --- | --- |
-| 01 | [阿拉贡 · 北境游侠](artwork/指环王-01-阿拉贡.png) | 48 × 60 · 13 色 | 7 色 | — | [选尺寸](https://limsym.github.io/BeadStudio/#lotr-01) · [作品包](docs/作品/指环王-01-阿拉贡.bead.json) |
-| 02 | [瑞文戴尔 · 秋水长歌](artwork/指环王-02-瑞文戴尔-原画.png) | [48 × 60 · 15 色](artwork/指环王-02-瑞文戴尔.png) | 8 色 | 160 × 200 · 32 色 | [选尺寸](https://limsym.github.io/BeadStudio/#lotr-02) · [作品包](docs/作品/指环王-02-瑞文戴尔.bead.json) |
-| 03 | [甘道夫 · 灰袍星火](artwork/指环王-03-甘道夫-原画.png) | [48 × 60 · 16 色](artwork/指环王-03-甘道夫.png) | 8 色 | 96 × 120 · 24 色 | [选尺寸](https://limsym.github.io/BeadStudio/#lotr-03) · [作品包](docs/作品/指环王-03-甘道夫.bead.json) |
+| 序号 | 作品与原画 | 主图 | 其他尺寸 | 拼制 |
+| --- | --- | --- | --- | --- |
+| 01 | [阿拉贡 · 北境游侠](artwork/指环王-01-阿拉贡.png) | 48 × 60 · 13 色 | 小像 16 × 16 · 7 色 | [打开作品](https://limsym.github.io/BeadStudio/#lotr-01) · [作品包](docs/作品/指环王-01-阿拉贡.bead.json) |
+| 02 | [瑞文戴尔 · 秋水长歌](artwork/指环王-02-瑞文戴尔-原画.png) | [48 × 60 · 15 色](artwork/指环王-02-瑞文戴尔.png) | 小景 16 × 16 · 8 色<br>精细 160 × 200 · 32 色 | [打开作品](https://limsym.github.io/BeadStudio/#lotr-02) · [作品包](docs/作品/指环王-02-瑞文戴尔.bead.json) |
+| 03 | [甘道夫 · 灰袍星火](artwork/指环王-03-甘道夫-原画.png) | [96 × 120 · 24 色](artwork/指环王-03-甘道夫-原画.png) | 小像 16 × 16 · 8 色<br>[插画 48 × 60 · 16 色](artwork/指环王-03-甘道夫.png) | [打开作品](https://limsym.github.io/BeadStudio/#lotr-03) · [作品包](docs/作品/指环王-03-甘道夫.bead.json) |
+| 04 | [夏尔 · 袋底洞的早晨](artwork/指环王-04-夏尔-原画.png) | [96 × 120 · 36 色](artwork/指环王-04-夏尔.png) | 轻量全景 48 × 60 · 36 色 | [打开作品](https://limsym.github.io/BeadStudio/#lotr-04) · [作品包](docs/作品/指环王-04-夏尔.bead.json) |
 
 人物和风景交替更新。人物顺序参考 [IMDb 影迷投票](https://www.imdb.com/poll/d_ZV6rSpKWs/?view=results)和 [Ranker 角色榜](https://www.ranker.com/crowdranked-list/the-best-characters-from-the-lord-of-the-rings-universe)，风景选题参考 [Goodreads 中洲居住地投票](https://www.goodreads.com/poll/show/238397-which-middle-earth-land-would-you-live-in)。本系列为影迷创作的拼豆插画。
 

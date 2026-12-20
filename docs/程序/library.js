@@ -110,8 +110,9 @@ function collectionNumber(art){
  return art.series==='指环王'&&art.id.match(/^lotr-(\d{2})-[a-z-]+$/)?.[1]
 }
 function studyBoard(art){
+ // Start with the lightest available design, even for a one-chart release.
  if(art&&collectionNumber(art)&&art.lessons.length===1)
-  return art.boards.find((b,i)=>i!==art.defaultSize&&b.w===b.h&&(b.w===16||b.w===32))
+  return art.boards.reduce((a,b)=>a.w*a.h<=b.w*b.h?a:b)
 }
 // The illustration, the pocket study and a more detailed chart each have
 // their own design and progress. Browsing the original must not switch works.
@@ -182,7 +183,7 @@ function studyButton(button,art,study,dialog){
  const size=sizeID(study),icon=chartThumbnail(art,study)
  const data=book.works[identity(art)]?.boards[size]
  const num=data?beadCount(data):0,sum=study.w*study.h
- const fine=study!==studyBoard(art)
+ const fine=study.w>32||study.h>32
  const label=(study.name||'小图')+' · '+(num?num===sum?'已完成':progressText(num,sum):fine?study.w+' × '+study.h:fmt(sum)+' 颗')
  if(fine)button.classList.add('fine')
  const current=identity(art)===workID&&size===key
@@ -288,17 +289,16 @@ function tiles(){
   $('shelf').close()
  }
  if(study){
-  const pair=document.createElement('div'),start=document.createElement('button')
+  const pair=document.createElement('div')
   pair.className='collectionPair'
   pair.dataset.number=collectionNumber(a)
-  if(study.name==='小像')pair.dataset.kind='portraits'
-  if(study.name==='小景')pair.dataset.kind='places'
+  const subject=a.subject||study.name
+  if(subject==='人物'||subject==='小像')pair.dataset.kind='portraits'
+  if(subject==='场景'||subject==='小景')pair.dataset.kind='places'
   by.textContent=a.series+' '+collectionNumber(a)+' · '+(b.name||'主图')
-  start.className='study'
-  studyButton(start,a,study,$('shelf'))
-  pair.append(card,start)
-  for(const chart of a.boards){
-   if(chart===study||chart===b)continue
+  pair.append(card)
+  const otherSizes=a.boards.filter(chart=>chart!==b).sort((x,y)=>x.w*x.h-y.w*y.h)
+  for(const chart of otherSizes){
    const more=document.createElement('button')
    more.className='study'
    studyButton(more,a,chart,$('shelf'))

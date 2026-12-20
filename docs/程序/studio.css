@@ -364,8 +364,8 @@ body:not(.connected) main,body:not(.connected) header{visibility:hidden}body:not
 #printDownload{padding:7px 10px;border-radius:8px;font-weight:600;background:var(--green);color:white;text-decoration:none}
 .collectionPair .artCard b{font-size:14px;white-space:normal;text-wrap:balance;line-height:1.45}
 .collectionPair .artCard small{letter-spacing:0;white-space:normal}
-.study{display:flex;align-items:center;justify-content:center;gap:8px;padding:6px;color:var(--green);background:var(--soft);font-weight:600;font-size:12px}
-.study canvas{width:30px;height:30px;image-rendering:pixelated;border-radius:4px}
+.study{display:flex;align-items:center;justify-content:center;gap:8px;padding:6px;color:var(--green);background:var(--soft);font-weight:600;font-size:12px;white-space:normal;line-height:1.5}
+.study canvas{width:30px;height:30px;flex:none;image-rendering:pixelated;border-radius:4px}
 .study.fine canvas{object-fit:contain;image-rendering:auto}
 .study.fine{color:#774e1d;background:#faf0d6}
 .study.fine:hover:enabled{background:#f6e1ae;color:#643d10}

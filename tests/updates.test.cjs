@@ -76,7 +76,7 @@ function articleTree(start){
     const study=body.match(/data-study="([^"]+)"/)?.[1]
     const studyButton=()=>{
      if(!study)return null
-     const more=body.includes('class="seeSeries"')?{hidden:true,setAttribute(){},replaceChildren(icon){this.icon=icon}}:null
+     const more=body.includes('class="seeSeries"')?{hidden:true,setAttribute(){},replaceChildren(icon,label){this.icon=icon;this.label=label}}:null
      return {dataset:{study},hidden:true,parentElement:{querySelector:q=>q==='.seeSeries'?more:null},more}
     }
     items.push({keep,study:studyButton(),dataset:{brief:keep?'keep':'',topic,priority},parentElement,closest:()=>article,
@@ -489,11 +489,12 @@ test('a collection link waits for published charts and never consumes unread upd
 test('Middle-earth releases share one digest item and open the right study from the full log too',async()=>{
  const articles=articleTree(releases.find(([,id,body])=>body.includes('data-study='))[1])
  const {context,nodes,document,popup}=launch({articles,ready:false})
+ const {gunzipSync}=require('node:zlib'),preview=require('../docs/preview.json')
  const expected=require('../docs/catalog.json').filter(f=>f.startsWith('作品/指环王-'))
-  .reverse().map(f=>require('../docs/'+f).id+'@1')
+  .reverse().map(f=>JSON.parse(gunzipSync(Buffer.from(preview[f],'base64'))).id+'@1')
  let resolve,started=[]
  context.webRemainder=new Promise(r=>{resolve=r})
- context.studyBoard=art=>art?.boards[1]
+ context.studyBoard=art=>art?.boards[1]||art?.boards[0]
  context.studyButton=(button,art,study,dialog)=>button.onclick=()=>{
   dialog.close();started.push(study)
  }
@@ -512,6 +513,7 @@ test('Middle-earth releases share one digest item and open the right study from 
  assert.equal(first.hidden,false)
  assert.ok(first.more&&!first.more.hidden)
  assert.equal(first.more.icon,'detail')
+ assert.equal(first.more.label,'看插画 · 选尺寸')
  first.onclick()
  assert.ok(!popup.open)
  assert.deepEqual(started,[expected[0]])
@@ -525,6 +527,12 @@ test('Middle-earth releases share one digest item and open the right study from 
  assert.ok(!popup.open)
  assert.deepEqual(opened,[['middleWorks',expected[0].slice(5,7)]])
  assert.equal(started.length,2)
+ const main={name:'主图',w:96,h:120}
+ context.catalog.get(expected[0]).boards=[main]
+ nodes.openUpdates.onclick()
+ assert.equal(studies()[0].more.label,'在作品库查看')
+ studies()[0].onclick()
+ assert.equal(started.at(-1),main)
 })
 
 test('summary expands in place, can be dismissed or reopened, and scroll resets',()=>{
