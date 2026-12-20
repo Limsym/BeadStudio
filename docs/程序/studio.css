@@ -330,12 +330,24 @@ body:not(.connected) main,body:not(.connected) header{visibility:hidden}body:not
 .artCard.current{border-color:#128474;background:#e4f2ec}.artCard img{display:block;width:100%;aspect-ratio:4 / 5;object-fit:cover;border-radius:8px;margin-bottom:4px}.artCard :is(b,small){margin-left:4px;max-width:94%;overflow:hidden;text-overflow:ellipsis}.artCard b{font-size:15px}.artCard small{font-size:11px}
 .artCard.starter img{object-fit:contain;image-rendering:pixelated;background:#fff8e5}
 .artCard.starter b{color:#10685e}
-#shelfGroups{display:flex;align-items:center;gap:6px;margin:0 2px 12px;flex-wrap:wrap}
-#shelfGroups button{padding:5px 12px;border-radius:20px;background:#eff3f0;color:#385955;font-size:12px}
-#shelfGroups button[aria-pressed=true]{background:var(--green);color:white}
-#shelfGroups button:hover{border-color:var(--green)}
-#shelfGroups button:focus-visible{outline-offset:2px}
-@media(max-width:380px){#shelfGroups button{padding:5px 9px}}
+#shelfFilters,#shelfGroups,#middleKinds{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+#shelfFilters{margin:0 2px 12px;gap:8px 14px}
+#shelfFilters button{padding:6px 12px;border-radius:20px;background:#eff3f0;color:#385955;font-size:12px}
+#shelfFilters button[aria-pressed=true]{background:var(--green);color:white}
+#shelfFilters button:hover{border-color:var(--green)}
+#shelfFilters button:focus-visible{outline-offset:2px}
+#shelfQuery{min-width:0;flex:1 1 200px;border:1px solid #cddbd4;border-radius:10px;background:white;padding:7px 12px;font:inherit;font-size:14px;color:inherit}
+#middleKinds{flex:1 0 70%}
+#middleKinds button{background:transparent}
+#middleKinds button[aria-pressed=true]{background:var(--soft);border-color:#a3d2c0;color:#0b6356;font-weight:bold}
+#shelfMatches:empty{display:none}
+#shelfEmpty{text-align:center;background:#f5f7f1;padding:26px 8px;border-radius:10px}
+#showEveryWork{color:var(--green);text-decoration:underline}
+@media(max-width:540px){
+ #shelfQuery{font-size:16px;flex-basis:100%}
+ #shelfFilters button{padding:6px 9px}
+ #middleKinds{flex-basis:auto}
+}
 .collectionPair{display:flex;flex-direction:column;position:relative;min-width:0;gap:4px;padding:4px;border:1px solid #dce4de;border-radius:12px}
 .collectionPair .artCard{border-radius:8px;gap:3px;padding:2px 2px 6px;border-color:transparent;flex:1}
 .collectionPair .artCard canvas{display:block;width:100%;height:auto;object-fit:contain;image-rendering:pixelated;background:var(--soft);border-radius:6px;margin-bottom:4px}
