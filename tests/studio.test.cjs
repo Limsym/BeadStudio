@@ -516,6 +516,17 @@ test('the Rivendell waterfall takes two full drops and the ranger’s blade stay
  run('openGuided(hero,studyBoard(hero));paint();for(let i=0;i<4;i++){bulk(false);paint()}')
  assert.ok(run('P[sel][0]==="H"&&verticalRun(focus)&&runCount(focus)===11'))
 })
+test('both versions of Éowyn start on the long gold edge of the nose guard',()=>{
+ const run=studio(),art=chartOnly(middleEarth.find(f=>f.includes('指环王-15-')))
+ const opening=run(`(a,b)=>{
+  openGuided(a,b);paint()
+  return verticalRun(focus)&&runCount(focus)
+ }`)
+ const counts=art.boards.map(b=>opening(art,b))
+ assert.deepEqual(counts,[19,6])
+ const page=fs.readFileSync(path.join(__dirname,'../docs/index.html'),'utf8')
+ assert.ok(page.includes('主图第一笔 '+counts[0]+' 颗，轻量全景 '+counts[1]+' 颗'))
+})
 test('a malformed optional route falls back to regular single-layer controls without losing colours',()=>{
  const run=studio()
  run(`const hero=${JSON.stringify(ranger)},route=hero.boards[0].route`)
