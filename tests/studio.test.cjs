@@ -396,7 +396,30 @@ test('every guided study finishes at full view, following the preview and the co
    if(!m.every(Boolean)||!valid(snapshot())||directions.size!==2)throw Error('Incomplete study')
    return starts.join()
   })(${JSON.stringify(art)})`)
-  assert.equal(steps,art.boards[1].route.map(r=>r[0]).join())
+  const smallest=art.boards.reduce((a,b)=>a.w*a.h<=b.w*b.h?a:b)
+  assert.equal(steps,smallest.route.map(r=>r[0]).join(),art.title)
+ }
+})
+test('every other chart opens each colour at its own anchor and keeps its declared order',()=>{
+ const run=studio()
+ run('loading=false;pixel=true;ui=updateWorkbench')
+ const play=run(`(a,b)=>{
+  openGuided(a,b);paint()
+  if(key!==sizeID(b)||!recipe||filled[1])throw Error('Wrong starting chart')
+  for(const [code,name,start] of b.route){
+   if(P[sel][0]!==code||!inRun(focus,start)||z!==1)throw Error('Wrong opening for '+a.title+' '+key+' '+name)
+   const amount=runCount(focus),before=filled[1],color=sel
+   placeTarget();paint()
+   if(filled[1]!==before+amount)throw Error('Could not place '+name)
+   if(counts[1][color]){bulk(false);paint()}
+   if(counts[1][color])throw Error('Incomplete colour '+name)
+  }
+  return m.every(Boolean)&&valid(snapshot())
+ }`)
+ for(const file of middleEarth){
+  const art=chartOnly(file)
+  const smallest=art.boards.reduce((a,b)=>a.w*a.h<=b.w*b.h?a:b)
+  for(const b of art.boards)if(b!==smallest)assert.ok(play(art,b),art.title+' '+b.name)
  }
 })
 test('the Rivendell waterfall takes two full drops and the ranger’s blade stays in one piece',()=>{
