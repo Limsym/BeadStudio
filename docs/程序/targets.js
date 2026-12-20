@@ -289,8 +289,9 @@ function nearestRun(runs,from,width=w){
  return best
 }
 // A bead is reachable when its centre is inside the canvas, clear of rulers.
+function rulerInset(sc){return sc>=16?30:0}
 function visibleGrid(){
- const inset=scale>=16?30:0
+ const inset=rulerInset(scale)
  const left=Math.max(0,Math.ceil((inset-L)/scale-.5)),top=Math.max(0,Math.ceil((inset-T)/scale-.5))
  const right=Math.min(w,Math.ceil((X-L)/scale-.5)),bottom=Math.min(h,Math.ceil((Y-T)/scale-.5))
  return [left,top,right,bottom]
@@ -423,16 +424,20 @@ function afterStroke(ids,anchor,before){
  }
  suggestTarget(anchor,null,before!==sel&&counts[st][sel]===nums[st][sel])
 }
-function targetWidth(sc,vertical=false){
+function targetWidth(sc,vertical=false,continuing=false){
  if(tool===2)return 1
- const size=vertical?h:w,span=vertical?Y:X
- if(sc===fit||size*sc+(sc>=16?60:0)<=span)return size
+ const size=vertical?h:w,span=vertical?Y:X,inset=rulerInset(sc)
+ if(sc===fit||size*sc+2*inset<=span)return size
+ // Only the leading edge has a ruler. Leave 3 px at either end, then
+ // round to the nearest bead: even rounding up keeps both centres clear.
+ if(continuing)return Math.max(1,Math.round((span-inset-6)/sc))
  return Math.max(1,Math.floor((span-76)/sc))
 }
 // Limit a run along its own axis, keeping the end nearest the hand.
 function fitTarget(run,sc,from){
  if(!run)return run
- const vertical=verticalRun(run),limit=targetWidth(sc,vertical),step=runStep(run)
+ const continuing=guidedAxes()&&containsRun(splitFrame,run)
+ const vertical=verticalRun(run),limit=targetWidth(sc,vertical,continuing),step=runStep(run)
  if(runCount(run)<=limit)return run
  const axis=i=>vertical?Math.floor(i/w):i%w
  const mid=from?(axis(from[0])+axis(from[1]))/2:(vertical?cy:cx)-.5
@@ -504,7 +509,8 @@ function afterFrame(from,seen){
  return runDirection(from,original).distance<=runDirection(from,near).distance+2?original:near
 }
 function nextTarget(){
- const sc=fit*locateScale(),limit=targetWidth(sc)+':'+targetWidth(sc,true)
+ const sc=fit*locateScale()
+ const limit=[targetWidth(sc),targetWidth(sc,true),splitFrame&&targetWidth(sc,verticalRun(splitFrame),true)].join(':')
  if(!tour||tour.current!==focus||tour.tool!==tool){
   tour={first:focus,current:focus,tool,seen:new Uint8Array(d.length)}
  }
@@ -594,7 +600,7 @@ function updateStart(remaining,color){
   button.title=target+' (N) · '+reason+(tool===2?'每块只停一次':rule)
  }
 }
-function showTarget(target,keepView=false){
+function showTarget(target,keepView=false,sc=z*fit){
  focusTarget(target)
  hover=-1
  const [i,j]=target,y=Math.floor(i/w)
@@ -607,6 +613,13 @@ function showTarget(target,keepView=false){
  anchored=false
  cx=i%w+runCols(target)/2
  cy=y+runRows(target)/2
+ // Centre a long continuation in the usable area after the ruler. Never
+ // move the camera during a stroke or while the entire run already fits.
+ if(guidedAxes()&&containsRun(splitFrame,target)){
+  const inset=rulerInset(sc)
+  if(runRows(target)*sc>Y-2*inset)cy-=inset/(2*sc)
+  if(runCols(target)*sc>X-2*inset)cx-=inset/(2*sc)
+ }
 }
 // Backtrack N independently of Ctrl+Z. A drawing action, a new colour or a
 // manual search starts a new route. Older visits need no copy of the artwork.
@@ -649,8 +662,8 @@ function startTarget(first){
   const runs=strokeRuns(0,0,w,h),run=openingRun(runs)||runs[0]
   const part=fitTarget(run,sc,[run[0],run[0]])
   keepClippedFrame(run,part)
-  showTarget(part)
- }else showTarget(focus?fitTarget(focus,sc,focus):closestTarget(sc))
+  showTarget(part,false,sc)
+ }else showTarget(focus?fitTarget(focus,sc,focus):closestTarget(sc),false,sc)
  z=level
 }
 function locate(){
@@ -679,7 +692,7 @@ function locate(){
    skippedStops.push({...currentStop(),tool,cx,cy,z,X,Y,anchored})
    if(skippedStops.length>300)skippedStops.shift()
   }
-  showTarget(plan.next,Math.abs(level-z)*fit<1e-6)
+  showTarget(plan.next,Math.abs(level-z)*fit<1e-6,level*fit)
   boardNote(plan.reason+' · '+(Math.floor(focus[0]/w)+1)+' 行 '+(focus[0]%w+1)+' 列')
   advanceTour(plan,false)
   z=level

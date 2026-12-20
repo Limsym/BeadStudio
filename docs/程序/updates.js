@@ -6,7 +6,7 @@
  if(!latest){button.hidden=true;return}
  const key='BeadStudio:lastSeenRelease'
  const stores=['localStorage','sessionStorage']
- const destination=()=>/^#(?:updates|lotr(?:-\d{2})?)$/.test(location.hash)?location.hash:''
+ const destination=()=>/^#(?:updates|lotr(?:-(?:\d{2}|\d{1,3}x\d{1,3}))?)$/.test(location.hash)?location.hash:''
  let shown=false,direct=destination(),archive=null
 
  function lastSeen(){
@@ -25,6 +25,33 @@
   for(const name of stores){
    try{window[name].setItem(key,latest);return}catch{}
   }
+ }
+
+ // Count works before the digest collapses repeated topics. A release can
+ // have several sizes, and a local catalogue may only have some of them.
+ function recentButton(since){
+  const ids=new Set()
+  for(const start of list.querySelectorAll('button[data-study]')){
+   if(start.closest('article').dataset.release>since)ids.add(start.dataset.study)
+  }
+  if(ids.size<2)return
+  const link=document.createElement('button')
+  link.type='button';link.className='recentArt'
+  link.setAttribute('aria-haspopup','dialog')
+  const refresh=()=>{
+   const available=[...ids].filter(id=>studyBoard(catalog.get(id)))
+   link.hidden=available.length<2
+   if(link.hidden)return
+   const covers=available.slice(0,3).map(id=>{
+    const art=catalog.get(id)
+    return chartThumbnail(art,art.boards[art.defaultSize])
+   })
+   link.replaceChildren(...covers,'查看本次新增的 '+available.length+' 幅')
+   link.onclick=()=>{dialog.close();openShelf('recentWorks',null,new Set(available))}
+  }
+  refresh()
+  if(webRemainder)webRemainder.then(refresh)
+  return link
  }
 
  // A small follow-up fix shouldn't hide the main release from a returning
@@ -55,6 +82,7 @@
   // reserving space for the release that triggered the notice.
   items.sort(byPriority)
   const digest=document.createElement('article'),date=current.querySelector('time').cloneNode(true)
+  let recent=recentButton(since)
   if(extra.length)date.textContent='截至 '+date.textContent.split(' · ')[0]
   digest.append(date)
   for(const title of categories){
@@ -64,6 +92,7 @@
    heading.textContent=title
    for(const item of group)ul.append(item.cloneNode(true))
    digest.append(heading,ul)
+   if(recent){digest.append(recent);recent=null}
   }
   // Keep only one live copy of each button and restore the dated articles
   // intact when the user expands or dismisses the summary.

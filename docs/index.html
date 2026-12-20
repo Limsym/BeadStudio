@@ -1,9 +1,9 @@
 <!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>拼豆工坊 · BeadStudio</title><meta name="description" content="逐层拼出一幅画。拼豆与方块像素随时切换，支持本地图片制版、自动保存和蓝图导出。">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cg fill='none' stroke-width='6' stroke='%232b7878'%3E%3Ccircle cx='10' cy='10' r='6'/%3E%3Ccircle cx='30' cy='10' r='6' stroke='%23f3ac6d'/%3E%3Ccircle cx='10' cy='30' r='6' stroke='%236ec2b4'/%3E%3Ccircle cx='30' cy='30' r='6'/%3E%3C/g%3E%3C/svg%3E">
-<link rel="stylesheet" href="程序/studio.css?v=18">
+<link rel="stylesheet" href="程序/studio.css?v=19">
 <link rel="stylesheet" href="程序/focus.css?v=9">
 <link rel="stylesheet" href="程序/guide.css?v=10">
-<link rel="stylesheet" href="程序/updates.css?v=6">
+<link rel="stylesheet" href="程序/updates.css?v=7">
 <body><header><div class="brand"><svg width="38" height="38" viewBox="0 0 40 40"><g fill="none" stroke-width="5.8"><circle cx="10" cy="11" r="6" stroke="#2b7878"/><circle cx="29" cy="10" r="6" stroke="#f3ac6d"/><circle cx="10" cy="30" r="6" stroke="#6ec2b4"/><circle cx="29" cy="29" r="6" stroke="#235660"/></g></svg><div><strong>拼豆工坊</strong><small id="currentWork">离线作品库</small></div></div>
 <div class="actions">
  <button id="library">作品库</button>
@@ -73,6 +73,21 @@
        data-brief="keep" lets an important tip survive a missed release.
        Add data-priority="high" to keep essential controls ahead of smaller tips.
        Use the same data-topic on tips that teach the same operation. -->
+  <article data-release="2026122037">
+   <time datetime="2026-12-20">2026 年 12 月 20 日 · 第 37 次</time>
+   <h3>新功能</h3>
+   <ul>
+    <li data-brief="keep" data-priority="high" data-topic="chart-search"><b>按尺寸挑图</b>
+     <p>在「作品库 → 指环王」点「16×16」，就能挑一张 256 颗的小图。也可以搜 96×120 或「白树七星」，点封面直接拼这一版。清空搜索就能再选其他尺寸。</p>
+     <p><a class="printPocket" href="图纸/中洲行旅-七张入门图纸.pdf" download>下载 7 张入门图纸 · A4 版 PDF</a></p>
+    </li>
+   </ul>
+   <h3>体验改进</h3>
+   <ul>
+    <li data-brief><b>长行和长列少分几段</b><p>放大后拼完绿框，按 <kbd>N</kbd> 找到画外的剩余部分。新绿框会用足标尺旁的空间，接着按 <kbd>D</kbd> 就能拼下去。</p></li>
+    <li><b>一次看全新作</b><p>两次打开工坊之间若有多幅指环王作品上新，点通知里的新增幅数就能集中查看。更新日志里仍有每幅图的起笔和拼法。</p></li>
+   </ul>
+  </article>
   <article data-release="2026122036">
    <time datetime="2026-12-20">2026 年 12 月 20 日 · 第 36 次</time>
    <h3>新功能</h3>
@@ -869,15 +884,18 @@
  <div id="shelfGroups" role="group" aria-label="筛选作品" hidden>
   <button id="allWorks" aria-controls="catalog">全部</button>
   <button id="middleWorks" aria-controls="catalog">指环王</button>
+  <button id="recentWorks" aria-controls="catalog" hidden>本次新增</button>
   <button id="startedWorks" aria-controls="catalog">有进度</button>
  </div>
- <input id="shelfQuery" type="search" maxlength="70" placeholder="搜作品、人物或地点" aria-label="搜索作品名称、系列或编号" aria-controls="catalog" autocomplete="off">
+ <input id="shelfQuery" type="search" maxlength="70" placeholder="搜名称、编号或尺寸" aria-label="搜索作品、图纸名称、系列、编号或尺寸" aria-controls="catalog" autocomplete="off">
  <div id="middleKinds" role="group" aria-label="指环王题材" hidden>
   <button id="allKinds" aria-controls="catalog">全辑</button>
   <button id="portraits" aria-controls="catalog">人物</button>
   <button id="places" aria-controls="catalog">场景</button>
  </div>
+ <button id="pocketWorks" aria-controls="catalog" hidden>16×16</button>
  <small id="shelfMatches" role="status"></small>
+ <a class="printPocket" id="shelfPrint" href="图纸/中洲行旅-七张入门图纸.pdf" download hidden>下载中洲 7 张小图 · A4 版 PDF</a>
 </div>
 <div id="shelfEmpty" hidden>没有匹配的作品。<button id="showEveryWork">查看全部</button></div>
 <div id="catalog"></div>
@@ -905,7 +923,7 @@
 </form></dialog>
 <script src="程序/board.js?v=18"></script>
 <script src="程序/seaside.js?v=2"></script>
-<script src="程序/targets.js?v=20"></script>
+<script src="程序/targets.js?v=21"></script>
 <script src="程序/view.js?v=16"></script>
 <script src="程序/surface.js?v=12"></script>
 <script src="程序/paint.js?v=16"></script>
@@ -914,10 +932,10 @@
 <script src="程序/keyboard.js?v=10"></script>
 <script src="程序/guide.js?v=10"></script>
 <script src="程序/output.js?v=10"></script>
-<script src="程序/library.js?v=15"></script>
+<script src="程序/library.js?v=16"></script>
 <script src="程序/picture.js?v=9"></script>
 <script src="程序/web.js?v=9"></script>
 <script src="程序/backups.js?v=11"></script>
 <script src="程序/session.js?v=9"></script>
-<script src="程序/updates.js?v=12"></script>
+<script src="程序/updates.js?v=13"></script>
 </body></html>
