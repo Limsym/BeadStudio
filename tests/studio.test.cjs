@@ -516,6 +516,17 @@ test('the Rivendell waterfall takes two full drops and the ranger’s blade stay
  run('openGuided(hero,studyBoard(hero));paint();for(let i=0;i<4;i++){bulk(false);paint()}')
  assert.ok(run('P[sel][0]==="H"&&verticalRun(focus)&&runCount(focus)===11'))
 })
+test('both versions of Éowyn start on the long gold edge of the nose guard',()=>{
+ const run=studio(),art=chartOnly(middleEarth.find(f=>f.includes('指环王-15-')))
+ const opening=run(`(a,b)=>{
+  openGuided(a,b);paint()
+  return verticalRun(focus)&&runCount(focus)
+ }`)
+ const counts=art.boards.map(b=>opening(art,b))
+ assert.deepEqual(counts,[19,6])
+ const page=fs.readFileSync(path.join(__dirname,'../docs/index.html'),'utf8')
+ assert.ok(page.includes('主图第一笔 '+counts[0]+' 颗，轻量全景 '+counts[1]+' 颗'))
+})
 test('a malformed optional route falls back to regular single-layer controls without losing colours',()=>{
  const run=studio()
  run(`const hero=${JSON.stringify(ranger)},route=hero.boards[0].route`)
@@ -4295,6 +4306,39 @@ test('a single-layer retouch accepts only the recorded earlier grid and keeps ev
  await run('$("confirmImport").onclick()')
  assert.ok(run('ART===hero&&key===size&&pack()===entry.boards[size].placed&&d[changed]===now[changed]&&m[changed]'))
  assert.ok(run('portableData(ART).art.boards[2].layers[0]===fine.layers[0]'))
+})
+
+test('portrait retouches restore the older charts together with each unchanged pocket study',()=>{
+ const run=restoreForm()
+ const restore=run(`(art,prior)=>{
+  const project=identity(art),boards={}
+  catalog.set(project,art)
+  for(const [i,b] of prior.boards.entries()){
+   const size=sizeID(b),now=decode(art.boards[i].layers[0])
+   const placed=decode(b.layers[0]).map((v,j)=>Number(v!==now[j]||j===0))
+   boards[size]={project,size,stage:1,placed:encode(placed)}
+  }
+  const entry={current:sizeID(prior.boards[prior.defaultSize]),boards}
+  const plan=restorePlan({format:backupFormat,art:prior,entry})
+  return plan.art===art&&Object.keys(boards).every(k=>plan.entry.boards[k].placed===boards[k].placed)
+ }`)
+ for(const number of ['03','05','07','09','11','13','15','17','19','21','23']){
+  const art=chartOnly(middleEarth.find(f=>f.includes('指环王-'+number+'-')))
+  const prior=structuredClone(art)
+  for(const b of prior.boards){
+   if(b.w===16){
+    assert.equal(b.retouchedFrom,undefined,art.title)
+    continue
+   }
+   const old=Buffer.from(b.retouchedFrom,'base64'),now=Buffer.from(b.layers[0],'base64')
+   assert.equal(old.length,b.w*b.h)
+   assert.notDeepEqual(old,now)
+   assert.deepEqual(new Set(old),new Set(now))
+   b.layers[0]=b.retouchedFrom
+   delete b.retouchedFrom
+  }
+  assert.ok(restore(art,prior),art.title)
+ }
 })
 
 test('restoring a fine board leaves 6,057 local beads on the empty default size untouched',async()=>{
