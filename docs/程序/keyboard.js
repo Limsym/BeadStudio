@@ -9,9 +9,10 @@ function setAimIndex(i){
 }
 function aimHint(){
  if(o[hover]!==st)return '本层空格'
- if(tool===3)return m[hover]?'回车擦除':'未放豆'
+ if(tool===3)return m[hover]||wrong.has(hover)?'回车擦除':'未放豆'
  if(m[hover])return '已拼好'
- return canDab(hover)?'回车拼一颗':'按 I 取色'
+ if(wrong.has(hover))return canDab(hover)?'回车改为 '+P[handColor(hover)][0]:'已放 '+P[wrong.get(hover)][0]+' · I 取色'
+ return tool===0&&d[hover]!==sel?'回车放 '+P[sel][0]:'回车拼一颗'
 }
 function aimOrigin(){
  if(hover>=0&&visiblePart([hover,hover]))return hover
@@ -34,11 +35,12 @@ function aimKey(e){
  if(e.key==='Enter'&&e.target===cvs&&aiming()){
   e.preventDefault()
   if(e.repeat||shownAim?.i!==hover||shownAim.layer!==d||shownAim.tool!==tool||
-    shownAim.sel!==sel||shownAim.mark!==m[hover])return true
+    shownAim.sel!==sel||shownAim.mark!==placedColor(hover))return true
   if(!canDab(hover)){note(aimHint());return true}
   shownAim=null
-  m[hover]=tool===3?0:1
-  completeStroke([hover],tool===3?'擦除':'已拼')
+  const prior=placedColor(hover)
+  setBead(hover,handColor(hover))
+  completeStroke([hover],tool===3?'擦除':'已拼',hover,[prior])
   return true
  }
  if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return false
@@ -55,7 +57,7 @@ function aimKey(e){
 function drawAim(g,x,y,s){
  const i=hover
  if(!visiblePart([i,i]))return
- shownAim={i,layer:d,tool,sel,mark:m[i]}
+ shownAim={i,layer:d,tool,sel,mark:placedColor(i)}
  // Four short strokes keep the cursor legible in full view, without
  // painting over the colour in its centre or adding a full grid.
  if(s>=16)return

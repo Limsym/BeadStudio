@@ -196,7 +196,7 @@ function updateReview(hold=null){
  const wasHeld=reviewHold!==null
  reviewHold=hold
  const comparing=hold!==null,first=reviewLayer()===reviewStops[0]
- const layer=viewedLayer(),count=filled.slice(1,layer+1).reduce((a,b)=>a+b,0)
+ const layer=viewedLayer(),count=placedCount(layer)
  const name='第 '+pad(layer)+' 层 · '+lessons[layer][0]
  $('earlier').disabled=first
  $('later').disabled=reviewLayer()===reviewStops.at(-1)
@@ -208,19 +208,19 @@ function updateReview(hold=null){
  $('viewStats').textContent=w+'×'+h+' · '+fmt(count)+' 颗 · '+(pixel?'方块像素':'拼豆')+(reviewSmall?' · 小图':'')
  $('viewLayer').textContent=name
  $('viewLayer').title=name
- $('viewAdded').textContent=comparing?'上一步':'+'+fmt(filled[layer])+' 颗'
+ $('viewAdded').textContent=comparing?'上一步':'+'+fmt(occupied(layer))+' 颗'
  if(!comparing)$('through').setAttribute('aria-valuetext',name+'，叠加后共 '+fmt(count)+' 颗')
  if(!reviewFrame)reviewFrame=requestAnimationFrame(paintReview)
 }
 function openReview(through){
- if(op||touches.size||!filled.some(Boolean))return
+ if(op||touches.size||!placedCount())return
  reviewVisit++
  reviewSmall=reviewFailed=false
  reviewHold=otherFrame=null
  pngBusy(true,false)
  $('viewMessage').textContent=''
  // A layer with no placed beads would repeat the previous image.
- reviewStops=filled.map((count,i)=>count?i:0).filter(Boolean)
+ reviewStops=filled.map((_,i)=>i&&occupied(i)?i:0).filter(Boolean)
  displayedLayer=0
  const single=reviewStops.length===1
  $('through').max=reviewStops.length

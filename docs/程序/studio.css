@@ -196,6 +196,11 @@ progress::-moz-progress-bar{background:#229c8b}
 .heading{margin:10px 16px;min-height:30px}
 .heading button,#hide{font-size:12px;color:var(--green);padding:5px 7px;background:#edf3ee}
 .heading button.on,#hide.on{background:var(--green);color:white}
+.heading #findMistake{font-weight:600;background:#fff1db;color:#8d4107;border-color:#efc289}
+.heading #findMistake:enabled:hover{background:#ffe3b9}
+.heading #findMistake::before{content:'◆';color:#c45f0b;margin-right:4px}
+.heading:has(#findMistake:not([hidden])){gap:5px}
+.layer.mistaken em{font-weight:700;color:#b6530c}
 #left .heading:has(#visibleOnly:not([hidden])){gap:4px}
 #left .heading:has(#visibleOnly:not([hidden])) b{display:none}
 #visibleOnly{white-space:nowrap}
@@ -508,6 +513,7 @@ body:not(.connected) main,body:not(.connected) header{visibility:hidden}body:not
  #start{padding:9px 6px}
  #right .heading{margin:3px 0 max(8px,env(safe-area-inset-bottom)) 7px;min-height:0}
  #right .heading>b,#counts{display:none}
+ #right #findMistake{height:100%;padding:3px 6px;font-size:11px}
  #pendingOnly{font-size:11px;min-width:48px;height:100%;padding:3px 6px;line-height:1.5}
  #pendingColors{display:block;font-weight:600}
  #colors{padding:3px 8px max(8px,env(safe-area-inset-bottom)) 5px}

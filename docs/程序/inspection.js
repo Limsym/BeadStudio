@@ -420,7 +420,7 @@ function detailIndex(preview){
  return Math.min(w-1,Math.max(0,Math.floor(cx)))+Math.min(h-1,Math.max(0,Math.floor(cy)))*w
 }
 function closeupHint(center,target){
- const c=d[center],placed=m[center]
+ const c=d[center],placed=m[center]||wrong.has(center)
  if(op?.picking)return hover<0?'松开取消':counts[st][c]?'松开取色':'滑动选色'
  if(pinch)return '双指缩放或平移'
  if(op?.sample&&hover>=0&&counts[st][c])return '松开取色'
@@ -435,6 +435,7 @@ function closeupHint(center,target){
  if(c===255)return ''
  if(mode===2)return counts[st][c]?pickAction()+'开拼':'本色已完成'
  if(tool===3)return !placed?'只擦已拼格':touch&&scale<10?'轻点放大':'拖动擦除'
+ if(wrong.has(center)&&tool!==4)return tool===0&&sel!==c?pickAction():touch&&scale<10?'轻点放大':'点按改色'
  if(placed){
   if(hover>=0&&target&&c===sel&&!op){
    const [i,j]=target,goal=Math.max(Math.floor(i/w),Math.min(Math.floor(j/w),Math.floor(center/w))),column=center%w
@@ -486,8 +487,8 @@ function drawCloseup(preview){
    // colour code and round marker even when the artwork uses pixels.
    g.font='bold '+(P[c][0].length>2?19:23)+'px Consolas,monospace'
    paintTile(g,tileAt(i,false),u,v,size,true)
-  }else if(m[i]){
-   g.drawImage(beads[c],u,v,size,size)
+  }else if(m[i]||wrong.has(i)){
+   g.drawImage(beads[placedColor(i)],u,v,size,size)
   }else{
    const muted=mode===3&&tool===0&&c!==sel
    g.fillStyle=css[c];g.globalAlpha=muted?.22:1
@@ -497,6 +498,7 @@ function drawCloseup(preview){
    g.fillText(P[c][0],u+22,v+23,39)
   }
   if(mode===2&&counts[st][sel])chartBorder(g,u,v,size,size,chartEdges(i))
+  if(wrong.has(i))markMistake(g,u+2,v+2,size-4)
  }
  const target=preview||mode===3&&tool<=2&&focus
  if(target){
@@ -511,17 +513,19 @@ function drawCloseup(preview){
  // under the mouse and the recommended run has moved to another row.
  if(hover>=0&&!preview)pointerBrackets(g,110,110,17)
  const c=d[center],empty=c===255,placed=m[center]
+ const shown=mode===3&&wrong.has(center)?wrong.get(center):c
  const span=(hover<0||preview)&&target&&target[0]!==target[1]
  $('where').textContent=span?runPosition(target,false,' · '):(row+1)+' 行 · '+(column+1)+' 列'
- $('cellCode').textContent=empty?'':P[c][0]
- $('cellCode').style.cssText=empty?'':'background:'+css[c]+';color:'+ink[c]
- $('cellName').textContent=empty?'本层空格':P[c][1]
+ $('cellCode').textContent=empty?'':P[shown][0]
+ $('cellCode').style.cssText=empty?'':'background:'+css[shown]+';color:'+ink[shown]
+ $('cellName').textContent=empty?'本层空格':P[shown][1]
  if(mode===2){
   $('cellState').textContent=chartState(center)
   $('pickHint').textContent=closeupHint(center,target)
   return
  }
  $('cellState').textContent=empty?'无需拼豆':placed?'已拼':tool===3?'未拼':tool===0&&c!==sel?'其他颜色':span?'待拼 '+runCount(target)+' 颗':'待拼'
+ if(wrong.has(center))$('cellState').textContent='图纸 '+P[c][0]
  if(preview){
   $('pickHint').textContent='预览·'+(previewReason(preview)||previewLabel())
   return

@@ -1,36 +1,64 @@
 // A stroke is one undo entry, even when the pointer crosses several colours.
 function canDab(i){
- return i>=0&&o[i]===st&&m[i]!==(tool===3?0:1)&&(tool!==0||d[i]===sel)
+ if(i<0||o[i]!==st)return false
+ if(tool===3)return !!m[i]||wrong.has(i)
+ // Dragging across a finished section must not repaint correct beads.
+ return !m[i]&&(tool!==0||wrong.get(i)!==sel)
+}
+function setBead(i,c){
+ m[i]=+(c===d[i])
+ if(c===255||m[i])wrong.delete(i)
+ else wrong.set(i,c)
+}
+function putBead(stroke,i,c){
+ stroke.prior??=[]
+ stroke.prior.push(placedColor(i))
+ stroke.ids.push(i)
+ setBead(i,c)
+}
+function handColor(i){return tool===3?255:tool===0?sel:d[i]}
+function swapBeads(stroke){
+ for(let k=0;k<stroke.ids.length;k++){
+  const i=stroke.ids[k],current=placedColor(i)
+  setBead(i,stroke.prior[k])
+  stroke.prior[k]=current
+ }
 }
 function dab(i){
  if(!canDab(i))return
  if(tool===2){
   const area=op.region||regionAt(i)
-  for(const k of area.ids){m[k]=1;op.ids.push(k)}
+  for(const k of area.ids)putBead(op,k,d[k])
  }
- else{m[i]=tool===3?0:1;op.ids.push(i)}
+ else putBead(op,i,handColor(i))
  draw()
 }
-function countChanges(ids){
+function countChanges({ids,prior}){
  fillCache=null
- for(const i of ids){
-  const delta=m[i]?1:-1
+ for(let k=0;k<ids.length;k++){
+  const i=ids[k],delta=m[i]-Number(prior[k]===d[i])
   counts[st][d[i]]-=delta
   filled[st]+=delta
  }
 }
-function completeStroke(ids,action,anchor=tool===2?ids[0]:ids.at(-1)){
+function completeStroke(ids,action,anchor=tool===2?ids[0]:ids.at(-1),prior){
  const before=sel
- historyBack.push({ids,st,before,anchor,tool,target:strokeTarget(ids,anchor)})
+ const entry={ids,st,before,anchor,tool,target:strokeTarget(ids,anchor),
+  prior:prior?Uint8Array.from(prior):new Uint8Array(ids.length).fill(255)}
+ historyBack.push(entry)
  if(historyBack.length>300)historyBack.shift()
  forward=[]
- countChanges(ids)
+ countChanges(entry)
  const complete=steps[st]===filled[st]
  if(!counts[st][sel])pick()
- const step=afterStroke(ids,anchor,before)
+ const missed=ids.reduce((n,i)=>n+wrong.has(i),0)
+ // Keep the current recommendation if a slip made no progress.
+ const step=missed===ids.length?null:afterStroke(ids,anchor,before)
  if(anchor!=null)rememberColorPoint(anchor)
- let text=action+' '+fmt(ids.length)+' 颗'
- if(complete)text='本层完成 · '+text
+ const fixed=tool!==3&&entry.prior.some(c=>c!==255)
+ let text=(fixed&&ids.length===1?'已改色':action)+' '+fmt(ids.length)+' 颗'
+ if(missed&&guide)text=ids.length===1?'已放 '+P[before][0]+' · 图纸 '+P[d[ids[0]]][0]:text+' · 错色 '+fmt(missed)+' 颗'
+ else if(complete)text='本层完成 · '+text
  else if(before!==sel&&(tool===0||tool===2)){
   const name=seaStep()?.name||(tool===0&&recipe?recipe[recipeIndex()].name:'')
   text+=' · 已换到 '+P[sel][0]+(name?' '+name:'')
@@ -49,25 +77,24 @@ function placeTarget(){
   return
  }
  if(focus!==paintedTarget||visiblePart(focus)!==focus)return
- const [i,j]=focus,ids=[]
+ const [i,j]=focus,stroke={ids:[]}
  for(let k=i;k<=j;k+=runStep(focus)){
   if(m[k]||d[k]!==sel)return
-  ids.push(k)
  }
- markRun(m,focus,1)
+ for(let k=i;k<=j;k+=runStep(focus))putBead(stroke,k,sel)
  hover=-1
- completeStroke(ids,'已拼')
+ completeStroke(stroke.ids,'已拼',stroke.ids.at(-1),stroke.prior)
 }
 function bulk(all){
  if(op)return
- let ids=[]
+ const stroke={ids:[]}
  for(let i=0;i<d.length;i++){
-  if(!m[i]&&o[i]===st&&(all||sel===d[i])){ids.push(i);m[i]=1}
+  if(!m[i]&&o[i]===st&&(all||sel===d[i]))putBead(stroke,i,d[i])
  }
- if(!ids.length)return
+ if(!stroke.ids.length)return
  setMode(3)
  if(tool>=3)tool=0
- completeStroke(ids,all?'补齐':'填入 '+P[sel][0]+' ×',null)
+ completeStroke(stroke.ids,all?'补齐':'填入 '+P[sel][0]+' ×',null,stroke.prior)
 }
 function rewind(src,dest){
  if(!src.length||op||touches.size||navigating!==null)return
@@ -77,8 +104,8 @@ function rewind(src,dest){
  setMode(3)
  const changedLayer=st!==entry.st
  if(changedLayer){selectLayer(entry.st);hover=-1}
- for(let i of entry.ids)m[i]=1-m[i]
- countChanges(entry.ids)
+ swapBeads(entry)
+ countChanges(entry)
  sel=entry.before
  if(!counts[st][sel])pick()
  if(src===forward&&!changedLayer&&tool===entry.tool)afterStroke(entry.ids,entry.anchor,entry.before)
@@ -134,7 +161,7 @@ function holdToPick(stroke){
 }
 function rollback(){
  stopHold()
- if(op?.ids)for(const i of op.ids)m[i]=1-m[i]
+ if(op?.ids?.length)swapBeads(op)
  if(op?.ids?.length)fillCache=null
  op=null
  draw()
@@ -293,9 +320,9 @@ function endStroke(e){
  if(a.ids.length){
   // A component may be cached from an earlier hover far from the tap.
   // Free fills should continue from the actual contact, not that cache seed.
-  completeStroke(a.ids,tool===3?'擦除':tool===2?'填入':'已拼',tool===2?a.i:a.ids.at(-1))
+  completeStroke(a.ids,tool===3?'擦除':tool===2?'填入':'已拼',tool===2?a.i:a.ids.at(-1),a.prior)
  }else if(a.i>=0&&o[a.i]!==st)boardNote('这里没有本层的格子')
- else if(a.i>=0&&tool===0&&d[a.i]!==sel&&!m[a.i])boardNote('需要 '+P[d[a.i]][0]+' · '+pickAction())
+ else if(guide&&a.i>=0&&tool===0&&wrong.has(a.i))boardNote('图纸 '+P[d[a.i]][0]+' · '+pickAction())
 }
 cvs.onpointerdown=beginStroke
 cvs.onpointermove=moveStroke
@@ -350,6 +377,20 @@ $('size').onchange=e=>{
  commitView();load(+e.target.value)
 }
 $('place').onclick=placeTarget
+// Visiting a mismatch is reversible navigation. Only a subsequent stroke
+// changes the bead, and D is limited to the single highlighted cell.
+$('findMistake').onclick=()=>{
+ if(!wrong.size||op||touches.size||navigating!==null)return
+ const last=focus?.[0]??-1
+ let i=m.findIndex((_,k)=>k>last&&wrong.has(k))
+ if(i<0)i=m.findIndex((_,k)=>wrong.has(k))
+ endPreview();setMode(3);clearTarget()
+ sel=d[i];tool=0;guide=true;spotlight=false
+ z=boundedZoom(Math.max(z,levelAt(24)))
+ showTarget([i,i]);positionBoard()
+ invalidatePaintedView();ui();rememberView()
+ boardNote('已放 '+P[wrong.get(i)][0]+' · 点绿框改为 '+P[sel][0])
+}
 $('prev').onclick=()=>stage(st-1)
 $('next').onclick=()=>stage(st+1)
 $('solo').onclick=()=>{if(mode<2)setMode(2);solo=!solo;ui();rememberView()}

@@ -169,7 +169,7 @@ $('printView').onclose=()=>{
  $('printZoom').onclick=$('printRetry').onclick=null
 }
 function progressText(num,sum){
- return (num<sum/1000?'<0.1':Math.floor(1000*num/sum)/10)+'%'
+ return (num>0&&num<sum/1000?'<0.1':Math.floor(1000*num/sum)/10)+'%'
 }
 // Each size can have its own design. Show the chart's actual cells even
 // after the high-resolution painting has replaced the quick reference.
@@ -184,7 +184,8 @@ function studyButton(button,art,study,dialog){
  const data=book.works[identity(art)]?.boards[size]
  const num=data?beadCount(data):0,sum=study.w*study.h
  const fine=study.w>32||study.h>32
- const label=(study.name||'小图')+' · '+(num?num===sum?'已完成':progressText(num,sum):fine?study.w+' × '+study.h:fmt(sum)+' 颗')
+ const correct=data?correctCount(data):0
+ const label=(study.name||'小图')+' · '+(num?correct===sum?'已完成':progressText(correct,sum):fine?study.w+' × '+study.h:fmt(sum)+' 颗')
  if(fine)button.classList.add('fine')
  const current=identity(art)===workID&&size===key
  button.classList.toggle('current',current)
@@ -307,9 +308,9 @@ function tiles(group=shelfGroup){
  const saved=e?.boards[sizeID(b)]
  if(saved){
  const trim=id==='miku-seaside@1'&&saved.workspace?.visibleOnly===true
- const num=trim?visibleProgress(b,saved):beadCount(saved)
+ const num=trim?visibleProgress(b,saved):correctCount(saved)
  const sum=trim?b.w*b.h:b.layers.reduce((n,s)=>n+decode(s).filter(q=>q!==255).length,0)
- if(num){progress=progressText(num,sum);started=true}
+ if(num||saved.offColor?.length&&(!trim||visibleProgress(b,saved,true))){progress=progressText(num,sum);started=true}
  else if(trim&&beadCount(saved)){progress='叠画有进度';started=true}
  if(trim)progress='精简 · '+progress
  }

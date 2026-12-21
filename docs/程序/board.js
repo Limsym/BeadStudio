@@ -184,13 +184,40 @@ function boardNote(text){
  note(text)
  actionNotice={cell:hover,past:false}
 }
-let layers,marks,total,finalGrid,colorCount
+// marks tracks matches for the guide. A misplaced bead occupies a real
+// position, but remains a target until its colour matches the chart.
+let layers,marks,total,finalGrid,colorCount,mistakes,wrong,coveredColors
+function placedColor(i,s=st){
+ return marks[s][i]?layers[s][i]:mistakes[s].get(i)??255
+}
+function occupied(s){return filled[s]+mistakes[s].size}
+function placedCount(through=N){
+ let count=0
+ for(let s=1;s<=through;s++)count+=occupied(s)
+ return count
+}
 function pack(){
  const n=w*h,bits=coveredMarks?coveredMarks.slice():new Uint8Array(n*Math.ceil(N/8))
- for(let k=1;k<=N;k++)marks[k].forEach((v,i)=>{if(v)bits[i+((k-1)>>3)*n]|=1<<((k-1)%8)})
+ for(let k=1;k<=N;k++){
+  const offset=((k-1)>>3)*n,bit=1<<((k-1)%8)
+  marks[k].forEach((v,i)=>{if(v)bits[i+offset]|=bit})
+  for(const i of mistakes[k].keys())bits[i+offset]|=bit
+ }
  return encode(bits)
 }
-function snapshot(){return {project:workID,size:key,stage:st,placed:pack(),workspace:workspace()}}
+// Keep the old occupied-cell bitset. Only exceptions need a palette index.
+// Sort by layer and cell so undo and cross-tab comparisons are deterministic.
+function snapshot(){
+ const saved={project:workID,size:key,stage:st,placed:pack(),workspace:workspace()}
+ const colors=coveredColors.slice()
+ for(let s=1;s<=N;s++)for(const [i,c] of mistakes[s])colors.push([(s-1)*w*h+i,c])
+ if(colors.length)saved.offColor=colors.sort((a,b)=>a[0]-b[0])
+ return saved
+}
+function occupiedAt(bits,pos,n){
+ const layer=Math.floor(pos/n)
+ return !!(bits[(layer>>3)*n+pos%n]&(1<<(layer%8)))
+}
 function valid(a,art=ART){
  if(!a||a.project!==identity(art)||!Number.isInteger(a.stage)||a.stage<1||a.stage>art.lessons.length||typeof a.placed!=='string')return false
  let b=art.boards.find(b=>sizeID(b)===a.size)
@@ -198,6 +225,17 @@ function valid(a,art=ART){
  try{
  let n=b.w*b.h,arr=decode(a.placed),nl=b.layers.length
  if(arr.length!==n*Math.ceil(nl/8)||nl%8&&arr.subarray(arr.length-n).some(v=>v>=(1<<(nl%8))))return false
+ if(a.offColor!==undefined){
+  if(!Array.isArray(a.offColor)||a.offColor.length>n*nl)return false
+  let last=-1
+  for(const pair of a.offColor){
+   if(!Array.isArray(pair)||pair.length!==2)return false
+   const [pos,c]=pair
+   if(!Number.isInteger(pos)||pos<=last||pos>=n*nl||!occupiedAt(arr,pos,n)||
+      !Number.isInteger(c)||c<0||c>=art.palette.length)return false
+   last=pos
+  }
+ }
  return b.layers.every((enc,j)=>decode(enc).every((v,i)=>v<255||!(arr[i+(j>>3)*n]&(1<<(j%8)))))
  }catch{return false}
 }
@@ -216,8 +254,14 @@ function convert(a){
  if(!valid(v))throw Error()
  return v
 }
-function selectLayer(s){st=s;d=layers[s];m=marks[s];o=d.map(c=>c===255?0:s);clearTarget()}
-function topAt(i,k,placed){for(let j=k;j>0;j--)if(layers[j][i]!==255&&(!placed||marks[j][i]))return layers[j][i];return 255}
+function selectLayer(s){st=s;d=layers[s];m=marks[s];wrong=mistakes[s];o=d.map(c=>c===255?0:s);clearTarget()}
+function topAt(i,k,placed){
+ for(let j=k;j>0;j--){
+  const c=placed?placedColor(i,j):layers[j][i]
+  if(c!==255)return c
+ }
+ return 255
+}
 function load(index,custom,keepHistory=false){
  setExpanded(false)
  clearNote()
@@ -225,6 +269,7 @@ function load(index,custom,keepHistory=false){
  clearTimeout(viewTimer);viewTimer=0
  let b=ART.boards[index];$('size').value=index;w=b.w;h=b.h;key=sizeID(b)
  layers=[null,...b.layers.map(decode)];marks=layers.map(q=>q&&new Uint8Array(q.length))
+ mistakes=layers.map(()=>new Map());coveredColors=[]
  finalGrid=new Uint8Array(w*h)
  for(let i=0;i<finalGrid.length;i++)finalGrid[i]=topAt(i,N,false)
  colorCount=new Set(finalGrid).size
@@ -232,13 +277,18 @@ function load(index,custom,keepHistory=false){
  coveredMarks=seasideBoard()&&a?.workspace?.visibleOnly===true?projectSeaside(bits):null
  if(bits){
  for(let s=1;s<=N;s++)marks[s].forEach((_,i)=>marks[s][i]=layers[s][i]===255?0:bits[i+((s-1)>>3)*w*h]>>((s-1)%8)&1)
+ for(const [pos,c] of a.offColor||[]){
+  const s=1+Math.floor(pos/(w*h)),i=pos%(w*h)
+  if(layers[s][i]===255)coveredColors.push([pos,c])
+  else if(layers[s][i]!==c){marks[s][i]=0;mistakes[s].set(i,c)}
+ }
  }
  sizeMap()
  bounds(false)
  $('colors').scrollTop=0
  selectLayer(a?a.stage:1)
  if(!keepHistory){historyBack=[];forward=[]}
- hover=-1;sel=-1;mode=marks.some(q=>q&&q.some(Boolean))||a?.workspace?.painting===true?3:1;tool=0;solo=false;guide=true
+ hover=-1;sel=-1;mode=marks.some(q=>q&&q.some(Boolean))||mistakes.some(map=>map.size)||a?.workspace?.painting===true?3:1;tool=0;solo=false;guide=true
  nums=Array.from({length:N+1},()=>P.map(()=>0));steps=nums.map(()=>0)
  for(let s=1;s<=N;s++)layers[s].forEach(c=>{if(c!==255){nums[s][c]++;steps[s]++}})
  seasidePlan=seasideBoard()?nums.map((_,s)=>s&&seasideGroups(s)):null
@@ -414,10 +464,12 @@ function chooseColor(c,anchor){
 function ui(){
  const done=filled.reduce((a,b)=>a+b,0),remaining=steps[st]-filled[st]
  document.body.classList.toggle('painting',mode===3)
- $('percent').textContent=(done>0&&done<total/1000?'<0.1':done===total?'100':(Math.floor(done*1000/total)/10))+'%'
- $('prog').value=done/total;$('total').textContent=fmt(done)+' / '+fmt(total)+' 颗'
- $('review').hidden=done===0
- $('saved').hidden=done>0
+ $('percent').textContent=progressText(done,total)
+ $('prog').value=done/total
+ const placed=placedCount()
+ $('total').textContent=placed===done?fmt(done)+' / '+fmt(total)+' 颗':'拼对 '+fmt(done)+' / '+fmt(total)
+ $('review').hidden=placed===0
+ $('saved').hidden=placed>0
  active('layers',st-1);active('modes',mode);active('brushes',tool)
  if(!remaining||tool!==0)spotlight=false
  $('spot').hidden=mode!==3||!remaining
@@ -437,7 +489,8 @@ function ui(){
    else delete text.dataset.subject
   }
   e.querySelector('small').textContent=fmt(filled[s])+' / '+fmt(steps[s])
-  e.lastChild.textContent=filled[s]===steps[s]?'✓':''
+  e.lastChild.textContent=mistakes[s].size?'!':filled[s]===steps[s]?'✓':''
+  e.classList.toggle('mistaken',!!mistakes[s].size)
   e.style.setProperty('--progress',100*filled[s]/steps[s]+'%')
  }
  $('undo').disabled=!historyBack.length;$('redo').disabled=!forward.length
@@ -476,6 +529,12 @@ function ui(){
  $('fillColor').hidden=$('fillLayer').hidden=!remaining
  $('fillColor').textContent='填满本色 '+P[sel][0]
  $('counts').textContent=remaining?'还差 '+fmt(remaining)+' 颗':'本层完成 ✓'
+ const find=$('findMistake')
+ find.hidden=!wrong.size||mode<2
+ $('counts').hidden=!find.hidden
+ find.textContent='错色 '+fmt(wrong.size)
+ find.title='定位下一颗错色豆并选中图纸颜色'
+ find.setAttribute('aria-label','本层错色 '+fmt(wrong.size)+' 颗，'+find.title)
  updatePalette()
  status();draw()
 }
@@ -516,6 +575,7 @@ function updateLesson(remaining=steps[st]-filled[st],color=P[sel][0]+' '+P[sel][
 }
 function chartState(i){
  if(o[i]!==st)return solo?'本层空格':'下层参考'
+ if(wrong.has(i))return '错放 '+P[wrong.get(i)][0]
  return m[i]?'已拼':d[i]===sel?'本色待拼':'待拼'
 }
 // A tablet may switch between touch, a pen and a mouse without changing
@@ -529,6 +589,7 @@ function pickAction(){
 }
 function beadState(i){
  if(!guide||op?.pan||space||tool===4)return ''
+ if(wrong.has(i))return '图纸 '+P[d[i]][0]
  if(m[i])return '已拼'
  if(tool===3)return '未拼'
  return tool===0&&d[i]!==sel?pickAction():'待拼'
@@ -542,7 +603,7 @@ function status(pointerOnly=false){
  }
  // A gap in the current layer is still a real position under the pointer.
  // Only fall back to the suggested span once the pointer leaves the grid.
- const isHover=hover>=0&&mode>=2&&(mode===2||m[hover]||guide)
+ const isHover=hover>=0&&mode>=2&&(mode===2||m[hover]||wrong.has(hover)||guide)
  const target=mode===3&&tool<=2&&guide&&focus?focus:null
  const index=isHover?hover:target?.[0]
  let text=['作品参考','成品示范 · '+colorCount+' 色',solo?'仅本层 · 放大看色号':'本层蓝图 · 下层淡显',
@@ -556,7 +617,8 @@ function status(pointerOnly=false){
   const coords=isHover?row+' 行 · '+col+' 列':runPosition(target,compact&&target[0]!==target[1],' · ')
   const marker=isHover?'':spotlight?'黄框 ':'绿框 '
   const state=isHover?beadState(index):''
-  text=coords+(compact?'\n':'　')+marker+colorName(d[index])+(state?' · '+state:'')
+  const c=isHover&&mode===3&&wrong.has(index)?wrong.get(index):d[index]
+  text=coords+(compact?'\n':'　')+marker+colorName(c)+(state?' · '+state:'')
  }else if(mode===2){
   const key='绿边 '+P[sel][0]+(filled[st]?scale<9?' · 已拼淡显':' · 圆格已拼':'')
   text=filled[st]===steps[st]?'本层已拼完 · 全部色号':key+(compact?'\n':' · ')+pickAction()+'开拼'

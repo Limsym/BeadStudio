@@ -138,6 +138,17 @@ function drawPaper(g){
  g.fillRect(L-2,T-2,w*scale+4,h*scale+4)
 }
 let paintedTarget=null,paintedRegion=null
+// Draw a small amber diamond above the guide, never on the saved artwork.
+function markMistake(g,x,y,s){
+ const r=Math.min(6,s*.27),u=x+s-r,v=y+r
+ g.beginPath()
+ g.moveTo(u,v-r);g.lineTo(u+r,v);g.lineTo(u,v+r);g.lineTo(u-r,v);g.closePath()
+ g.fillStyle='#ff941f';g.fill()
+ if(s>=8){
+  g.strokeStyle='#58250a';g.lineWidth=Math.min(3,r*.65);g.stroke()
+  g.strokeStyle='#fff8e6';g.lineWidth=Math.min(1.5,r*.32);g.stroke()
+ }
+}
 function paint(){
  paintedTarget=paintedRegion=null
  raf=0;if(!w||!X)return
@@ -190,6 +201,12 @@ function paint(){
   if(S<3&&guidedAxes()){
    g.fillStyle=spotlight?'#ffcf43':'#005a48'
    g.fillRect(u,v,runCols(focus)*S,runRows(focus)*S)
+  }
+ }
+ if(mode===2||mode===3&&guide){
+  for(const i of wrong.keys()){
+   const x=i%w,y=Math.floor(i/w)
+   if(x>=x1&&x<x2&&y>=y1&&y<y2)markMistake(g,L+x*S,T+y*S,S)
   }
  }
  if(a){

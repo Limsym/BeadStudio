@@ -1,7 +1,7 @@
 <!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>拼豆工坊 · BeadStudio</title><meta name="description" content="逐层拼出一幅画。拼豆与方块像素随时切换，支持本地图片制版、自动保存和蓝图导出。">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cg fill='none' stroke-width='6' stroke='%232b7878'%3E%3Ccircle cx='10' cy='10' r='6'/%3E%3Ccircle cx='30' cy='10' r='6' stroke='%23f3ac6d'/%3E%3Ccircle cx='10' cy='30' r='6' stroke='%236ec2b4'/%3E%3Ccircle cx='30' cy='30' r='6'/%3E%3C/g%3E%3C/svg%3E">
-<link rel="stylesheet" href="程序/studio.css?v=19">
-<link rel="stylesheet" href="程序/focus.css?v=9">
+<link rel="stylesheet" href="程序/studio.css?v=20">
+<link rel="stylesheet" href="程序/focus.css?v=10">
 <link rel="stylesheet" href="程序/guide.css?v=10">
 <link rel="stylesheet" href="程序/updates.css?v=7">
 <body><header><div class="brand"><svg width="38" height="38" viewBox="0 0 40 40"><g fill="none" stroke-width="5.8"><circle cx="10" cy="11" r="6" stroke="#2b7878"/><circle cx="29" cy="10" r="6" stroke="#f3ac6d"/><circle cx="10" cy="30" r="6" stroke="#6ec2b4"/><circle cx="29" cy="29" r="6" stroke="#235660"/></g></svg><div><strong>拼豆工坊</strong><small id="currentWork">离线作品库</small></div></div>
@@ -52,13 +52,14 @@
 </div>
 <div id="kit" hidden>
  <div class="tabs" id="brushes" role="group" aria-label="拼板工具">
-  <button title="单色 (B) · 只拼所选颜色，Shift 拖动走直线">单色</button><button title="跟色 (A) · 自动匹配经过的格子，Shift 拖动走直线">跟色</button><button title="填充 (F) · 铺满相连的同色空格">填充</button><button title="擦除 (E) · 仅擦除本层，Shift 拖动走直线">擦除</button><button title="移动 (V) · 也可按住空格拖动">移动</button>
+  <button title="单色 (B) · 按选色落豆，允许拼错。Shift 拖动走直线">单色</button><button title="跟色 (A) · 自动匹配经过的格子，Shift 拖动走直线">跟色</button><button title="填充 (F) · 按图纸补齐相连的同色格">填充</button><button title="擦除 (E) · 仅擦除本层，Shift 拖动走直线">擦除</button><button title="移动 (V) · 也可按住空格拖动">移动</button>
  </div>
  <div class="line"><span id="hint"></span><button id="hide" title="开关拼板提示 (G)">隐藏提示</button></div>
 </div>
 <div id="fills"><button id="reviewHere" hidden></button><button id="bucket" title="点击色块，填满上下左右相连的同色格">区域填充</button><button id="spot" hidden aria-pressed="false" title="突出本色待拼格，切换到单色工具 (Q)">找本色</button><button id="fillColor" title="一次补齐本层选中的所有同色格">填满本色</button><button id="fillLayer" title="一次补齐当前图层，可撤销">填满本层</button></div></div>
 <div class="line heading">
  <b>本层色卡</b><small id="counts"></small>
+ <button id="findMistake" hidden></button>
  <button id="pendingOnly" title="只显示还没拼完的颜色" aria-pressed="false" aria-controls="colors">仅待拼<span id="pendingColors"></span></button>
 </div>
 <div id="colors" role="group" aria-label="本层色卡"></div>
@@ -73,6 +74,15 @@
        data-brief="keep" lets an important tip survive a missed release.
        Add data-priority="high" to keep essential controls ahead of smaller tips.
        Use the same data-topic on tips that teach the same operation. -->
+  <article data-release="2026122101">
+   <time datetime="2026-12-21">2026 年 12 月 21 日</time>
+   <h3>新功能</h3>
+   <ul>
+    <li data-brief="keep" data-topic="handColor"><b>单色手拼可以拼错了</b>
+     <p>选一颗喜欢的颜色，试着拼到别的色号上。橙色菱形标出错色，点「错色」找到它，再点绿框改正。想留下自己的配色，按 <kbd>G</kbd> 隐藏提示，回看和导出都会保留实际颜色。</p>
+    </li>
+   </ul>
+  </article>
   <article data-release="2026122041">
    <time datetime="2026-12-20">2026 年 12 月 20 日 · 第 41 次</time>
    <h3>体验改进</h3>
@@ -835,8 +845,9 @@
  <details>
   <summary>逐颗拼、沿直线拖或成片填充</summary>
   <p>小格难瞄准时，把鼠标移到附近，用方向键逐格微调。也可以按 <kbd>Tab</kbd> 选中画板，从绿框第一格开始。看画布下方的行列和色号，按回车只操作这一颗。按 <kbd>I</kbd> 取色，按 <kbd>N</kbd> 跳到下一段第一格。</p>
-  <p>「单色」只拼所选颜色。「跟色」会自动匹配经过的格子。「擦除」只擦当前层。用鼠标或笔时，按住 <kbd>Shift</kbd> 起笔，先横拖锁定一行，先竖拖锁定一列。</p>
-  <p>「填充」一次铺满上下左右相连的同色空格。移入或按住看轮廓和颗数，「含画外」表示还有格子不在视野内。松开确认，移出范围再松开或按 <kbd>Esc</kbd> 取消。按 <kbd>N</kbd> 按块定位。</p>
+  <p>「单色」按选色落豆，经过拼对的格子会跳过。用鼠标或笔时，按住 <kbd>Shift</kbd> 起笔，先横拖锁定一行，先竖拖锁定一列。「擦除」只擦当前层。</p>
+  <p>错色豆有橙色菱形，拼对才算进度。可以直接换色重拼。点「错色」会定位并选好图纸颜色，再点绿框或按 <kbd>D</kbd> 改正。按 <kbd>G</kbd> 隐藏标记，回看和导出「我的作品」始终保留实际配色。</p>
+  <p>「跟色」、按 <kbd>D</kbd> 拼一段和填充都会按图纸改正范围内的错色。「填充」一次补齐上下左右相连的同色格。移入或按住看轮廓和颗数，「含画外」表示还有格子不在视野内。松开确认，移出范围再松开或按 <kbd>Esc</kbd> 取消。按 <kbd>N</kbd> 按块定位。</p>
   <p>「填满本色」补齐本层所选颜色，「填满本层」补齐整层。每次填充都可一次撤销。</p>
  </details>
  <details>
@@ -969,21 +980,21 @@
  <p id="pictureStatus" role="status"></p>
  <div class="line"><button id="cancelPic" type="button">返回作品库</button><button class="primary" id="createArt" disabled>保存并开始</button></div>
 </form></dialog>
-<script src="程序/board.js?v=19"></script>
-<script src="程序/seaside.js?v=2"></script>
+<script src="程序/board.js?v=20"></script>
+<script src="程序/seaside.js?v=3"></script>
 <script src="程序/targets.js?v=22"></script>
 <script src="程序/view.js?v=17"></script>
-<script src="程序/surface.js?v=12"></script>
-<script src="程序/paint.js?v=16"></script>
-<script src="程序/inspection.js?v=16"></script>
-<script src="程序/controls.js?v=17"></script>
-<script src="程序/keyboard.js?v=10"></script>
+<script src="程序/surface.js?v=13"></script>
+<script src="程序/paint.js?v=17"></script>
+<script src="程序/inspection.js?v=17"></script>
+<script src="程序/controls.js?v=18"></script>
+<script src="程序/keyboard.js?v=11"></script>
 <script src="程序/guide.js?v=10"></script>
-<script src="程序/output.js?v=10"></script>
-<script src="程序/library.js?v=16"></script>
+<script src="程序/output.js?v=11"></script>
+<script src="程序/library.js?v=17"></script>
 <script src="程序/picture.js?v=9"></script>
-<script src="程序/web.js?v=9"></script>
-<script src="程序/backups.js?v=13"></script>
-<script src="程序/session.js?v=9"></script>
+<script src="程序/web.js?v=10"></script>
+<script src="程序/backups.js?v=14"></script>
+<script src="程序/session.js?v=10"></script>
 <script src="程序/updates.js?v=14"></script>
 </body></html>

@@ -36,12 +36,13 @@ function projectSeaside(bits){
  }
  return covered
 }
-function visibleProgress(board,saved){
+function visibleProgress(board,saved,includeWrong=false){
  const layers=board.layers.map(decode),bits=decode(saved.placed)
+ const errors=new Map(saved.offColor)
  let n=0
  for(let i=0;i<bits.length;i++){
   const top=layers.findLastIndex(layer=>layer[i]!==255)
-  if(bits[i]&(1<<top))n++
+  if(bits[i]&(1<<top)&&(includeWrong||!errors.has(top*bits.length+i)))n++
  }
  return n
 }

@@ -1927,7 +1927,7 @@ test('the compact readout fits a three-digit span and prioritizes the code over 
  assert.match(run('$("info").textContent'),/C16 霞光杏黄 · 待拼/)
 })
 
-test('a missed colour offers the next action for the last input on a hybrid tablet',()=>{
+test('mouse, pen and touch place the selected colour and offer the matching picker on a hybrid tablet',()=>{
  const run=pattern(Array(8).fill('#.#.#.#.'))
  run(`
   fit=12;cx=4;cy=4;nearCenter()
@@ -1938,14 +1938,17 @@ test('a missed colour offers the next action for the last input on a hybrid tabl
    return $('notify').textContent+' / '+$('pickHint').textContent
   }
  `)
- const code=run('P[1][0]')
- assert.equal(run('miss("mouse")'),'需要 '+code+' · 右键取色 / 右键取色')
- assert.equal(run('miss("pen")'),'需要 '+code+' · 点选色卡 / 点选色卡')
+ const notice=run('"已放 "+P[0][0]+" · 图纸 "+P[1][0]+" / "')
+ assert.equal(run('miss("mouse")'),notice+'右键取色')
+ run('rewind(historyBack,forward)')
+ assert.equal(run('miss("pen")'),notice+'点选色卡')
+ run('rewind(historyBack,forward)')
  run('window.matchMedia=()=>({matches:false})')
- assert.equal(run('miss("touch")'),'需要 '+code+' · 长按取色 / 长按取色')
+ assert.equal(run('miss("touch")'),notice+'长按取色')
  run('moveStroke({...pointer(4,L+3.5*scale,T+3.5*scale),pointerType:"mouse"});drawCloseup()')
  assert.equal(run('$("pickHint").textContent'),'右键取色')
- assert.ok(run('sel===0&&!filled[st]&&!historyBack.length&&!op&&!touches.size'))
+ assert.ok(run('sel===0&&!filled[st]&&historyBack.length===1&&!op&&!touches.size'))
+ assert.ok(run('wrong.get(27)===0&&tileAt(27,true)===tile.placed&&topAt(27,1,true)===0&&topAt(27,1,false)===1'))
 })
 
 test('narrow readouts put the exact quantity and offscreen warning ahead of a transient notice',()=>{
@@ -2143,13 +2146,13 @@ test('single colour Enter respects the palette, I, pointer handoff and whole-run
  const run=keyboardStudio()
  run(`
   const other=d.findIndex((c,i)=>c!==sel&&o[i]===st&&i%w>0)
-  inspectCell(other-1);keyHit('ArrowRight');paint();keyHit('Enter')
+  inspectCell(other-1);keyHit('ArrowRight');paint();keyHit('Enter');paint()
  `)
- assert.ok(run('hover===other&&!filled[st]&&$("info").textContent.includes("按 I 取色")'))
+ assert.ok(run('hover===other&&!filled[st]&&wrong.get(other)===sel&&$("info").textContent.includes("I 取色")'))
  run('keyHit("i");keyHit("Enter")')
  assert.ok(run('sel===d[other]&&!filled[st]&&aiming()'))
  run('paint();keyHit("Enter");paint()')
- assert.ok(run('filled[st]===1&&m[other]===1&&JSON.stringify(camera())===origin'))
+ assert.ok(run('filled[st]===1&&m[other]===1&&!wrong.size&&JSON.stringify(camera())===origin'))
  run('inspectCell(other);paint()')
  assert.ok(run('!aiming()&&!keyHit("Enter")&&live==="off"&&filled[st]===1'))
  run('keyHit("n");updateLesson();paint()')
@@ -2364,12 +2367,92 @@ function pattern(rows){
   function paintCells(...ids){
    op={ids:[]}
    for(const i of ids)dab(i)
-   const stroke=op.ids;op=null
-   if(stroke.length)completeStroke(stroke,'已拼')
+   const stroke=op;op=null
+   if(stroke.ids.length)completeStroke(stroke.ids,'已拼',undefined,stroke.prior)
   }
  `)
  return run
 }
+
+test('a mixed hand stroke keeps mistakes, protects correct neighbours, and only counts matches',()=>{
+ const run=pattern(Array(8).fill('#.#.#.#.'))
+ run(`
+  loading=false;ui=updateWorkbench;paintCells(0,1,2,3,2,1);paint()
+  const before=snapshot()
+ `)
+ assert.ok(run('valid(before)&&beadCount(before)===4&&correctCount(before)===2&&filled[1]===2&&wrong.size===2'))
+ assert.ok(run('historyBack[0].ids.length===4&&counts[1][1]===32&&counts[1][0]===30&&$("findMistake").textContent==="错色 2"'))
+ run('rewind(historyBack,forward)')
+ assert.ok(run('placedCount()===0&&filled[1]===0&&$("findMistake").hidden'))
+ run('rewind(forward,historyBack);load(0,JSON.parse(JSON.stringify(before)));paint()')
+ assert.ok(run('wrong.get(1)===0&&wrong.get(3)===0&&sameMarks(snapshot(),before)&&placedCount()===4'))
+ run('chooseColor(1);paintCells(0,1,2);paint()')
+ assert.ok(run('filled[1]===3&&wrong.size===1&&m[0]&&m[1]&&m[2]&&placedCount()===4'))
+ assert.ok(run('pack()===before.placed&&!sameMarks(snapshot(),before)'))
+ run('rewind(historyBack,forward);$("findMistake").click();paint()')
+ assert.ok(run('wrong.has(focus[0])&&focus[0]===focus[1]&&d[focus[0]]===sel&&sameMarks(snapshot(),before)'))
+ run('const firstMistake=focus[0];$("findMistake").click();paint()')
+ assert.ok(run('wrong.has(focus[0])&&focus[0]!==firstMistake'))
+ run('placeTarget();paint()')
+ assert.ok(run('wrong.size===1&&filled[1]===3&&placedCount()===4'))
+ run('bulk(true);paint()')
+ assert.ok(run('!wrong.size&&filled[1]===64&&$("percent").textContent==="100%"&&!snapshot().offColor'))
+ run('rewind(historyBack,forward);rewind(historyBack,forward)')
+ assert.ok(run('sameMarks(snapshot(),before)'))
+})
+
+test('erase, cancelled replacement, follow and fill restore the original colour on undo',()=>{
+ const run=pattern(Array(8).fill('#.......'))
+ run('ui=updateWorkbench;paintCells(1);const original=snapshot();openReview()')
+ assert.ok(run('!filled[1]&&reviewStops.join()==="1"&&$("viewer").open&&placedCount()===1'))
+ run('$("viewer").close();chooseTool(3);paintCells(1)')
+ assert.ok(run('!placedCount()&&!wrong.size&&!filled[1]&&counts[1][1]===56'))
+ run('rewind(historyBack,forward);chooseTool(1);op={ids:[]};dab(1);rollback()')
+ assert.ok(run('sameMarks(snapshot(),original)&&!filled[1]&&wrong.get(1)===0'))
+ run('paintCells(1);paint()')
+ assert.ok(run('!wrong.size&&m[1]&&filled[1]===1'))
+ run('rewind(historyBack,forward);chooseTool(2);paintCells(1)')
+ assert.ok(run('filled[1]===56&&!wrong.size&&placedCount()===56'))
+ run('rewind(historyBack,forward)')
+ assert.ok(run('sameMarks(snapshot(),original)&&!filled[1]&&wrong.get(1)===0'))
+})
+
+test('a colour-only edit survives storage and alerts before replacing or merging a backup',()=>{
+ const run=studio()
+ run(`
+  loading=false;locate();const i=d.findIndex(c=>c!==sel),firstColor=sel
+  function place(i){
+   const stroke={ids:[]}
+   putBead(stroke,i,handColor(i));completeStroke(stroke.ids,'已拼',i,stroke.prior)
+  }
+  place(i)
+  const local=snapshot(),plan=restorePlan(local)
+  chooseColor(order().find(c=>c!==sel&&c!==d[i]))
+  place(i)
+  const changed=snapshot(),stored=decodeBook(localStorage.getItem(webKey)).works[workID].boards[key]
+ `)
+ assert.ok(run('sameMarks(stored,changed)&&local.placed===changed.placed&&!sameMarks(local,changed)&&compareProgress(local,changed).changed===1'))
+ assert.throws(()=>run('checkRestore(plan,[key])'),/有变化/)
+ run('const j=d.findIndex((c,k)=>c!==sel&&k!==i);place(j);const merged=combineProgress(local,snapshot());load(index,merged)')
+ assert.ok(run('valid(merged)&&wrong.get(i)===firstColor&&wrong.get(j)===changed.offColor[0][1]&&placedCount()===2'))
+ assert.ok(run('!valid({...merged,offColor:[[i,128]]})&&!valid({...merged,offColor:[[i,0],[i,1]]})&&!valid({...merged,offColor:[[w*h*N,0]]})'))
+ assert.ok(run('!valid({...merged,placed:encode(new Uint8Array(w*h))})'))
+})
+
+test('simplified layers keep hidden mistakes out of sight and restore their exact colours',()=>{
+ const run=studio()
+ run(`
+  locate()
+  const cellIndex=d.findIndex((c,i)=>c!==sel&&layers[2][i]!==255)
+  const color=sel
+  op={ids:[]};dab(cellIndex);const stroke=op;op=null
+  completeStroke(stroke.ids,'已拼',cellIndex,stroke.prior)
+  const saved=snapshot();changeProjection()
+ `)
+ assert.ok(run('coveredMarks&&!wrong.size&&!placedCount()&&sameMarks(saved,snapshot())&&valid(snapshot())'))
+ run('changeProjection()')
+ assert.ok(run('wrong.get(cellIndex)===color&&sameMarks(saved,snapshot())&&placedCount()===1'))
+})
 
 test('full view keeps the top and left of a small chart clear of the coordinate rulers',()=>{
  const run=pattern(Array(20).fill('#'.repeat(20)))
@@ -4278,6 +4361,26 @@ function restoreForm(offline=false){
  `)
  return run
 }
+
+test('an older backup cannot silently turn a mistake into a match at the same occupied position',async()=>{
+ const run=restoreForm()
+ run(`
+  locate()
+  const i=d.findIndex(c=>c!==sel),chosen=sel
+  const stroke={ids:[]}
+  putBead(stroke,i,sel);completeStroke(stroke.ids,'已拼',i,stroke.prior)
+  const legacy=snapshot();delete legacy.offColor
+  previewRestore(legacy)
+ `)
+ assert.ok(run('!selectedSizes().length&&$("confirmImport").disabled&&$("importTip").textContent.includes("颜色")'))
+ run('selectSize(key)')
+ assert.ok(run('$("confirmImport").textContent==="用备份替换"&&$("importTip").textContent.includes("改动 1 颗")'))
+ await run('$("confirmImport").onclick()')
+ assert.ok(run('!wrong.size&&m[i]&&filled[1]===1&&decode(pack())[i]===1'))
+ run('$("recover").click();selectSize(key)')
+ await run('$("confirmImport").onclick()')
+ assert.ok(run('wrong.get(i)===chosen&&!m[i]&&filled[1]===0&&placedCount()===1'))
+})
 
 test('a single-layer retouch accepts only the recorded earlier grid and keeps every marked position',async()=>{
  const run=restoreForm()

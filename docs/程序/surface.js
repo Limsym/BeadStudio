@@ -11,6 +11,7 @@ function tileAt(i,guiding){
   return lower===255?tile.paper:tile.ghost+lower
  }
  if(m[i])return tile.placed+c
+ if(wrong.has(i))return tile.placed+wrong.get(i)
  if(guide&&c!==255)return (tool===0&&c!==sel?tile.muted:tile.hint)+c
  const lower=solo?255:topAt(i,st-1,true)
  if(lower===255)return tile.paper

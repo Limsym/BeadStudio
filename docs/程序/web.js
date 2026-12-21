@@ -67,7 +67,7 @@ function blockWebSave(reason){
 // keep its other boards and this tab's live view. Never combine two different
 // sets of marks for the current board or drop outstanding local changes.
 function sameMarks(a,b){
- if(a&&b)return a.placed===b.placed
+ if(a&&b)return a.placed===b.placed&&JSON.stringify(a.offColor)===JSON.stringify(b.offColor)
  return !a&&!b||!decode((a||b).placed).some(Boolean)
 }
 function reconcileWeb(text){

@@ -30,13 +30,13 @@ function remember(h){
 function tell(msg){$('message').textContent=msg}
 function save(viewOnly=false){
  clearTimeout(viewTimer);viewTimer=0
- const previousMarks=snapshots[key]?.placed
+ const previousBoard=snapshots[key]
  if(viewOnly&&snapshots[key])snapshots[key].workspace=workspace()
  else snapshots[key]=snapshot()
  book.active=workID;book.works[workID]={current:key,boards:snapshots}
  if(loading)return
  if(online){
-  const changed=previousMarks===undefined?filled.some(Boolean):previousMarks!==snapshots[key].placed
+  const changed=!viewOnly&&!sameMarks(previousBoard,snapshots[key])
   saveWeb(changed);return
  }
  if(!handle)return

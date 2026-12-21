@@ -10,7 +10,7 @@ function resetArtDownloads(){
 function showSaveOptions(){
  fileVisit++
  resetArtDownloads()
- const done=filled.reduce((a,b)=>a+b,0)
+ const done=placedCount()
  $('filedesc').textContent=ART.title+' · '+w+' × '+h+' · 已拼 '+fmt(done)+' / '+fmt(total)+' 颗'
  pngBusy(false,false)
  $('one').textContent='第 '+pad(st)+' 层蓝图'
@@ -111,6 +111,8 @@ function bitCount(v){
 function beadCount(saved){
  return decode(saved.placed).reduce((n,v)=>n+bitCount(v),0)
 }
+function correctCount(saved){return beadCount(saved)-(saved.offColor?.length||0)}
+function boardArea(saved){return saved.size.split('x').reduce((a,b)=>a*b,1)}
 // Equal totals can hide different beads, including different layers at
 // the same position. Both snapshots have already passed verifyEntry.
 function compareProgress(local,saved){
@@ -122,17 +124,32 @@ function compareProgress(local,saved){
   lost+=bitCount(a&~b)
   added+=bitCount(b&~a)
  }
- return {local:kept+lost,saved:kept+added,lost,added}
+ let changed=0
+ if(here&&(local.offColor||saved.offColor)){
+  const n=boardArea(saved),a=new Map(local.offColor),b=new Map(saved.offColor)
+  for(const pos of new Set([...a.keys(),...b.keys()])){
+   if(occupiedAt(here,pos,n)&&occupiedAt(incoming,pos,n)&&a.get(pos)!==b.get(pos))changed++
+  }
+ }
+ return {local:kept+lost,saved:kept+added,lost,added,changed}
 }
 function combineProgress(local,saved){
  if(!local)return saved
  const bits=decode(local.placed)
  if(!bits.some(Boolean))return saved
  const extra=decode(saved.placed)
+ // On shared cells the local bead wins, including its actual colour.
+ const colors=local.offColor?.slice()||[]
+ if(saved.offColor){
+  const n=boardArea(saved)
+  for(const pair of saved.offColor)if(!occupiedAt(bits,pair[0],n))colors.push(pair)
+ }
  for(let i=0;i<bits.length;i++)bits[i]|=extra[i]
  // Keep the local layer and camera. Loading validates its suggested row
  // against the new marks, so a filled target cannot be placed again.
- return {...local,placed:encode(bits)}
+ const merged={...local,placed:encode(bits)}
+ if(colors.length)merged.offColor=colors.sort((a,b)=>a[0]-b[0])
+ return merged
 }
 function previewRestore(value){
  const plan=restorePlan(value)
@@ -144,18 +161,21 @@ function previewRestore(value){
  $('importError').textContent=''
  const choices=[]
  function updateSelection(){
-  let lost=0,added=0,count=0
+  let lost=0,added=0,changed=0,count=0
   for(const item of choices)if(item.box.checked){
-   lost+=item.lost;added+=item.added;count++
+   lost+=item.lost;added+=item.added;changed+=item.changed;count++
   }
   const replace=$('confirmImport'),merge=$('mergeImport'),tip=$('importTip')
   replace.disabled=!count
-  replace.textContent=lost?'用备份替换':'恢复所选进度'
-  replace.classList.toggle('replace',!!lost)
-  merge.hidden=!lost||!added
-  tip.classList.toggle('caution',!!lost)
-  if(lost)tip.textContent='替换会移除本地独有的 '+fmt(lost)+' 颗。'+
+  replace.textContent=lost||changed?'用备份替换':'恢复所选进度'
+  replace.classList.toggle('replace',!!(lost||changed))
+  merge.hidden=!(lost||changed)||!added
+  tip.classList.toggle('caution',!!(lost||changed))
+  if(changed)tip.textContent='替换会改动 '+fmt(changed)+' 颗的颜色'+(lost?'，并移除 '+fmt(lost)+' 颗':'')+'。'+
+   (added?'合并保留本地配色，只补入空格。':'请先确认已备份当前进度。')
+  else if(lost)tip.textContent='替换会移除本地独有的 '+fmt(lost)+' 颗。'+
    (added?'合并会保留它们，再补入备份中的 '+fmt(added)+' 颗。':'请先确认已备份当前进度。')
+  else if(choices.some(item=>item.changed))tip.textContent='同一格的颜色不同时，相关尺寸默认不勾选。'
   else if(choices.some(item=>item.lost))tip.textContent='有些拼豆只在本地，相关尺寸默认不勾选。'+
    (choices.some(item=>item.lost&&item.added)?'勾选后可合并两边的进度。':'勾选后可用备份替换。')
   else tip.textContent=count?'只替换勾选的尺寸，其他尺寸和作品保持不变。':'请选择要恢复的尺寸。'
@@ -167,20 +187,21 @@ function previewRestore(value){
   choices.push({box,...diff})
   row.className='importLine'
   box.type='checkbox';box.value=size
-  box.checked=!diff.lost&&(diff.added>0||size===entry.current)
+  box.checked=!diff.lost&&!diff.changed&&(diff.added>0||size===entry.current)
   box.onchange=updateSelection
   const name=size.replace('x',' × ')
   title.append(box,name)
   old.textContent=before[size]?fmt(diff.local):'未开始'
   next.textContent=fmt(diff.saved)
-  box.setAttribute('aria-label',name+'，当前 '+fmt(diff.local)+' 颗，备份 '+fmt(diff.saved)+' 颗'+
-   (diff.lost?'，本地独有 '+fmt(diff.lost)+' 颗，备份独有 '+fmt(diff.added)+' 颗':''))
+  const changeText=diff.changed?fmt(diff.changed)+' 颗颜色不同。':''
+  box.setAttribute('aria-label',name+'，当前 '+fmt(diff.local)+' 颗，备份 '+fmt(diff.saved)+' 颗。'+changeText+
+   (diff.lost?'本地独有 '+fmt(diff.lost)+' 颗，备份独有 '+fmt(diff.added)+' 颗。':''))
   row.append(title,old,next)
   const original=value?.format===backupFormat&&value.art.boards.find(b=>sizeID(b)===size)
   const recolored=original&&original.layers[0]!==art.boards.find(b=>sizeID(b)===size).layers[0]
-  if(diff.lost||recolored){
+  if(diff.lost||diff.changed||recolored){
    const detail=document.createElement('small')
-   detail.textContent=(diff.lost?'本地独有 '+fmt(diff.lost)+' 颗 · 备份独有 '+fmt(diff.added)+' 颗。':'')+
+   detail.textContent=changeText+(diff.lost?'本地独有 '+fmt(diff.lost)+' 颗 · 备份独有 '+fmt(diff.added)+' 颗。':'')+
     (recolored?'此图已修色。恢复后保留已拼位置，使用新版颜色。':'')
    row.append(detail)
   }
@@ -199,7 +220,7 @@ function checkRestore(plan,sizes){
  if(restoreBlocked())throw Error(pausedRestore)
  const latest=book.works[plan.id]?.boards||{}
  for(const size of sizes){
-  if(latest[size]?.placed!==plan.before[size]?.placed)throw Error('当前进度有变化，请重新核对备份。')
+  if(!sameMarks(latest[size],plan.before[size]))throw Error('当前进度有变化，请重新核对备份。')
  }
 }
 function replaceBoards(plan,sizes,combine=false){
@@ -265,7 +286,7 @@ $('confirmImport').onclick=()=>applyRestore(false)
 $('mergeImport').onclick=()=>applyRestore(true)
 $('reset').onclick=()=>{
  if(restoreBlocked()){$('fileMessage').textContent=pausedRestore;return}
- const amount=beadCount(snapshot()),hidden=amount-filled.reduce((a,b)=>a+b,0)
+ const amount=beadCount(snapshot()),hidden=amount-placedCount()
  const detail=hidden?'（含精简时隐藏的 '+fmt(hidden)+' 颗）':''
  if(!confirm('清空 '+w+' × '+h+' 已拼的 '+fmt(amount)+' 颗'+detail+'？其他尺寸不变。关闭网页前可在这里撤回。'))return
  const empty={project:workID,size:key,stage:1,placed:encode(new Uint8Array(m.length*Math.ceil(N/8)))}
