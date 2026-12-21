@@ -1,4 +1,81 @@
-let photo=null,draft=null
+let photo=null,draft=null,resizeSource=null,existingSize=null
+// Each size gets its own palette and progress. Link versions without
+// rewriting an older artwork, including versions made before resizing.
+function isPicture(a){
+ return a?.series==='图片制版'&&a.id.startsWith('pic-')&&a.lessons.length===1&&a.boards.length===1
+}
+function samePicture(a,b){
+ return isPicture(a)&&isPicture(b)&&(a.pictureRoot||a.id)===(b.pictureRoot||b.id)&&a.reference===b.reference
+}
+function pictureSizes(a){
+ return [...catalog.values()].filter(b=>samePicture(a,b)).sort((a,b)=>longEdge(a)-longEdge(b))
+}
+function longEdge(a){
+ const b=a.boards[0]
+ return Math.max(b.w,b.h)
+}
+function addPictureSizes(a){
+ const menu=$('size')
+ const {w,h}=a.boards[0]
+ menu.children[0].textContent=w+' × '+h+'　'+a.palette.length+' 色'
+ for(const other of pictureSizes(a)){
+  if(identity(a)===identity(other))continue
+  const {w,h}=other.boards[0]
+  menu.append(new Option(w+' × '+h+'　'+other.palette.length+' 色','picture:'+identity(other)))
+ }
+ menu.append(new Option('调整长边格数…','resize'))
+}
+function selectedLength(){
+ return Number($('length').value==='custom'?$('customLength').value:$('length').value)
+}
+function customField(){
+ const custom=$('length').value==='custom'
+ $('customRow').hidden=!custom
+ $('customLength').disabled=!custom||$('length').disabled
+}
+function setLength(edge){
+ const menu=$('length')
+ menu.value=String(edge)
+ if(menu.value!==String(edge)){
+  menu.value='custom'
+  $('customLength').value=edge
+ }
+ customField()
+}
+function pictureLimit(a){
+ const limits=[16,32,48]
+ return limits.includes(a.colorLimit)?a.colorLimit:limits.find(n=>n>=a.palette.length)||48
+}
+async function resizePicture(){
+ if(!isPicture(ART)||!ready||$('shelf').open)return
+ resetShelf()
+ const source=resizeSource=ART
+ $('shelfTitle').textContent='调整长边格数'
+ $('gallery').hidden=true;$('maker').hidden=false
+ $('pictureHelp').hidden=$('replacePic').hidden=true
+ $('resizeHelp').hidden=false
+ $('cancelPic').textContent='返回拼板'
+ $('name').value=source.title;$('name').readOnly=true
+ $('limit').value=pictureLimit(source)
+ setLength(longEdge(source))
+ $('details').textContent='正在读取图片…'
+ $('shelf').showModal()
+ $('shelf').scrollTop=0
+ $('length').focus?.({preventScroll:true})
+ const current=shelfTask(),image=new Image()
+ try{
+  image.src=source.reference
+  await image.decode()
+  if(!current())return
+  photo=image
+  makePicture()
+ }catch{
+  if(current()){
+   clearSample()
+   $('pictureStatus').textContent='未能读取保存的图片，原图纸和进度仍可使用。'
+  }
+ }
+}
 function hex(rgb){return rgb.map(c=>Math.round(c).toString(16).padStart(2,'0')).join('')}
 function reduceColors(rgba,limit){
  // Keep one sample per distinct RGB triplet. Repeated pixels share both
@@ -51,19 +128,27 @@ function reduceColors(rgba,limit){
 }
 function pictureBusy(saving){
  for(const id of ['name','length','limit','cancelPic','replacePic'])$(id).disabled=saving
- $('createArt').disabled=saving||!draft
- $('createArt').textContent=saving?'正在保存…':'保存并开始'
+ customField()
+ $('limit').disabled=saving||!!existingSize
+ $('createArt').disabled=saving||!draft||!!existingSize&&existingSize===resizeSource
+ let action=resizeSource?'另存并开始':'保存并开始'
+ if(existingSize)action=existingSize===resizeSource?'当前尺寸':'继续这个尺寸'
+ $('createArt').textContent=saving?'正在保存…':action
 }
 function clearSample(){
- draft=null
+ draft=existingSize=null
  $('sample').getContext('2d').clearRect(0,0,240,240)
  $('pictureColors').replaceChildren()
  $('details').textContent=$('pictureStatus').textContent=''
  $('createArt').disabled=true
 }
 function clearPicture(){
- photo=null;clearSample();pictureBusy(false)
- $('name').value=''
+ if($('length').value==='custom'&&(!Number.isInteger(selectedLength())||selectedLength()<8||selectedLength()>224))setLength(32)
+ photo=resizeSource=null;clearSample();pictureBusy(false)
+ $('name').value='';$('name').readOnly=false
+ $('pictureHelp').hidden=$('replacePic').hidden=false
+ $('resizeHelp').hidden=true
+ $('cancelPic').textContent='返回作品库'
  $('maker').hidden=true
  $('gallery').hidden=false
  $('shelfTitle').textContent='我的作品库'
@@ -71,10 +156,26 @@ function clearPicture(){
 function makePicture(){
  if(!photo||$('length').disabled)return
  clearSample()
- const edge=+$('length').value,f=edge/Math.max(photo.width,photo.height)
+ pictureBusy(false)
+ const edge=selectedLength()
+ if(!Number.isInteger(edge)||edge<8||edge>224){
+  $('pictureStatus').textContent='长边请输入 8 到 224 之间的整数。'
+  return
+ }
+ // A saved board is the authoritative preview. Resampling its JPEG again
+ // could shift a colour or erase a tiny detail that the player already saw.
+ existingSize=resizeSource&&pictureSizes(resizeSource).find(a=>longEdge(a)===edge)
+ if(existingSize){
+  draft=existingSize
+  $('limit').value=pictureLimit(draft)
+  showPicture(draft)
+  return
+ }
+ const f=edge/Math.max(photo.width,photo.height)
  const w=Math.round(photo.width*f),h=Math.round(photo.height*f)
  if(Math.min(w,h)<8){
-  $('pictureStatus').textContent='短边至少需要 8 格。请增加长边格数，或换一张图片。'
+  const min=Math.ceil(7.5*Math.max(photo.width,photo.height)/Math.min(photo.width,photo.height))
+  $('pictureStatus').textContent='短边至少需要 8 格。'+(min<=224?'这张图的长边请设为 '+min+' 格或更多。':'请先裁短图片再制作。')
   return
  }
  const a=make(w,h),g=a.getContext('2d')
@@ -82,8 +183,20 @@ function makePicture(){
  const rgba=g.getImageData(0,0,w,h).data
  const {colors,indices}=reduceColors(rgba,+$('limit').value)
  const palette=colors.map((color,i)=>[String.fromCharCode(65+Math.floor(i/9))+(i%9+1),'#'+color.toUpperCase(),color])
+ draft={format:'bead-art-1',id:'pic-'+crypto.randomUUID(),revision:1,title:'',series:'图片制版',defaultSize:0,
+  palette,colorLimit:+$('limit').value,lessons:[['整幅铺色','先从用量最大的颜色开始，放大检查细节。用「填充」铺好相连的色块，点色卡在原地换色。']],
+  boards:[{w,h,name:'原比例',layers:[encode(indices)]}]}
+ if(resizeSource){
+  draft.pictureRoot=resizeSource.pictureRoot||resizeSource.id
+  draft.reference=resizeSource.reference
+ }
+ showPicture(draft,a,indices)
+}
+function showPicture(art,canvas,grid){
+ const {palette}=art,{w,h,layers}=art.boards[0]
+ const indices=grid||decode(layers[0]),a=canvas||make(w,h)
  paintGrid(a,[indices],colorBytes(palette))
- const sc=$('sample').getContext('2d'),z=240/edge
+ const sc=$('sample').getContext('2d'),z=240/Math.max(w,h)
  sc.imageSmoothingEnabled=false
  sc.drawImage(a,(240-w*z)/2,(240-h*z)/2,w*z,h*z)
  const amounts=palette.map(()=>0)
@@ -96,10 +209,7 @@ function makePicture(){
   return sample
  }))
  $('details').textContent=w+' × '+h+' · '+fmt(w*h)+' 颗 · '+palette.length+' 色'
- draft={format:'bead-art-1',id:'pic-'+crypto.randomUUID(),revision:1,title:'',series:'图片制版',defaultSize:0,
-  palette,lessons:[['整幅铺色','先从用量最大的颜色开始，放大检查细节。用「填充」铺好相连的色块，点色卡在原地换色。']],
-  boards:[{w,h,name:'原比例',layers:[encode(indices)]}]}
- $('createArt').disabled=false
+ pictureBusy(false)
 }
 $('fromPicture').onclick=$('replacePic').onclick=()=>$('picture').click()
 $('picture').onchange=async e=>{
@@ -132,12 +242,26 @@ $('picture').onchange=async e=>{
   $('pictureStatus').textContent='请选择可读取的 PNG、JPEG 或 WebP 图片，文件不超过 32 MB。'
  }finally{img?.close()}
 }
-$('length').onchange=$('limit').onchange=makePicture
-$('cancelPic').onclick=()=>{resetShelf();$('fromPicture').focus?.()}
+$('length').onchange=()=>{
+ customField()
+ if(!$('customRow').hidden){
+  $('customLength').value=draft?longEdge(draft):''
+  $('customLength').focus?.();$('customLength').select?.()
+ }
+ makePicture()
+}
+$('customLength').oninput=$('limit').onchange=makePicture
+$('cancelPic').onclick=()=>{
+ if(resizeSource){$('shelf').close();return}
+ resetShelf();$('fromPicture').focus?.()
+}
 $('maker').onsubmit=async e=>{
  e.preventDefault()
  if(!draft||$('createArt').disabled||!$('shelf').open)return
  const a=draft
+ if(existingSize){
+  selectWork(a);$('shelf').close();return
+ }
  a.title=$('name').value.trim()
  if(!a.title){$('pictureStatus').textContent='请填写作品名。';$('name').focus?.();return}
  const current=shelfTask()
@@ -147,8 +271,9 @@ $('maker').onsubmit=async e=>{
   a.reference||=photo.toDataURL('image/jpeg',.94)
   await storeArtwork(a)
   if(!current()){if($('shelf').open)tiles();return}
+  const resized=!!resizeSource
   selectWork(a);$('shelf').close()
-  note(online?'作品已加入本机作品库':'作品已加入本地作品库')
+  note(resized?'已另存新尺寸 · 可从顶部切回原尺寸':online?'作品已加入本机作品库':'作品已加入本地作品库')
  }catch{
   if(current())$('pictureStatus').textContent=online?'未能保存，请检查浏览器存储权限和剩余空间。':'未能保存，请检查作品文件夹的写入权限。'
  }finally{if(current())pictureBusy(false)}

@@ -945,6 +945,65 @@ function pictureMaker(){
  return run
 }
 
+test('small pictures support all four short presets and arbitrary whole edges with live counts',async()=>{
+ const run=pictureMaker()
+ await run('const decoding=pictureInput("small");reads.small.ok(200,300);decoding')
+ for(const edge of [16,24,32,48,64,96,144,192]){
+  run(`$('length').value=${edge};$('length').onchange()`)
+  const width=Math.round(edge*2/3)
+  assert.equal(run('draft.boards[0].w'),width)
+  assert.equal(run('draft.boards[0].h'),edge)
+  assert.ok(run(`$('details').textContent.includes(fmt(${edge*width})+' 颗')&&!$('createArt').disabled`))
+ }
+ run('$("length").value="custom";$("length").onchange()')
+ for(const edge of ['',7,8,15.5,225]){
+  run(`$('customLength').value=${JSON.stringify(edge)};$('customLength').oninput()`)
+  assert.ok(run('!draft&&$("createArt").disabled&&!$("customLength").disabled&&$("pictureStatus").textContent'))
+ }
+ run('$("customLength").value=27;$("customLength").oninput()')
+ assert.ok(run('draft.boards[0].h===27&&draft.boards[0].w===18&&!$("createArt").disabled'))
+ run('$("length").value=16;$("length").onchange()')
+ assert.ok(run('$("customLength").disabled&&$("customRow").hidden&&draft.boards[0].h===16'))
+})
+
+test('older picture artwork can be resized after saving and both sizes keep independent marks',async()=>{
+ const run=pictureMaker()
+ await run('const decoding=pictureInput("stripes");reads.stripes.ok(300,300);decoding')
+ await run(`
+  loading=false
+  let writes=0,serial=0
+  crypto.randomUUID=()=>String(++serial)
+  Image=class {width=300;height=300;async decode(){}}
+  storeArtwork=async a=>{verifyArt(a);catalog.set(identity(a),a);writes++}
+  const submit=()=>$('maker').onsubmit({preventDefault(){}})
+  photo.toDataURL=()=>'data:image/jpeg;base64,AA=='
+  delete draft.colorLimit
+  submit()
+ `)
+ await run(`
+  const original=ART,primary=workID
+  locate();paint();placeTarget()
+  const first=pack()
+  function changeSize(value){return $('size').onchange({target:{value}})}
+  changeSize('resize')
+ `)
+ assert.ok(run('draft===original&&existingSize===original&&$("createArt").disabled&&$("name").readOnly'))
+ run('$("length").value=24;$("length").onchange();$("cancelPic").click()')
+ assert.ok(run('ART===original&&pack()===first&&!$("shelf").open&&writes===1'))
+ await run('changeSize("resize")')
+ await run('$("length").value=24;$("length").onchange();submit()')
+ assert.ok(run('w===24&&h===24&&!placedCount()&&writes===2&&ART!==original&&samePicture(ART,original)'))
+ run('const second=workID;locate();paint();placeTarget();const next=pack();changeSize("picture:"+primary)')
+ assert.ok(run('ART===original&&pack()===first&&w===64'))
+ await run('changeSize("resize")')
+ run('$("length").value=24;$("length").onchange()')
+ assert.ok(run('existingSize===catalog.get(second)&&$("limit").disabled&&!$("createArt").disabled'))
+ await run('submit()')
+ assert.ok(run('workID===second&&pack()===next&&writes===2&&ART.reference===original.reference'))
+ run('changeSize("picture:"+identity(art))')
+ assert.ok(run('workID===second&&pack()===next'))
+})
+
 test('only the latest photo can display a preview, including after closing and reopening the shelf',async()=>{
  const run=pictureMaker()
  await run(`

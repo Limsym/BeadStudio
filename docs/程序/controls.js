@@ -373,8 +373,17 @@ $('fit').onclick=toggleOverview
 $('minus').onclick=()=>zoom(1/1.45)
 $('plus').onclick=()=>zoom(1.45)
 $('size').onchange=e=>{
- if(op||touches.size){e.target.value=ART.boards.findIndex(b=>sizeID(b)===key);return}
- commitView();load(+e.target.value)
+ const choice=e.target.value
+ e.target.value=ART.boards.findIndex(b=>sizeID(b)===key)
+ if(op||touches.size||navigating!==null)return
+ commitView()
+ if(choice==='resize')return resizePicture()
+ if(String(choice).startsWith('picture:')){
+  const sibling=catalog.get(choice.slice(8))
+  if(sibling&&samePicture(ART,sibling))selectWork(sibling)
+  return
+ }
+ load(+choice)
 }
 $('place').onclick=placeTarget
 // Visiting a mismatch is reversible navigation. Only a subsequent stroke

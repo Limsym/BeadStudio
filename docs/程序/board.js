@@ -104,6 +104,7 @@ function selectWork(a,size){
  $('foot').hidden=N===1
  document.title=base+' / 拼豆工坊';$('currentWork').textContent=base
  $('size').replaceChildren(...a.boards.map((b,j)=>new Option(b.w+' × '+b.h+'　'+(b.name||''),j)))
+ if(isPicture(a))addPictureSizes(a)
  ref.src=a.reference
  css=P.map(q=>'#'+q[2])
  paletteRGB=colorBytes(P)

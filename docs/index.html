@@ -74,6 +74,15 @@
        data-brief="keep" lets an important tip survive a missed release.
        Add data-priority="high" to keep essential controls ahead of smaller tips.
        Use the same data-topic on tips that teach the same operation. -->
+  <article data-release="2026122102">
+   <time datetime="2026-12-21">2026 年 12 月 21 日 · 第 2 次</time>
+   <h3>新功能</h3>
+   <ul>
+    <li data-brief="keep" data-topic="pictureLength"><b>从 16 格小图开始拼</b>
+     <p>「用图片制作」新增 16、24、32、48 格，默认 32 格，也能自填长边格数。拼到一半想换大小，打开顶部尺寸菜单，选「调整长边格数」。新尺寸单独保存，切回原尺寸能接着拼。</p>
+    </li>
+   </ul>
+  </article>
   <article data-release="2026122101">
    <time datetime="2026-12-21">2026 年 12 月 21 日</time>
    <h3>新功能</h3>
@@ -971,28 +980,30 @@
   </figure>
   <div class="pictureSettings">
    <label>作品名<input id="name" maxlength="28" required autocomplete="off"></label>
-   <label>长边格数<select id="length"><option>64</option><option selected>96</option><option>144</option><option>192</option></select></label>
+   <label>长边格数<select id="length"><option>16</option><option>24</option><option selected>32</option><option>48</option><option>64</option><option>96</option><option>144</option><option>192</option><option value="custom">自定义…</option></select></label>
+   <label id="customRow" hidden>自定义<input id="customLength" type="number" min="8" max="224" step="1" inputmode="numeric" placeholder="8–224 格" aria-label="自定义长边格数" aria-describedby="pictureStatus" disabled></label>
    <label>最多颜色<select id="limit"><option>16</option><option selected>32</option><option>48</option></select></label>
-   <small>图片只在本机处理。单层图纸按原比例生成，透明处铺成白色。</small>
+   <small id="pictureHelp">图片只在本机处理。单层图纸按原比例生成，透明处铺成白色。</small>
+   <small id="resizeHelp" hidden>新尺寸会单独保存，从空白拼板开始。切回原尺寸可以继续之前的进度。</small>
    <button id="replacePic" type="button">换一张图片</button>
   </div>
  </div>
  <p id="pictureStatus" role="status"></p>
  <div class="line"><button id="cancelPic" type="button">返回作品库</button><button class="primary" id="createArt" disabled>保存并开始</button></div>
 </form></dialog>
-<script src="程序/board.js?v=20"></script>
+<script src="程序/board.js?v=21"></script>
 <script src="程序/seaside.js?v=3"></script>
 <script src="程序/targets.js?v=22"></script>
 <script src="程序/view.js?v=17"></script>
 <script src="程序/surface.js?v=13"></script>
 <script src="程序/paint.js?v=17"></script>
 <script src="程序/inspection.js?v=17"></script>
-<script src="程序/controls.js?v=18"></script>
+<script src="程序/controls.js?v=19"></script>
 <script src="程序/keyboard.js?v=11"></script>
 <script src="程序/guide.js?v=10"></script>
 <script src="程序/output.js?v=11"></script>
 <script src="程序/library.js?v=17"></script>
-<script src="程序/picture.js?v=9"></script>
+<script src="程序/picture.js?v=10"></script>
 <script src="程序/web.js?v=10"></script>
 <script src="程序/backups.js?v=14"></script>
 <script src="程序/session.js?v=10"></script>
