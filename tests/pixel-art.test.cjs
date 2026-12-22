@@ -1,29 +1,42 @@
 const test=require('node:test')
 const assert=require('node:assert/strict')
-const {tidyGrid,snapFlatEdges}=require('../docs/程序/pixel-art.js')
+const {tidyGrid,sampleCells}=require('../docs/程序/pixel-art.js')
 const rgba=colors=>Uint8ClampedArray.from(colors.flatMap(c=>[...c,255]))
 const dark=[16,16,24],light=[248,248,248],warm=[255,202,57]
 
 test('source colours win over a false grey edge, even with an antialiased centre',()=>{
- const cell=rgba([[130,130,130]])
  const samples=rgba([dark,dark,light,dark,[130,130,130],light,dark,dark,light])
- snapFlatEdges(cell,1,1,samples,3)
- assert.deepEqual(cell,rgba([dark]))
+ assert.deepEqual(sampleCells(1,1,samples,3),rgba([dark]))
 })
 
-test('a thin diagonal survives but gradients and detailed areas retain filtered sampling',()=>{
- const cell=rgba([[71,71,71]])
+test('a thin diagonal survives, smooth ramps keep their middle and fine checks blend',()=>{
  const diagonal=Array.from({length:25},(_,i)=>i%6===0?light:dark)
- snapFlatEdges(cell,1,1,rgba(diagonal),5)
- assert.deepEqual(cell,rgba([light]))
- for(const samples of [
-  Array.from({length:9},(_,i)=>[i*30,i*30,i*30]),
-  [light,dark,warm,dark,warm,light,warm,light,dark]
- ]){
-  const filtered=rgba([[129,138,150]])
-  snapFlatEdges(filtered,1,1,rgba(samples),3)
-  assert.deepEqual(filtered,rgba([[129,138,150]]))
+ assert.deepEqual(sampleCells(1,1,rgba(diagonal),5),rgba([light]))
+ const ramp=rgba(Array.from({length:9},(_,i)=>[i*30,i*30,i*30]))
+ assert.deepEqual(sampleCells(1,1,ramp,3),rgba([[120,120,120]]))
+ const checks=rgba([light,dark,warm,dark,warm,light,warm,light,dark])
+ assert.deepEqual(sampleCells(1,1,checks,3),rgba([[173,155,110]]))
+})
+
+test('a two-by-two source patch never reads through a row into the next cell',()=>{
+ const source=rgba([light,dark,warm,warm,dark,dark,warm,dark])
+ assert.deepEqual(sampleCells(2,1,source,2),rgba([dark,warm]))
+})
+
+test('textured cells consider the whole patch and the contrast against neighbouring cells',()=>{
+ const grey=v=>[v,v,v]
+ // The centre is the brightest fleck. The representative greys stay
+ // near the mean, with a lighter choice against dark neighbours.
+ const values=[70,80,90,100,175,105,110,120,130]
+ function samples(bg){
+  const rows=[]
+  for(let y=0;y<3;y++)rows.push(bg,bg,bg,...values.slice(3*y,3*y+3),bg,bg,bg)
+  return sampleCells(3,1,rgba(rows.map(grey)),3)
  }
+ const a=samples(10),b=samples(240)
+ assert.ok(a[4]>b[4]&&a[4]<175&&b[4]>70)
+ assert.ok(values.includes(a[4])&&values.includes(b[4]))
+ assert.deepEqual([a[0],a[8],b[0],b[8]],[10,10,240,240])
 })
 
 test('only a bead with support from its neighbours changes, without row wrapping or in-place cascades',()=>{

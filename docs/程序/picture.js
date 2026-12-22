@@ -230,22 +230,21 @@ function clearPicture(){
  $('shelfTitle').textContent='我的作品库'
 }
 function samplePicture(photo,canvas,tidy){
- const {width:w,height:h}=canvas,g=canvas.getContext('2d')
+ const {width:w,height:h}=canvas
+ const ratio=Math.min(photo.width/w,photo.height/h)
+ if(tidy&&ratio>=2){
+  const n=Math.max(w,h)<24&&ratio>=9?9:ratio>=5?5:ratio>=3?3:2
+  const detail=make(n*w,n*h).getContext('2d')
+  // Read the source fills directly, without filtering each probe.
+  detail.imageSmoothingEnabled=false
+  detail.drawImage(photo,0,0,n*w,n*h)
+  return sampleCells(w,h,detail.getImageData(0,0,n*w,n*h).data,n)
+ }
+ const g=canvas.getContext('2d')
  g.imageSmoothingEnabled=!tidy||photo.width>w
  g.imageSmoothingQuality='high'
  g.drawImage(photo,0,0,w,h)
- const rgba=g.getImageData(0,0,w,h).data
- const ratio=Math.min(photo.width/w,photo.height/h)
- if(tidy&&ratio>=2){
-  const n=Math.max(w,h)<24&&ratio>=9?9:ratio>=5?5:3
-  const detail=make(n*w,n*h).getContext('2d')
-  // Inspect the source itself. Averaging each probe would
-  // already turn two flat fills into several intermediate shades.
-  detail.imageSmoothingEnabled=false
-  detail.drawImage(photo,0,0,n*w,n*h)
-  snapFlatEdges(rgba,w,h,detail.getImageData(0,0,n*w,n*h).data,n)
- }
- return rgba
+ return g.getImageData(0,0,w,h).data
 }
 function pictureGrid(rgba,w,h,limit,level,tidy){
  const base=reduceColors(rgba,limit,level,tidy)

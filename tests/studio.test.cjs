@@ -4621,7 +4621,9 @@ test('landscape and whale retouches restore only the recorded chart, including p
   load(i,plan.entry.boards[size])
   return wrong.get(cell)===c&&m[cell+1]&&pack()===saved.placed&&valid(snapshot())
  }`)
- for(const file of [...middleEarth.filter((_,i)=>i%2===1),abyssalFile]){
+ const landscapes=['02','04','06','08','10','12','14','16','18','20','22','24']
+ const files=landscapes.map(n=>middleEarth.find(f=>f.includes('指环王-'+n+'-')))
+ for(const file of [...files,abyssalFile]){
   const art=chartOnly(file),prior=structuredClone(art)
   const changed=[]
   for(const [i,b] of prior.boards.entries()){
