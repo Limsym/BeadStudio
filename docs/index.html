@@ -1,6 +1,6 @@
 <!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>拼豆工坊 · BeadStudio</title><meta name="description" content="逐层拼出一幅画。拼豆与方块像素随时切换，支持本地图片制版、自动保存和蓝图导出。">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cg fill='none' stroke-width='6' stroke='%232b7878'%3E%3Ccircle cx='10' cy='10' r='6'/%3E%3Ccircle cx='30' cy='10' r='6' stroke='%23f3ac6d'/%3E%3Ccircle cx='10' cy='30' r='6' stroke='%236ec2b4'/%3E%3Ccircle cx='30' cy='30' r='6'/%3E%3C/g%3E%3C/svg%3E">
-<link rel="stylesheet" href="程序/studio.css?v=21">
+<link rel="stylesheet" href="程序/studio.css?v=22">
 <link rel="stylesheet" href="程序/focus.css?v=10">
 <link rel="stylesheet" href="程序/guide.css?v=10">
 <link rel="stylesheet" href="程序/updates.css?v=7">
@@ -79,6 +79,21 @@
        data-brief="keep" lets an important tip survive a missed release.
        Add data-priority="high" to keep essential controls ahead of smaller tips.
        Use the same data-topic on tips that teach the same operation. -->
+  <article data-release="2026122301">
+   <time datetime="2026-12-23">2026 年 12 月 23 日</time>
+   <h3>新功能</h3>
+   <ul>
+    <li data-brief="keep" data-topic="pixelTidy" data-priority="high"><b>图片制版可以整理像素</b>
+     <p>新图默认开启「整理像素」，减少轮廓边缘的杂色和零散的近色。取消勾选就能对比。已有的自制图可从顶部尺寸菜单打开「调整长边格数和颜色」，勾选后另存，原版进度会保留。</p>
+    </li>
+   </ul>
+   <h3>体验改进</h3>
+   <ul>
+    <li data-brief="keep" data-topic="beadDrawings"><b>小尺寸也能看清鲸眼和尾鳍</b>
+     <p>《向深处见微光》的 48 格徽章改用 15 色，64 格改用 19 色。夏尔的圆门、摩瑞亚的七星、灰港的天鹅船首等也已逐格调整。内置图纸保留已拼位置，按新版配色显示。</p>
+    </li>
+   </ul>
+  </article>
   <article data-release="2026122201">
    <time datetime="2026-12-22">2026 年 12 月 22 日</time>
    <h3>新功能</h3>
@@ -1003,8 +1018,9 @@
    <label>最多颜色<select id="limit"><option selected value="auto">自动 · 合并近色</option><option>2</option><option>4</option><option>8</option><option>12</option><option>16</option><option>32</option><option>48</option><option value="custom">自定义…</option></select></label>
    <label id="toleranceRow">合并容差<select id="tolerance"><option value="0">小 · 细致，最多 12 色</option><option value="1" selected>中 · 均衡，最多 8 色</option><option value="2">大 · 精简，最多 6 色</option></select></label>
    <label id="limitRow" hidden>自定色数<input id="customLimit" type="number" min="1" max="128" step="1" inputmode="numeric" placeholder="1–128 色" aria-label="自定义最多颜色" aria-describedby="pictureStatus" disabled></label>
+   <label class="tidyChoice"><input type="checkbox" id="tidy" checked>整理像素<small>收拢碎色，减少边缘杂色</small></label>
    <small id="pictureHelp">图片只在本机处理。单层图纸按原比例生成，透明处铺成白色。</small>
-   <small id="resizeHelp" hidden>换尺寸或色数后另存为新版本，从空白拼板开始。切回原版可以继续之前的进度。</small>
+   <small id="resizeHelp" hidden>调整后另存为新版本。切回原版可以继续之前的进度。</small>
    <button id="replacePic" type="button">换一张图片</button>
   </div>
  </div>
@@ -1022,8 +1038,9 @@
 <script src="程序/keyboard.js?v=11"></script>
 <script src="程序/guide.js?v=10"></script>
 <script src="程序/output.js?v=11"></script>
-<script src="程序/library.js?v=18"></script>
-<script src="程序/picture.js?v=11"></script>
+<script src="程序/library.js?v=19"></script>
+<script src="程序/pixel-art.js?v=1"></script>
+<script src="程序/picture.js?v=12"></script>
 <script src="程序/web.js?v=10"></script>
 <script src="程序/backups.js?v=14"></script>
 <script src="程序/session.js?v=10"></script>

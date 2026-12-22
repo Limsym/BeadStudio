@@ -19,7 +19,7 @@ function addPictureSizes(a){
  const label=art=>{
   const {w,h}=art.boards[0],t=pictureTolerance(art)
   const colors=t==null?'≤'+pictureLimit(art)+'色':art.palette.length+'色 · '+mergeLevels[t].label
-  return w+'×'+h+'　'+colors
+  return w+'×'+h+'　'+colors+(art.pixelTidy?' · 已整理':'')
  }
  menu.children[0].textContent=label(a)
  for(const other of pictureSizes(a)){
@@ -72,6 +72,7 @@ async function resizePicture(){
  $('cancelPic').textContent='返回拼板'
  $('name').value=source.title;$('name').readOnly=true
  const level=pictureTolerance(source)
+ $('tidy').checked=source.pixelTidy===true
  $('tolerance').value=String(level??1)
  setPictureValue('limit',level==null?pictureLimit(source):'auto')
  setPictureValue('length',longEdge(source))
@@ -101,25 +102,11 @@ const mergeLevels=[
  {label:'均衡',rms:.052,peak:.16,max:8},
  {label:'精简',rms:.085,peak:.19,max:6}
 ]
-const linearRGB=Array.from({length:256},(_,i)=>{
- const v=i/255
- return v<=.04045?v/12.92:((v+.055)/1.055)**2.4
-})
-// sRGB to Oklab, https://www.w3.org/TR/css-color-4/#color-conversion-code
-function pictureLab(rgb){
- const r=linearRGB[rgb[0]],g=linearRGB[rgb[1]],b=linearRGB[rgb[2]]
- const l=Math.cbrt(.4122214708*r+.5363325363*g+.0514459929*b)
- const m=Math.cbrt(.2119034982*r+.6806995451*g+.1073969566*b)
- const s=Math.cbrt(.0883024619*r+.2817188376*g+.6299787005*b)
- return [.2104542553*l+.793617785*m-.0040720468*s,
-  1.9779984951*l-2.428592205*m+.4505937099*s,
-  .0259040371*l+.7827717662*m-.808675766*s]
-}
-function labDistance2(a,b){
- return (a[0]-b[0])**2+(a[1]-b[1])**2+(a[2]-b[2])**2
-}
-function autoPalette(rows,level){
+function autoPalette(rows,level,tidy){
  const {rms,peak,max:cap}=mergeLevels[level]
+ // On an already small palette the budget can afford a distinct accent
+ // even if only a single bead carries it.
+ const peakLimit=tidy&&rows.length<=cap?Math.min(peak,2*rms):peak
  let total=0
  for(const row of rows){row.lab=pictureLab(row.v);total+=row.count}
  const centers=[rows.reduce((a,b)=>a.count>=b.count?a:b)]
@@ -151,7 +138,7 @@ function autoPalette(rows,level){
    sum+=error*row.count
    if(error>max){max=error;worst=row}
   }
-  if(centers.length>=cap||sum<=total*rms*rms&&max<=peak*peak)break
+  if(centers.length>=cap||sum<=total*rms*rms&&max<=peakLimit*peakLimit)break
   centers.push(worst)
  }
  const order=centers.map((_,i)=>i).sort((a,b)=>centers[a].lab[0]-centers[b].lab[0])
@@ -159,7 +146,7 @@ function autoPalette(rows,level){
  for(const row of rows)row.index=remap[row.index]
  return order.map(i=>hex(centers[i].v))
 }
-function reduceColors(rgba,limit,level=null){
+function reduceColors(rgba,limit,level=null,tidy=false){
  // Keep one sample per distinct RGB triplet. Repeated pixels share both
  // their training weight and the final nearest-colour lookup.
  const hist=new Map(),pixels=new Array(rgba.length/4)
@@ -171,7 +158,7 @@ function reduceColors(rgba,limit,level=null){
   pixels[i/4]=row
  }
  if(level!=null){
-  const colors=autoPalette([...hist.values()],level)
+  const colors=autoPalette([...hist.values()],level,tidy)
   return {colors,indices:Uint8Array.from(pixels,row=>row.index)}
  }
  function group(rows){
@@ -213,7 +200,7 @@ function reduceColors(rgba,limit,level=null){
  return {colors:unique,indices}
 }
 function pictureBusy(saving){
- for(const id of ['name','length','limit','cancelPic','replacePic'])$(id).disabled=saving
+ for(const id of ['name','length','limit','tidy','cancelPic','replacePic'])$(id).disabled=saving
  customField()
  $('createArt').disabled=saving||!draft||!!existingSize&&existingSize===resizeSource
  let action=resizeSource?'另存并开始':'保存并开始'
@@ -231,6 +218,7 @@ function clearPicture(){
  const edge=pictureValue('length')
  if(!Number.isInteger(edge)||edge<8||edge>224)setPictureValue('length',32)
  $('tolerance').value='1'
+ $('tidy').checked=true
  setPictureValue('limit','auto')
  photo=resizeSource=null;clearSample();pictureBusy(false)
  $('name').value='';$('name').readOnly=false
@@ -240,6 +228,40 @@ function clearPicture(){
  $('maker').hidden=true
  $('gallery').hidden=false
  $('shelfTitle').textContent='我的作品库'
+}
+function samplePicture(photo,canvas,tidy){
+ const {width:w,height:h}=canvas,g=canvas.getContext('2d')
+ g.imageSmoothingEnabled=!tidy||photo.width>w
+ g.imageSmoothingQuality='high'
+ g.drawImage(photo,0,0,w,h)
+ const rgba=g.getImageData(0,0,w,h).data
+ const ratio=Math.min(photo.width/w,photo.height/h)
+ if(tidy&&ratio>=2){
+  const n=Math.max(w,h)<24&&ratio>=9?9:ratio>=5?5:3
+  const detail=make(n*w,n*h).getContext('2d')
+  // Inspect the source itself. Averaging each probe would
+  // already turn two flat fills into several intermediate shades.
+  detail.imageSmoothingEnabled=false
+  detail.drawImage(photo,0,0,n*w,n*h)
+  snapFlatEdges(rgba,w,h,detail.getImageData(0,0,n*w,n*h).data,n)
+ }
+ return rgba
+}
+function pictureGrid(rgba,w,h,limit,level,tidy){
+ const base=reduceColors(rgba,limit,level,tidy)
+ if(!tidy||base.colors.length<2)return base
+ const rgb=base.colors.map(c=>c.match(/../g).map(v=>parseInt(v,16)))
+ const indices=tidyGrid(w,h,base.indices,rgb,rgba)
+ // A fringe may have been the last occurrence of a colour. Remove empty
+ // swatches before building the recipe and reporting the bead counts.
+ const used=new Set(indices),colors=[],remap=new Uint8Array(base.colors.length)
+ base.colors.forEach((color,i)=>{
+  if(used.has(i)){remap[i]=colors.length;colors.push(color)}
+ })
+ if(colors.length!==base.colors.length){
+  for(let i=0;i<indices.length;i++)indices[i]=remap[indices[i]]
+ }
+ return {colors,indices}
 }
 function makePicture(){
  if(!photo||$('length').disabled)return
@@ -257,8 +279,9 @@ function makePicture(){
  // A saved board is the authoritative preview. Resampling its JPEG again
  // could shift a colour or erase a tiny detail that the player already saw.
  const level=$('limit').value==='auto'?+$('tolerance').value:null
+ const tidy=$('tidy').checked
  existingSize=resizeSource&&pictureSizes(resizeSource).find(a=>
-  longEdge(a)===edge&&pictureLimit(a)===limit&&pictureTolerance(a)===level)
+  longEdge(a)===edge&&pictureLimit(a)===limit&&pictureTolerance(a)===level&&(a.pixelTidy===true)===tidy)
  if(existingSize){
   draft=existingSize
   showPicture(draft)
@@ -271,15 +294,14 @@ function makePicture(){
   $('pictureStatus').textContent='短边至少需要 8 格。'+(min<=224?'这张图的长边请设为 '+min+' 格或更多。':'请先裁短图片再制作。')
   return
  }
- const a=make(w,h),g=a.getContext('2d')
- g.imageSmoothingQuality='high';g.drawImage(photo,0,0,w,h)
- const rgba=g.getImageData(0,0,w,h).data
- const {colors,indices}=reduceColors(rgba,limit,level)
+ const a=make(w,h),rgba=samplePicture(photo,a,tidy)
+ const {colors,indices}=pictureGrid(rgba,w,h,limit,level,tidy)
  const palette=colors.map((color,i)=>[String.fromCharCode(65+Math.floor(i/9))+(i%9+1),'#'+color.toUpperCase(),color])
  draft={format:'bead-art-1',id:'pic-'+crypto.randomUUID(),revision:1,title:'',series:'图片制版',defaultSize:0,
   palette,colorLimit:limit,lessons:[['整幅铺色','先从用量最大的颜色开始，放大检查细节。用「填充」铺好相连的色块，点色卡在原地换色。']],
   boards:[{w,h,name:'原比例',layers:[encode(indices)]}]}
  if(level!=null)draft.colorTolerance=level
+ if(tidy)draft.pixelTidy=true
  if(resizeSource){
   draft.pictureRoot=resizeSource.pictureRoot||resizeSource.id
   draft.reference=resizeSource.reference
@@ -336,7 +358,7 @@ $('picture').onchange=async e=>{
   $('pictureStatus').textContent='请选择可读取的 PNG、JPEG 或 WebP 图片，文件不超过 32 MB。'
  }finally{img?.close()}
 }
-$('tolerance').onchange=makePicture
+$('tolerance').onchange=$('tidy').onchange=makePicture
 for(const [id,input] of [['length','customLength'],['limit','customLimit']]){
  $(id).onchange=()=>{
   customField()
@@ -357,6 +379,12 @@ $('cancelPic').onclick=()=>{
  if(resizeSource){$('shelf').close();return}
  resetShelf();$('fromPicture').focus?.()
 }
+function pictureReference(canvas){
+ // Flat artwork usually compresses well as PNG. Reopening it for a new
+ // size should not introduce JPEG artefacts around every sharp edge.
+ const png=canvas.toDataURL('image/png')
+ return png.length<=1000000?png:canvas.toDataURL('image/jpeg',.94)
+}
 $('maker').onsubmit=async e=>{
  e.preventDefault()
  if(!draft||$('createArt').disabled||!$('shelf').open)return
@@ -370,7 +398,7 @@ $('maker').onsubmit=async e=>{
  pictureBusy(true)
  $('pictureStatus').textContent=''
  try{
-  a.reference||=photo.toDataURL('image/jpeg',.94)
+  a.reference||=pictureReference(photo)
   await storeArtwork(a)
   if(!current()){if($('shelf').open)tiles();return}
   const resized=!!resizeSource

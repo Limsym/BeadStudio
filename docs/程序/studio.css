@@ -407,12 +407,15 @@ body:not(.connected) main,body:not(.connected) header{visibility:hidden}body:not
 #maker{border-top:1px solid var(--edge);margin-top:12px}
 .makerRow{display:grid;grid-template-columns:minmax(0,240px) minmax(215px,1fr);gap:clamp(16px,4vw,36px);align-items:center;padding:18px 0}
 #maker figure{margin:0 auto;width:100%;text-align:center;max-width:240px}
-#sample{display:block;background:#eef1ec;width:100%;height:auto;border-radius:10px}
+#sample{display:block;background:#eef1ec;width:100%;height:auto;border-radius:10px;image-rendering:pixelated}
 #pictureColors{display:flex;height:9px;overflow:hidden;border-radius:4px;margin:12px 0 6px}
 #details{min-height:1.6em;color:#385955;font-weight:600;font-size:12px}
 #maker label{display:grid;grid-template-columns:4.5em minmax(0,1fr);align-items:center;gap:10px;margin-bottom:10px}
 #maker input,#maker select{font:inherit;color:inherit;min-width:0;padding:6px 9px;border:1px solid #ccdad5;border-radius:7px}
 #maker small{display:block;line-height:1.6}
+#maker .tidyChoice{display:flex;flex-wrap:wrap;gap:6px;cursor:pointer;min-height:32px}
+#tidy{accent-color:var(--green);width:16px;height:16px;margin:0;cursor:pointer}
+#maker .tidyChoice small{font-size:12px}
 #replacePic{background:var(--soft);color:var(--green);padding:6px 12px;margin-top:12px}
 #pictureStatus{color:#964125;margin:0 0 12px}
 #pictureStatus:empty{display:none}

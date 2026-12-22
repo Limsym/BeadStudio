@@ -7,7 +7,7 @@ const path=require('node:path')
 const {gunzipSync}=require('node:zlib')
 const preview=require('../docs/preview.json')
 const art=JSON.parse(gunzipSync(Buffer.from(Object.values(preview)[0],'base64')))
-const scripts=['board','seaside','targets','view','surface','paint','inspection','controls','keyboard','guide','output','library','picture','web','backups','session'].map(name=>
+const scripts=['board','seaside','targets','view','surface','paint','inspection','controls','keyboard','guide','output','library','pixel-art','picture','web','backups','session'].map(name=>
  fs.readFileSync(path.join(__dirname,'../docs/程序',name+'.js'),'utf8').replace(/\nbegin\(\)\s*$/,'')
 ).join('\n;\n')
 
@@ -926,7 +926,23 @@ test('automatic palettes merge nearby colours but keep an isolated contrasting a
  assert.ok(run('reduceColors(new Uint8ClampedArray(4096),8,1).colors.join()==="000000"'))
 })
 
-test('preview settings do not encode a JPEG until a valid picture is saved',async()=>{
+test('pixel tidying keeps a tiny accent on flat artwork and drops empty swatches after merging',()=>{
+ const run=studio()
+ run(`
+  const dots=Array.from({length:1024},(_,i)=>i===31?[255,173,173]:i<50?[255,202,57]:[17,17,24])
+  const sample=Uint8ClampedArray.from(dots.flatMap(c=>[...c,255]))
+  const neat=pictureGrid(sample,32,32,8,1,true)
+  const plain=pictureGrid(sample,32,32,8,1,false)
+  const single=Uint8ClampedArray.from(Array.from({length:64},(_,i)=>i===0?[20,20,20,255]:
+    i===63?[240,240,240,255]:[16,16,16,255]).flat())
+  const reduced=pictureGrid(single,8,8,8,null,true)
+ `)
+ assert.equal(run('neat.colors[neat.indices[31]]'),'ffadad')
+ assert.ok(run('plain.colors.join()===reduceColors(sample,8,1).colors.join()'))
+ assert.ok(run('reduced.colors.join()==="101010,f0f0f0"&&reduced.indices[63]===1&&reduced.indices[0]===0'))
+})
+
+test('preview settings do not encode a reference until a valid picture is saved',async()=>{
  const run=studio()
  run(`
   crypto={randomUUID:()=>'test-1'}
@@ -995,6 +1011,7 @@ test('older picture artwork can be resized after saving and both sizes keep inde
   const submit=()=>$('maker').onsubmit({preventDefault(){}})
   photo.toDataURL=()=>'data:image/jpeg;base64,AA=='
   delete draft.colorLimit
+  delete draft.pixelTidy
   submit()
  `)
  await run(`
@@ -1004,7 +1021,7 @@ test('older picture artwork can be resized after saving and both sizes keep inde
   function changeSize(value){return $('size').onchange({target:{value}})}
   changeSize('resize')
  `)
- assert.ok(run('draft===original&&existingSize===original&&$("createArt").disabled&&$("name").readOnly'))
+ assert.ok(run('draft===original&&existingSize===original&&$("createArt").disabled&&$("name").readOnly&&!$("tidy").checked'))
  run('$("length").value=24;$("length").onchange();$("cancelPic").click()')
  assert.ok(run('ART===original&&pack()===first&&!$("shelf").open&&writes===1'))
  await run('changeSize("resize")')
@@ -1019,6 +1036,37 @@ test('older picture artwork can be resized after saving and both sizes keep inde
  assert.ok(run('workID===second&&pack()===next&&writes===2&&ART.reference===original.reference'))
  run('changeSize("picture:"+identity(art))')
  assert.ok(run('workID===second&&pack()===next'))
+})
+
+test('pixel tidying can be previewed and saved independently, including at the same size and colour cap',async()=>{
+ const run=pictureMaker()
+ await run('const decoding=pictureInput("art");reads.art.ok(300,300);decoding')
+ assert.ok(run('$("tidy").checked&&draft.pixelTidy===true'))
+ await run(`
+  loading=false
+  let writes=0,serial=0
+  crypto.randomUUID=()=>String(++serial)
+  Image=class {width=300;height=300;async decode(){}}
+  storeArtwork=async a=>{verifyArt(a);catalog.set(identity(a),a);writes++}
+  photo.toDataURL=type=>'data:'+type+';base64,AA=='
+  const submit=()=>$('maker').onsubmit({preventDefault(){}})
+  const resize=()=>$('size').onchange({target:{value:'resize'}})
+  function toggle(){const t=$('tidy');t.checked=!t.checked;t.onchange()}
+  submit()
+ `)
+ assert.ok(run('ART.pixelTidy&&ART.reference.startsWith("data:image/png")'))
+ await run('const original=ART;locate();paint();placeTarget();const first=pack();resize()')
+ assert.ok(run('$("tidy").checked&&existingSize===original&&$("createArt").disabled'))
+ run('toggle()')
+ assert.ok(run('!draft.pixelTidy&&!existingSize&&!$("createArt").disabled'))
+ await run('submit()')
+ assert.ok(run('ART!==original&&samePicture(ART,original)&&!placedCount()&&writes===2&&w===64'))
+ await run('resize()')
+ run('toggle()')
+ assert.ok(run('existingSize===original&&$("createArt").textContent==="继续这个版本"'))
+ await run('submit()')
+ assert.ok(run('ART===original&&pack()===first&&writes===2'))
+ assert.equal(run('pictureReference({toDataURL:t=>t==="image/png"?"x".repeat(1000001):t})'),'image/jpeg')
 })
 
 test('picture colour caps are editable independently of size, including after saving',async()=>{
@@ -4559,6 +4607,43 @@ test('a single-layer retouch accepts only the recorded earlier grid and keeps ev
  assert.ok(run('portableData(ART).art.boards[2].layers[0]===fine.layers[0]'))
 })
 
+test('landscape and whale retouches restore only the recorded chart, including placed and off-colour beads',()=>{
+ const run=restoreForm()
+ const check=run(`(art,prior,i,cell,c)=>{
+  const project=identity(art),size=sizeID(prior.boards[i]),bits=new Uint8Array(prior.boards[i].w*prior.boards[i].h)
+  bits[cell]=bits[cell+1]=1
+  const saved={project,size,stage:1,placed:encode(bits),offColor:[[cell,c]]}
+  const backup={format:backupFormat,art:prior,entry:{current:size,boards:{[size]:saved}}}
+  catalog.set(project,art)
+  const plan=restorePlan(backup)
+  if(plan.art!==art||compatibleBoards(art,prior))return false
+  selectWork(art,size)
+  load(i,plan.entry.boards[size])
+  return wrong.get(cell)===c&&m[cell+1]&&pack()===saved.placed&&valid(snapshot())
+ }`)
+ for(const file of [...middleEarth.filter((_,i)=>i%2===1),abyssalFile]){
+  const art=chartOnly(file),prior=structuredClone(art)
+  const changed=[]
+  for(const [i,b] of prior.boards.entries()){
+   if(!b.retouchedFrom)continue
+   const old=Buffer.from(b.retouchedFrom,'base64'),now=Buffer.from(b.layers[0],'base64')
+   assert.equal(old.length,now.length)
+   const cell=old.findIndex((v,j)=>v!==now[j])
+   assert.ok(cell>=0&&cell+1<old.length)
+   const c=art.palette.findIndex((_,j)=>j!==old[cell]&&j!==now[cell])
+   changed.push([i,cell,c])
+   b.layers[0]=b.retouchedFrom
+   delete b.retouchedFrom
+  }
+  assert.ok(changed.length,art.title)
+  for(const args of changed)assert.ok(check(art,prior,...args),art.title+' '+args[0])
+  const b=prior.boards[changed[0][0]],fake=Buffer.from(b.layers[0],'base64')
+  fake[0]=(fake[0]+1)%art.palette.length
+  b.layers[0]=fake.toString('base64')
+  assert.throws(()=>check(art,prior,...changed[0]),/图纸不同/)
+ }
+})
+
 test('portrait retouches restore the older charts together with each unchanged pocket study',()=>{
  const run=restoreForm()
  const restore=run(`(art,prior)=>{
@@ -4897,6 +4982,44 @@ test('the restore form previews, cancels, restores and rolls back the selected d
  assert.ok(run('pack()===full&&filled[1]===13824'))
 })
 
+function assertGalleryPreview(work,board,file){
+ const cells=Buffer.from(board.layers[0],'base64')
+ const art=fs.readFileSync(path.join(__dirname,'../artwork/',file))
+ assert.equal(art.toString('ascii',1,4),'PNG')
+ const side=art.readUInt32BE(16),height=art.readUInt32BE(20),depth=art[24],colorType=art[25],interlace=art[28]
+ assert.deepEqual([depth,colorType,interlace],[8,6,0])
+ assert.equal(side/board.w,height/board.h)
+ assert.ok(side%board.w===0)
+ const idats=[]
+ for(let at=8;at<art.length;){const length=art.readUInt32BE(at),type=art.toString('ascii',at+4,at+8);if(type==='IDAT')idats.push(art.subarray(at+8,at+8+length));at+=length+12}
+ const packed=require('node:zlib').inflateSync(Buffer.concat(idats)),stride=side*4,pixels=Buffer.alloc(stride*height)
+ for(let y=0;y<height;y++){
+  const filter=packed[y*(stride+1)],line=packed.subarray(y*(stride+1)+1,(y+1)*(stride+1)),row=y*stride
+  for(let x=0;x<stride;x++){
+   const a=x>=4?pixels[row+x-4]:0,b=y?pixels[row-stride+x]:0,c=y&&x>=4?pixels[row-stride+x-4]:0
+   let predict=0
+   if(filter===1)predict=a
+   else if(filter===2)predict=b
+   else if(filter===3)predict=(a+b)>>1
+   else if(filter===4){const p=a+b-c,pa=Math.abs(p-a),pb=Math.abs(p-b),pc=Math.abs(p-c);predict=pa<=pb&&pa<=pc?a:pb<=pc?b:c}
+   else assert.equal(filter,0)
+   pixels[row+x]=(line[x]+predict)&255
+  }
+ }
+ const cell=side/board.w,rgb=work.palette.map(([, ,hex])=>[parseInt(hex.slice(0,2),16),parseInt(hex.slice(2,4),16),parseInt(hex.slice(4,6),16)])
+ for(let at=0;at<cells.length;at++){
+  const x=(at%board.w)*cell+Math.floor(cell/2),y=Math.floor(at/board.w)*cell+Math.floor(cell/2),pixel=(y*side+x)*4,want=[...rgb[cells[at]],255]
+  assert.deepEqual([...pixels.subarray(pixel,pixel+4)],want,`${file} cell ${at}`)
+ }
+}
+
+test('retouched landscape gallery images use the same grid as the published chart',()=>{
+ for(const number of ['04','06','10']){
+  const file=middleEarth.find(f=>f.includes('指环王-'+number+'-')),art=chartOnly(file)
+  assertGalleryPreview(art,art.boards[art.defaultSize],path.basename(file,'.bead.json')+'.png')
+ }
+})
+
 const abyssalFile='作品/DeepSeek-向深处见微光.bead.json'
 test('Abyssal Light is a native, palette-exact DeepSeek bead work with synchronized artwork and preview',()=>{
  const rawBytes=fs.readFileSync(path.join(__dirname,'../docs/',abyssalFile))
@@ -4926,7 +5049,7 @@ test('Abyssal Light is a native, palette-exact DeepSeek bead work with synchroni
   assert.equal(cells.length,board.w*board.h)
   const used=new Set(cells)
   assert.ok(!used.has(255)&&used.size<=work.palette.length)
-  assert.deepEqual([board.w,board.h,used.size],[[128,128,31],[64,64,31],[48,48,31],[32,32,12],[16,16,10]][i])
+  assert.deepEqual([board.w,board.h,used.size],[[128,128,31],[64,64,19],[48,48,15],[32,32,12],[16,16,10]][i])
   assert.equal(board.route.length,used.size)
   for(const [code,name,start] of board.route){
    assert.ok(!seen.has(board.name+' '+code))
@@ -4937,32 +5060,7 @@ test('Abyssal Light is a native, palette-exact DeepSeek bead work with synchroni
   }
   // Render from the same stored indices and compare every pixel with the gallery RGBA block artwork.
   const file=['DeepSeek-向深处见微光.png','DeepSeek-向深处见微光-徽章64.png','DeepSeek-向深处见微光-徽章48.png','DeepSeek-向深处见微光-徽章32.png','DeepSeek-向深处见微光-徽章16.png'][i]
-  const art=fs.readFileSync(path.join(__dirname,'../artwork/',file))
-  assert.equal(art.toString('ascii',1,4),'PNG')
-  const side=art.readUInt32BE(16),height=art.readUInt32BE(20),depth=art[24],colorType=art[25],interlace=art[28]
-  assert.deepEqual([side,height,depth,colorType,interlace],[height,height,8,6,0])
-  assert.ok(side%board.w===0)
-  const idats=[]
-  for(let at=8;at<art.length;){const length=art.readUInt32BE(at),type=art.toString('ascii',at+4,at+8);if(type==='IDAT')idats.push(art.subarray(at+8,at+8+length));at+=length+12}
-  const packed=require('node:zlib').inflateSync(Buffer.concat(idats)),stride=side*4,pixels=Buffer.alloc(stride*height)
-  for(let y=0;y<height;y++){
-   const filter=packed[y*(stride+1)],line=packed.subarray(y*(stride+1)+1,(y+1)*(stride+1)),row=y*stride
-   for(let x=0;x<stride;x++){
-    const a=x>=4?pixels[row+x-4]:0,b=y?pixels[row-stride+x]:0,c=y&&x>=4?pixels[row-stride+x-4]:0
-    let predict=0
-    if(filter===1)predict=a
-    else if(filter===2)predict=b
-    else if(filter===3)predict=(a+b)>>1
-    else if(filter===4){const p=a+b-c,pa=Math.abs(p-a),pb=Math.abs(p-b),pc=Math.abs(p-c);predict=pa<=pb&&pa<=pc?a:pb<=pc?b:c}
-    else assert.equal(filter,0)
-    pixels[row+x]=(line[x]+predict)&255
-   }
-  }
-  const cell=side/board.w,rgb=work.palette.map(([, ,hex])=>[parseInt(hex.slice(0,2),16),parseInt(hex.slice(2,4),16),parseInt(hex.slice(4,6),16)])
-  for(let at=0;at<cells.length;at++){
-   const x=(at%board.w)*cell+cell/2,y=Math.floor(at/board.w)*cell+cell/2,pixel=(y*side+x)*4,want=[...rgb[cells[at]],255]
-   assert.deepEqual([...pixels.subarray(pixel,pixel+4)],want,`${file} cell ${at}`)
-  }
+  assertGalleryPreview(work,board,file)
  }
  const run=studio()
  assert.equal(run(`identity(verifyArt(${JSON.stringify(work)}))`),'deepseek-abyssal-light@1')
