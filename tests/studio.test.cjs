@@ -4913,7 +4913,7 @@ test('Abyssal Light is a native, palette-exact DeepSeek bead work with synchroni
  assert.deepEqual(JSON.parse(gunzipSync(Buffer.from(preview[abyssalFile],'base64'))),chart)
  const png=fs.readFileSync(path.join(__dirname,'../artwork/DeepSeek-向深处见微光-原画.png'))
  assert.equal(reference,'data:image/png;base64,'+png.toString('base64'))
- assert.equal(work.boards.length,4)
+ assert.equal(work.boards.length,5)
  assert.equal(work.lessons.length,1)
  assert.equal(work.palette.length,42)
  assert.equal(work.defaultSize,0)
@@ -4926,7 +4926,7 @@ test('Abyssal Light is a native, palette-exact DeepSeek bead work with synchroni
   assert.equal(cells.length,board.w*board.h)
   const used=new Set(cells)
   assert.ok(!used.has(255)&&used.size<=work.palette.length)
-  assert.deepEqual([board.w,board.h,used.size],[[128,128,31],[64,64,31],[32,32,12],[16,16,10]][i])
+  assert.deepEqual([board.w,board.h,used.size],[[128,128,31],[64,64,31],[48,48,31],[32,32,12],[16,16,10]][i])
   assert.equal(board.route.length,used.size)
   for(const [code,name,start] of board.route){
    assert.ok(!seen.has(board.name+' '+code))
@@ -4936,7 +4936,7 @@ test('Abyssal Light is a native, palette-exact DeepSeek bead work with synchroni
    assert.ok(name.trim()&&name.length<=12)
   }
   // Render from the same stored indices and compare every pixel with the gallery RGBA block artwork.
-  const file=['DeepSeek-向深处见微光.png','DeepSeek-向深处见微光-徽章64.png','DeepSeek-向深处见微光-徽章32.png','DeepSeek-向深处见微光-徽章16.png'][i]
+  const file=['DeepSeek-向深处见微光.png','DeepSeek-向深处见微光-徽章64.png','DeepSeek-向深处见微光-徽章48.png','DeepSeek-向深处见微光-徽章32.png','DeepSeek-向深处见微光-徽章16.png'][i]
   const art=fs.readFileSync(path.join(__dirname,'../artwork/',file))
   assert.equal(art.toString('ascii',1,4),'PNG')
   const side=art.readUInt32BE(16),height=art.readUInt32BE(20),depth=art[24],colorType=art[25],interlace=art[28]
