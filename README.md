@@ -57,10 +57,12 @@
 
 ## 插画
 
-| 夜潮 · DeepSeek 鲸鱼娘 | 海边末班车 · 初音未来 | 面包房 · 约尔与邦德 | 苍月草 · 芙莉莲 |
-| :---: | :---: | :---: | :---: |
-| ![夜潮](artwork/DeepSeek鲸鱼娘-夜潮.png) | ![海边末班车](artwork/初音未来-海边末班车.png) | ![面包房](artwork/约尔与邦德-面包房-托袋定稿.png) | ![苍月草](artwork/芙莉莲-苍月草.png) |
-| [PNG](artwork/DeepSeek鲸鱼娘-夜潮.png) · [分层 PSD](artwork/DeepSeek鲸鱼娘-夜潮.psd) | [PNG](artwork/初音未来-海边末班车.png) · [分层 PSD](artwork/初音未来-海边末班车.psd) | [PNG](artwork/约尔与邦德-面包房-托袋定稿.png) · [分层 PSD](artwork/约尔与邦德-面包房-托袋定稿.psd) | [PNG](artwork/芙莉莲-苍月草.png) · [分层 PSD](artwork/芙莉莲-苍月草.psd) |
+| 夜潮 · DeepSeek 鲸鱼娘 | 海边末班车 · 初音未来 | 面包房 · 约尔与邦德 | 苍月草 · 芙莉莲 | 向深处见微光 · DeepSeek 蓝鲸 |
+| :---: | :---: | :---: | :---: | :---: |
+| ![夜潮](artwork/DeepSeek鲸鱼娘-夜潮.png) | ![海边末班车](artwork/初音未来-海边末班车.png) | ![面包房](artwork/约尔与邦德-面包房-托袋定稿.png) | ![苍月草](artwork/芙莉莲-苍月草.png) | ![向深处见微光](artwork/DeepSeek-向深处见微光.png) |
+| [PNG](artwork/DeepSeek鲸鱼娘-夜潮.png) · [分层 PSD](artwork/DeepSeek鲸鱼娘-夜潮.psd) | [PNG](artwork/初音未来-海边末班车.png) · [分层 PSD](artwork/初音未来-海边末班车.psd) | [PNG](artwork/约尔与邦德-面包房-托袋定稿.png) · [分层 PSD](artwork/约尔与邦德-面包房-托袋定稿.psd) | [PNG](artwork/芙莉莲-苍月草.png) · [分层 PSD](artwork/芙莉莲-苍月草.psd) | [PNG](artwork/DeepSeek-向深处见微光.png) · [分层 PSD](artwork/DeepSeek-向深处见微光.psd) · [绘制过程](artwork/DeepSeek-向深处见微光-绘制过程.png) |
+
+《向深处见微光》是非官方的 DeepSeek 蓝鲸致敬稿。画面由 Photoshop 通过 COM 分层绘制，母版含 6 个命名图层组，六张[绘制过程快照](artwork/DeepSeek-向深处见微光-绘制过程.png)均从同一份正式 PSD 的阶段导出。
 
 目前《海边末班车》提供八层教学图纸和三种尺寸。其他插画可以通过「作品库」→「用图片制作」生成单层图纸。
 
