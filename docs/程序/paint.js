@@ -117,6 +117,7 @@ function drawMatches(g,x1,y1,x2,y2){
 }
 function canvasCursor(){
  if(op?.pan)return 'grabbing'
+ if(mode===3&&op?.brush===3)return 'crosshair'
  return mode===3&&tool!==4&&!space?'crosshair':'grab'
 }
 // The board and the 5 × 5 detail use the same colours for the active run.

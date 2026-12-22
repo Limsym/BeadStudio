@@ -293,6 +293,10 @@ function tiles(group=shelfGroup){
  const e=book.works[id],b=requested||(!study&&a.boards.find(b=>sizeID(b)===e?.current))||a.boards[a.defaultSize]
  card.className='artCard'+(id===workID&&(!study&&!requested||key===sizeID(b))?' current':'')
  title.textContent=a.title;by.textContent=(a.series||'我的图片')+' · '+a.lessons.length+' 层'
+ if(isPicture(a)){
+  const t=pictureTolerance(a)
+  by.textContent='图片制版 · '+(t==null?'最多 '+pictureLimit(a)+' 色':'自动'+mergeLevels[t].label+' '+a.palette.length+' 色')
+ }
  if(requested)cover=chartThumbnail(a,b)
  else if(study)cover=chartThumbnail(a,a.boards.reduce((a,b)=>a.w*a.h>b.w*b.h?a:b))
  else{

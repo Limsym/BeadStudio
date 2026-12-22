@@ -1,5 +1,5 @@
 let photo=null,draft=null,resizeSource=null,existingSize=null
-// Each size gets its own palette and progress. Link versions without
+// Each size and colour setting gets its own palette and progress. Link versions without
 // rewriting an older artwork, including versions made before resizing.
 function isPicture(a){
  return a?.series==='图片制版'&&a.id.startsWith('pic-')&&a.lessons.length===1&&a.boards.length===1
@@ -8,7 +8,7 @@ function samePicture(a,b){
  return isPicture(a)&&isPicture(b)&&(a.pictureRoot||a.id)===(b.pictureRoot||b.id)&&a.reference===b.reference
 }
 function pictureSizes(a){
- return [...catalog.values()].filter(b=>samePicture(a,b)).sort((a,b)=>longEdge(a)-longEdge(b))
+ return [...catalog.values()].filter(b=>samePicture(a,b)).sort((a,b)=>longEdge(a)-longEdge(b)||pictureLimit(a)-pictureLimit(b))
 }
 function longEdge(a){
  const b=a.boards[0]
@@ -16,48 +16,65 @@ function longEdge(a){
 }
 function addPictureSizes(a){
  const menu=$('size')
- const {w,h}=a.boards[0]
- menu.children[0].textContent=w+' × '+h+'　'+a.palette.length+' 色'
+ const label=art=>{
+  const {w,h}=art.boards[0],t=pictureTolerance(art)
+  const colors=t==null?'≤'+pictureLimit(art)+'色':art.palette.length+'色 · '+mergeLevels[t].label
+  return w+'×'+h+'　'+colors
+ }
+ menu.children[0].textContent=label(a)
  for(const other of pictureSizes(a)){
   if(identity(a)===identity(other))continue
-  const {w,h}=other.boards[0]
-  menu.append(new Option(w+' × '+h+'　'+other.palette.length+' 色','picture:'+identity(other)))
+  menu.append(new Option(label(other),'picture:'+identity(other)))
  }
- menu.append(new Option('调整长边格数…','resize'))
+ menu.append(new Option('调整长边格数和颜色…','resize'))
 }
-function selectedLength(){
- return Number($('length').value==='custom'?$('customLength').value:$('length').value)
+function pictureValue(id){
+ const value=$(id).value
+ if(id==='limit'&&value==='auto')return mergeLevels[+$('tolerance').value].max
+ return Number(value==='custom'?$(id==='length'?'customLength':'customLimit').value:value)
 }
 function customField(){
- const custom=$('length').value==='custom'
- $('customRow').hidden=!custom
- $('customLength').disabled=!custom||$('length').disabled
+ const auto=$('limit').value==='auto'
+ $('toleranceRow').hidden=!auto
+ $('tolerance').disabled=!auto||$('limit').disabled
+ for(const [id,input,row] of [['length','customLength','customRow'],['limit','customLimit','limitRow']]){
+  const custom=$(id).value==='custom'
+  $(row).hidden=!custom
+  $(input).disabled=!custom||$(id).disabled
+ }
 }
-function setLength(edge){
- const menu=$('length')
- menu.value=String(edge)
- if(menu.value!==String(edge)){
+function setPictureValue(id,value){
+ const menu=$(id)
+ menu.value=String(value)
+ if(menu.value!==String(value)){
   menu.value='custom'
-  $('customLength').value=edge
+  $(id==='length'?'customLength':'customLimit').value=value
  }
  customField()
 }
 function pictureLimit(a){
- const limits=[16,32,48]
- return limits.includes(a.colorLimit)?a.colorLimit:limits.find(n=>n>=a.palette.length)||48
+ if(Number.isInteger(a.colorLimit)&&a.colorLimit>=a.palette.length&&a.colorLimit<=128)return a.colorLimit
+ // The first picture maker had only three choices and stored no ceiling.
+ return [16,32,48].find(n=>n>=a.palette.length)||a.palette.length
+}
+function pictureTolerance(a){
+ const t=a.colorTolerance
+ return Number.isInteger(t)&&mergeLevels[t]&&a.colorLimit===mergeLevels[t].max?t:null
 }
 async function resizePicture(){
  if(!isPicture(ART)||!ready||$('shelf').open)return
  resetShelf()
  const source=resizeSource=ART
- $('shelfTitle').textContent='调整长边格数'
+ $('shelfTitle').textContent='调整长边格数和颜色'
  $('gallery').hidden=true;$('maker').hidden=false
  $('pictureHelp').hidden=$('replacePic').hidden=true
  $('resizeHelp').hidden=false
  $('cancelPic').textContent='返回拼板'
  $('name').value=source.title;$('name').readOnly=true
- $('limit').value=pictureLimit(source)
- setLength(longEdge(source))
+ const level=pictureTolerance(source)
+ $('tolerance').value=String(level??1)
+ setPictureValue('limit',level==null?pictureLimit(source):'auto')
+ setPictureValue('length',longEdge(source))
  $('details').textContent='正在读取图片…'
  $('shelf').showModal()
  $('shelf').scrollTop=0
@@ -77,7 +94,72 @@ async function resizePicture(){
  }
 }
 function hex(rgb){return rgb.map(c=>Math.round(c).toString(16).padStart(2,'0')).join('')}
-function reduceColors(rgba,limit){
+// These are craft defaults, not visibility thresholds. The RMS error
+// controls the whole chart. The peak error protects small accents.
+const mergeLevels=[
+ {label:'细致',rms:.032,peak:.105,max:12},
+ {label:'均衡',rms:.052,peak:.16,max:8},
+ {label:'精简',rms:.085,peak:.19,max:6}
+]
+const linearRGB=Array.from({length:256},(_,i)=>{
+ const v=i/255
+ return v<=.04045?v/12.92:((v+.055)/1.055)**2.4
+})
+// sRGB to Oklab, https://www.w3.org/TR/css-color-4/#color-conversion-code
+function pictureLab(rgb){
+ const r=linearRGB[rgb[0]],g=linearRGB[rgb[1]],b=linearRGB[rgb[2]]
+ const l=Math.cbrt(.4122214708*r+.5363325363*g+.0514459929*b)
+ const m=Math.cbrt(.2119034982*r+.6806995451*g+.1073969566*b)
+ const s=Math.cbrt(.0883024619*r+.2817188376*g+.6299787005*b)
+ return [.2104542553*l+.793617785*m-.0040720468*s,
+  1.9779984951*l-2.428592205*m+.4505937099*s,
+  .0259040371*l+.7827717662*m-.808675766*s]
+}
+function labDistance2(a,b){
+ return (a[0]-b[0])**2+(a[1]-b[1])**2+(a[2]-b[2])**2
+}
+function autoPalette(rows,level){
+ const {rms,peak,max:cap}=mergeLevels[level]
+ let total=0
+ for(const row of rows){row.lab=pictureLab(row.v);total+=row.count}
+ const centers=[rows.reduce((a,b)=>a.count>=b.count?a:b)]
+ // Grow the same sequence of palettes for every tolerance, so relaxing
+ // the tolerance can never increase the number of colours.
+ while(true){
+  const means=centers.map(()=>[0,0,0,0])
+  for(const row of rows){
+   let best=Infinity
+   for(let i=0;i<centers.length;i++){
+    const dist=labDistance2(row.lab,centers[i].lab)
+    if(dist<best){row.index=i;best=dist}
+   }
+   const mean=means[row.index]
+   for(let i=0;i<3;i++)mean[i]+=row.lab[i]*row.count
+   mean[3]+=row.count
+  }
+  // Choose a real sampled colour close to each weighted centroid, then
+  // give the least represented cell a chance in the next palette.
+  const nearest=centers.map(()=>Infinity)
+  for(const mean of means)for(let i=0;i<3;i++)mean[i]/=mean[3]
+  for(const row of rows){
+   const i=row.index,d=labDistance2(row.lab,means[i])
+   if(d<nearest[i]){nearest[i]=d;centers[i]=row}
+  }
+  let sum=0,max=0,worst
+  for(const row of rows){
+   const error=labDistance2(row.lab,centers[row.index].lab)
+   sum+=error*row.count
+   if(error>max){max=error;worst=row}
+  }
+  if(centers.length>=cap||sum<=total*rms*rms&&max<=peak*peak)break
+  centers.push(worst)
+ }
+ const order=centers.map((_,i)=>i).sort((a,b)=>centers[a].lab[0]-centers[b].lab[0])
+ const remap=centers.map((_,i)=>order.indexOf(i))
+ for(const row of rows)row.index=remap[row.index]
+ return order.map(i=>hex(centers[i].v))
+}
+function reduceColors(rgba,limit,level=null){
  // Keep one sample per distinct RGB triplet. Repeated pixels share both
  // their training weight and the final nearest-colour lookup.
  const hist=new Map(),pixels=new Array(rgba.length/4)
@@ -87,6 +169,10 @@ function reduceColors(rgba,limit){
   if(!row){row={v:[r,g,b],count:0,index:0};hist.set(key,row)}
   row.count++
   pixels[i/4]=row
+ }
+ if(level!=null){
+  const colors=autoPalette([...hist.values()],level)
+  return {colors,indices:Uint8Array.from(pixels,row=>row.index)}
  }
  function group(rows){
   let sum=rows.reduce((n,r)=>n+r.count,0)
@@ -129,10 +215,9 @@ function reduceColors(rgba,limit){
 function pictureBusy(saving){
  for(const id of ['name','length','limit','cancelPic','replacePic'])$(id).disabled=saving
  customField()
- $('limit').disabled=saving||!!existingSize
  $('createArt').disabled=saving||!draft||!!existingSize&&existingSize===resizeSource
  let action=resizeSource?'另存并开始':'保存并开始'
- if(existingSize)action=existingSize===resizeSource?'当前尺寸':'继续这个尺寸'
+ if(existingSize)action=existingSize===resizeSource?'当前版本':'继续这个版本'
  $('createArt').textContent=saving?'正在保存…':action
 }
 function clearSample(){
@@ -143,7 +228,10 @@ function clearSample(){
  $('createArt').disabled=true
 }
 function clearPicture(){
- if($('length').value==='custom'&&(!Number.isInteger(selectedLength())||selectedLength()<8||selectedLength()>224))setLength(32)
+ const edge=pictureValue('length')
+ if(!Number.isInteger(edge)||edge<8||edge>224)setPictureValue('length',32)
+ $('tolerance').value='1'
+ setPictureValue('limit','auto')
  photo=resizeSource=null;clearSample();pictureBusy(false)
  $('name').value='';$('name').readOnly=false
  $('pictureHelp').hidden=$('replacePic').hidden=false
@@ -157,17 +245,22 @@ function makePicture(){
  if(!photo||$('length').disabled)return
  clearSample()
  pictureBusy(false)
- const edge=selectedLength()
+ const edge=pictureValue('length'),limit=pictureValue('limit')
  if(!Number.isInteger(edge)||edge<8||edge>224){
   $('pictureStatus').textContent='长边请输入 8 到 224 之间的整数。'
   return
  }
+ if(!Number.isInteger(limit)||limit<1||limit>128){
+  $('pictureStatus').textContent='最多颜色请输入 1 到 128 之间的整数。'
+  return
+ }
  // A saved board is the authoritative preview. Resampling its JPEG again
  // could shift a colour or erase a tiny detail that the player already saw.
- existingSize=resizeSource&&pictureSizes(resizeSource).find(a=>longEdge(a)===edge)
+ const level=$('limit').value==='auto'?+$('tolerance').value:null
+ existingSize=resizeSource&&pictureSizes(resizeSource).find(a=>
+  longEdge(a)===edge&&pictureLimit(a)===limit&&pictureTolerance(a)===level)
  if(existingSize){
   draft=existingSize
-  $('limit').value=pictureLimit(draft)
   showPicture(draft)
   return
  }
@@ -181,11 +274,12 @@ function makePicture(){
  const a=make(w,h),g=a.getContext('2d')
  g.imageSmoothingQuality='high';g.drawImage(photo,0,0,w,h)
  const rgba=g.getImageData(0,0,w,h).data
- const {colors,indices}=reduceColors(rgba,+$('limit').value)
+ const {colors,indices}=reduceColors(rgba,limit,level)
  const palette=colors.map((color,i)=>[String.fromCharCode(65+Math.floor(i/9))+(i%9+1),'#'+color.toUpperCase(),color])
  draft={format:'bead-art-1',id:'pic-'+crypto.randomUUID(),revision:1,title:'',series:'图片制版',defaultSize:0,
-  palette,colorLimit:+$('limit').value,lessons:[['整幅铺色','先从用量最大的颜色开始，放大检查细节。用「填充」铺好相连的色块，点色卡在原地换色。']],
+  palette,colorLimit:limit,lessons:[['整幅铺色','先从用量最大的颜色开始，放大检查细节。用「填充」铺好相连的色块，点色卡在原地换色。']],
   boards:[{w,h,name:'原比例',layers:[encode(indices)]}]}
+ if(level!=null)draft.colorTolerance=level
  if(resizeSource){
   draft.pictureRoot=resizeSource.pictureRoot||resizeSource.id
   draft.reference=resizeSource.reference
@@ -242,15 +336,23 @@ $('picture').onchange=async e=>{
   $('pictureStatus').textContent='请选择可读取的 PNG、JPEG 或 WebP 图片，文件不超过 32 MB。'
  }finally{img?.close()}
 }
-$('length').onchange=()=>{
- customField()
- if(!$('customRow').hidden){
-  $('customLength').value=draft?longEdge(draft):''
-  $('customLength').focus?.();$('customLength').select?.()
+$('tolerance').onchange=makePicture
+for(const [id,input] of [['length','customLength'],['limit','customLimit']]){
+ $(id).onchange=()=>{
+  customField()
+  if($(id).value==='custom'){
+   let value=''
+   if(draft){
+    if(id==='length')value=longEdge(draft)
+    else value=pictureTolerance(draft)==null?pictureLimit(draft):draft.palette.length
+   }
+   $(input).value=value
+   $(input).focus?.();$(input).select?.()
+  }
+  makePicture()
  }
- makePicture()
+ $(input).oninput=makePicture
 }
-$('customLength').oninput=$('limit').onchange=makePicture
 $('cancelPic').onclick=()=>{
  if(resizeSource){$('shelf').close();return}
  resetShelf();$('fromPicture').focus?.()
@@ -273,7 +375,7 @@ $('maker').onsubmit=async e=>{
   if(!current()){if($('shelf').open)tiles();return}
   const resized=!!resizeSource
   selectWork(a);$('shelf').close()
-  note(resized?'已另存新尺寸 · 可从顶部切回原尺寸':online?'作品已加入本机作品库':'作品已加入本地作品库')
+  note(resized?'已另存新版本 · 可从顶部切回原版':online?'作品已加入本机作品库':'作品已加入本地作品库')
  }catch{
   if(current())$('pictureStatus').textContent=online?'未能保存，请检查浏览器存储权限和剩余空间。':'未能保存，请检查作品文件夹的写入权限。'
  }finally{if(current())pictureBusy(false)}

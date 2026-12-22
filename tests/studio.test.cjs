@@ -909,6 +909,23 @@ test('picture palettes keep the weighted RGB samples, order and repeated-cell as
  assert.ok(run('black.colors.join()==="000000"&&black.indices.length===192**2&&!black.indices.some(Boolean)'))
 })
 
+test('automatic palettes merge nearby colours but keep an isolated contrasting accent',()=>{
+ const run=studio()
+ run(`
+  const pixels=Uint8ClampedArray.from(Array.from({length:1024},(_,i)=>{
+   const c=i%2?8+i%5:255-i%6
+   return i===0?[255,200,32,255]:[c,c,c,255]
+  }).flat())
+  const gradient=Uint8ClampedArray.from(Array.from({length:256},(_,v)=>[v,v,v,255]).flat())
+  const charts=mergeLevels.map((m,i)=>reduceColors(gradient,m.max,i))
+  const accent=reduceColors(pixels,8,1)
+ `)
+ assert.ok(run('accent.colors.length===3&&accent.colors[accent.indices[0]]==="ffc820"'))
+ assert.ok(run('charts.every((c,i)=>c.colors.length<=mergeLevels[i].max&&new Set(c.indices).size===c.colors.length)'))
+ assert.ok(run('charts[0].colors.length>charts[1].colors.length&&charts[1].colors.length>charts[2].colors.length'))
+ assert.ok(run('reduceColors(new Uint8ClampedArray(4096),8,1).colors.join()==="000000"'))
+})
+
 test('preview settings do not encode a JPEG until a valid picture is saved',async()=>{
  const run=studio()
  run(`
@@ -997,11 +1014,56 @@ test('older picture artwork can be resized after saving and both sizes keep inde
  assert.ok(run('ART===original&&pack()===first&&w===64'))
  await run('changeSize("resize")')
  run('$("length").value=24;$("length").onchange()')
- assert.ok(run('existingSize===catalog.get(second)&&$("limit").disabled&&!$("createArt").disabled'))
+ assert.ok(run('existingSize===catalog.get(second)&&!$("limit").disabled&&!$("createArt").disabled'))
  await run('submit()')
  assert.ok(run('workID===second&&pack()===next&&writes===2&&ART.reference===original.reference'))
  run('changeSize("picture:"+identity(art))')
  assert.ok(run('workID===second&&pack()===next'))
+})
+
+test('picture colour caps are editable independently of size, including after saving',async()=>{
+ const run=pictureMaker()
+ await run('const decoding=pictureInput("stripes");reads.stripes.ok(300,300);decoding')
+ run(`
+  loading=false
+  let writes=0,serial=0
+  crypto.randomUUID=()=>String(++serial)
+  Image=class {width=300;height=300;async decode(){}}
+  storeArtwork=async a=>{verifyArt(a);catalog.set(identity(a),a);writes++}
+  const submit=()=>$('maker').onsubmit({preventDefault(){}})
+  photo.toDataURL=()=>'data:image/jpeg;base64,AA=='
+  function cap(n){$('limit').value=String(n);$('limit').onchange()}
+  function custom(n){$('customLimit').value=n;$('customLimit').oninput()}
+  function resize(){return $('size').onchange({target:{value:'resize'}})}
+ `)
+ for(const n of [2,4,8,12,16,32,48])assert.equal(run('cap('+n+');draft.colorLimit'),n)
+ run('cap("custom")')
+ for(const n of ['',0,1.25,129])assert.ok(run('custom('+JSON.stringify(n)+');!draft&&$("createArt").disabled'))
+ for(const n of [1,128,7])assert.equal(run('custom('+n+');draft.colorLimit'),n)
+ await run('submit()')
+ await run('const first=ART;locate();paint();placeTarget();const saved=pack();resize()')
+ assert.ok(run('draft===first&&!$("limit").disabled&&$("createArt").disabled'))
+ await run('cap(4);submit()')
+ assert.ok(run('w===64&&ART.colorLimit===4&&samePicture(ART,first)&&!placedCount()&&writes===2'))
+ await run('resize()')
+ run('cap("custom");custom(7)')
+ assert.ok(run('draft===first&&existingSize===first&&!$("customLimit").disabled'))
+ await run('submit()')
+ assert.ok(run('ART===first&&pack()===saved&&placedCount()>0&&writes===2'))
+ await run('resize()')
+ await run('cap(8);submit()')
+ await run('const manual=ART;resize()')
+ run('cap("auto")')
+ assert.ok(run('!existingSize&&draft.colorTolerance===1&&draft.colorLimit===8&&!$("tolerance").disabled'))
+ await run('submit()')
+ await run('const automatic=ART;resize()')
+ assert.ok(run('existingSize===automatic&&$("limit").value==="auto"&&$("tolerance").value==="1"'))
+ run('$("tolerance").value="0";$("tolerance").onchange()')
+ assert.ok(run('!existingSize&&draft.colorLimit===12&&draft.colorTolerance===0'))
+ run('cap(8)')
+ assert.ok(run('existingSize===manual&&$("toleranceRow").hidden&&$("tolerance").disabled'))
+ await run('submit()')
+ assert.ok(run('ART===manual&&writes===4'))
 })
 
 test('only the latest photo can display a preview, including after closing and reopening the shelf',async()=>{
@@ -1964,7 +2026,7 @@ test('a small board distinguishes the finished eyelash from its neighbour and of
  run('m[eye]=1;completeStroke([eye],"已拼");paint();$("spot").click();paint()')
  assert.equal(run('read(eye)'),'52 行 · 32 列\nA1 深墨 · 已拼')
  assert.match(run('read(eye+1)'),/A1 深墨 · 待拼$/)
- assert.match(run('read(other)'),/E3 孔雀 · 右键取色$/)
+ assert.match(run('read(other)'),/E3 孔雀 · 按 I 取色$/)
  run('window.matchMedia=()=>({matches:true})')
  assert.match(run('read(other)'),/E3 孔雀 · 长按取色$/)
  run('chooseTool(1);paint()')
@@ -1998,14 +2060,14 @@ test('mouse, pen and touch place the selected colour and offer the matching pick
   }
  `)
  const notice=run('"已放 "+P[0][0]+" · 图纸 "+P[1][0]+" / "')
- assert.equal(run('miss("mouse")'),notice+'右键取色')
+ assert.equal(run('miss("mouse")'),notice+'按 I 取色')
  run('rewind(historyBack,forward)')
  assert.equal(run('miss("pen")'),notice+'点选色卡')
  run('rewind(historyBack,forward)')
  run('window.matchMedia=()=>({matches:false})')
  assert.equal(run('miss("touch")'),notice+'长按取色')
  run('moveStroke({...pointer(4,L+3.5*scale,T+3.5*scale),pointerType:"mouse"});drawCloseup()')
- assert.equal(run('$("pickHint").textContent'),'右键取色')
+ assert.equal(run('$("pickHint").textContent'),'按 I 取色')
  assert.ok(run('sel===0&&!filled[st]&&historyBack.length===1&&!op&&!touches.size'))
  assert.ok(run('wrong.get(27)===0&&tileAt(27,true)===tile.placed&&topAt(27,1,true)===0&&topAt(27,1,false)===1'))
 })
@@ -2266,15 +2328,17 @@ test('arrow keys move the camera only at the viewport edge and keep the new bead
  assert.ok(run('Math.floor(hover/w)===t-1&&T+(t-.5)*scale>=30&&visiblePart([hover,hover])&&z===before.zoom&&cx===nowX'))
 })
 
-test('right click samples the active layer without drawing, right drag only pans',()=>{
+test('right click can be set to sample the active layer without drawing, right drag only pans',()=>{
  const run=studio()
  run(`
   setMode(3);nearCenter()
+  rightAction.value='pick';rightAction.onchange()
   const start=JSON.stringify(camera()),other=d.findIndex(c=>c!==sel)
   function right(i){return {...pointer(1,L+(i%w+.5)*scale,T+(Math.floor(i/w)+.5)*scale),pointerType:'mouse',button:2}}
   const p=right(other);beginStroke(p);endStroke(p)
  `)
  assert.ok(run('sel===d[other]&&JSON.stringify(camera())===start&&!historyBack.length'))
+ assert.ok(run('localStorage.getItem(secondaryKey)==="pick"&&pickAction()==="右键取色"'))
  run(`
   z=4;nearCenter()
   let x=cx,y=cy,chosen=sel
@@ -2432,6 +2496,31 @@ function pattern(rows){
  `)
  return run
 }
+
+test('right drag temporarily erases correct and wrong beads as one cancellable stroke',()=>{
+ for(const brush of [0,1,2,4]){
+  const run=pattern(Array(8).fill('#.#.#.#.'))
+  run(`
+   loading=false;ui=updateWorkbench;paintCells(0,1,2,3);paint()
+   chooseTool(${brush})
+   const before=snapshot(),originalTool=tool,originalColor=sel
+   function right(i,type='pointerup'){return {...pointer(1,L+(i%w+.5)*scale,T+(Math.floor(i/w)+.5)*scale,type),pointerType:'mouse',button:2}}
+   beginStroke(right(0,'pointerdown'));moveStroke(right(2,'pointermove'))
+  `)
+  assert.ok(run('rightAction.value==="erase"&&!m[0]&&!wrong.has(1)&&!m[2]&&wrong.has(3)'))
+  run('window.onkeydown({key:"Escape",preventDefault(){}});endStroke(right(3))')
+  assert.ok(run('!op&&sameMarks(snapshot(),before)&&historyBack.length===1'))
+  run('beginStroke(right(0,"pointerdown"));endStroke(right(3))')
+  assert.ok(run('placedCount()===0&&historyBack.length===2&&historyBack.at(-1).tool===3'))
+  assert.ok(run('tool===originalTool&&sel===originalColor'))
+  run('rewind(historyBack,forward)')
+  assert.ok(run('sameMarks(snapshot(),before)&&wrong.size===2&&filled[1]===2'))
+  run('chooseTool(3);chooseTool(3)')
+  assert.ok(run('tool===originalTool'))
+  run('rightAction.value="pan";rightAction.onchange();beginStroke(right(0,"pointerdown"));endStroke(right(0))')
+  assert.ok(run('sameMarks(snapshot(),before)&&sel===originalColor&&historyBack.length===1'))
+ }
+})
 
 test('a mixed hand stroke keeps mistakes, protects correct neighbours, and only counts matches',()=>{
  const run=pattern(Array(8).fill('#.#.#.#.'))
@@ -3196,7 +3285,7 @@ test('the close-up offers D only for the current span and changes its advice wit
  assert.equal(run('hint(-1)'),'按 D 拼 5 颗')
  assert.equal(run('hint(row)'),'按 D 拼 5 颗')
  assert.equal(run('hint(near)'),'拖动连拼')
- assert.equal(run('hint(other)'),'右键取色')
+ assert.equal(run('hint(other)'),'按 I 取色')
  run('window.matchMedia=()=>({matches:true})')
  assert.equal(run('hint(row)'),'点「拼 5 颗」')
  assert.equal(run('hint(near)'),'轻点放大')

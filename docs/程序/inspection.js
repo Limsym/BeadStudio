@@ -59,7 +59,11 @@ function paintInspection(){
   g.fillText(Math.floor(hover/w)+1,left+15,y+s/2)
   g.beginPath();g.rect(left+30,top+30,X,Y);g.clip()
  }
- if(s<8&&mode===3&&guide&&focus&&inRun(focus,hover)){
+ if(mode===3&&(op?.brush??tool)===3){
+  const inset=Math.min(s*.15,2)
+  g.strokeStyle='white';g.lineWidth=3;g.strokeRect(x+inset,y+inset,s-2*inset,s-2*inset)
+  g.strokeStyle='#b53322';g.lineWidth=1.6;g.strokeRect(x+inset,y+inset,s-2*inset,s-2*inset)
+ }else if(s<8&&mode===3&&guide&&focus&&inRun(focus,hover)){
   outlineTarget(g,x,y,s,s,Math.min(1.5,s*.45))
  }else{
   const pad=Math.min(1,s*.22)
@@ -434,7 +438,7 @@ function closeupHint(center,target){
  }
  if(c===255)return ''
  if(mode===2)return counts[st][c]?pickAction()+'开拼':'本色已完成'
- if(tool===3)return !placed?'只擦已拼格':touch&&scale<10?'轻点放大':'拖动擦除'
+ if((op?.brush??tool)===3)return !placed?'只擦已拼格':touch&&scale<10?'轻点放大':'拖动擦除'
  if(wrong.has(center)&&tool!==4)return tool===0&&sel!==c?pickAction():touch&&scale<10?'轻点放大':'点按改色'
  if(placed){
   if(hover>=0&&target&&c===sel&&!op){

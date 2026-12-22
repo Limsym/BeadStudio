@@ -1,9 +1,9 @@
 // A stroke is one undo entry, even when the pointer crosses several colours.
-function canDab(i){
+function canDab(i,brush=tool){
  if(i<0||o[i]!==st)return false
- if(tool===3)return !!m[i]||wrong.has(i)
+ if(brush===3)return !!m[i]||wrong.has(i)
  // Dragging across a finished section must not repaint correct beads.
- return !m[i]&&(tool!==0||wrong.get(i)!==sel)
+ return !m[i]&&(brush!==0||wrong.get(i)!==sel)
 }
 function setBead(i,c){
  m[i]=+(c===d[i])
@@ -16,7 +16,7 @@ function putBead(stroke,i,c){
  stroke.ids.push(i)
  setBead(i,c)
 }
-function handColor(i){return tool===3?255:tool===0?sel:d[i]}
+function handColor(i,brush=tool){return brush===3?255:brush===0?sel:d[i]}
 function swapBeads(stroke){
  for(let k=0;k<stroke.ids.length;k++){
   const i=stroke.ids[k],current=placedColor(i)
@@ -25,12 +25,13 @@ function swapBeads(stroke){
  }
 }
 function dab(i){
- if(!canDab(i))return
- if(tool===2){
+ const brush=op.brush??tool
+ if(!canDab(i,brush))return
+ if(brush===2){
   const area=op.region||regionAt(i)
   for(const k of area.ids)putBead(op,k,d[k])
  }
- else putBead(op,i,handColor(i))
+ else putBead(op,i,handColor(i,brush))
  draw()
 }
 function countChanges({ids,prior}){
@@ -41,9 +42,9 @@ function countChanges({ids,prior}){
   filled[st]+=delta
  }
 }
-function completeStroke(ids,action,anchor=tool===2?ids[0]:ids.at(-1),prior){
+function completeStroke(ids,action,anchor=tool===2?ids[0]:ids.at(-1),prior,brush=tool){
  const before=sel
- const entry={ids,st,before,anchor,tool,target:strokeTarget(ids,anchor),
+ const entry={ids,st,before,anchor,tool:brush,target:brush===tool?strokeTarget(ids,anchor):null,
   prior:prior?Uint8Array.from(prior):new Uint8Array(ids.length).fill(255)}
  historyBack.push(entry)
  if(historyBack.length>300)historyBack.shift()
@@ -53,9 +54,15 @@ function completeStroke(ids,action,anchor=tool===2?ids[0]:ids.at(-1),prior){
  if(!counts[st][sel])pick()
  const missed=ids.reduce((n,i)=>n+wrong.has(i),0)
  // Keep the current recommendation if a slip made no progress.
- const step=missed===ids.length?null:afterStroke(ids,anchor,before)
+ let step
+ if(brush!==tool){
+  // An eraser pass can open holes inside a previously finished run.
+  // Rebuild the suggestion without changing brush, camera or palette.
+  if(tool===0||tool===2)suggestTarget(anchor)
+  else clearTarget()
+ }else if(missed!==ids.length)step=afterStroke(ids,anchor,before)
  if(anchor!=null)rememberColorPoint(anchor)
- const fixed=tool!==3&&entry.prior.some(c=>c!==255)
+ const fixed=brush!==3&&entry.prior.some(c=>c!==255)
  let text=(fixed&&ids.length===1?'已改色':action)+' '+fmt(ids.length)+' 颗'
  if(missed&&guide)text=ids.length===1?'已放 '+P[before][0]+' · 图纸 '+P[d[ids[0]]][0]:text+' · 错色 '+fmt(missed)+' 颗'
  else if(complete)text='本层完成 · '+text
@@ -135,6 +142,19 @@ for(const id of ['layers','colors']){
 // touch also rolls back any uncommitted marks made by the first finger.
 const touches=new Map()
 let pinch=null
+const secondaryKey='BeadStudio:rightAction'
+const rightAction=$('rightAction')
+rightAction.value='erase'
+try{
+ const saved=localStorage.getItem(secondaryKey)
+ if(['erase','pick','pan'].includes(saved))rightAction.value=saved
+}catch{}
+rightAction.onchange=()=>{
+ try{localStorage.setItem(secondaryKey,rightAction.value)}
+ catch{note('右键设置仅本次有效')}
+ rightAction.blur?.()
+ status();draw()
+}
 // A held finger on a chart or in single or follow mode can sample like a right click.
 // Keep the timer with this contact, never with a later stroke or pinch.
 function stopHold(){
@@ -208,22 +228,28 @@ function beginStroke(e){
  e.preventDefault()
  if(mode>=2&&document.activeElement!==cvs)cvs.focus?.({preventScroll:true})
  const i=visibleCellAt(x,y)
- const pan=mode!==3||space||tool===4||e.button!==0
+ // The secondary button borrows the eraser for this contact only. Keep
+ // tool unchanged so a cancelled stroke cannot leave it stuck on erase.
+ const right=e.button===2&&e.pointerType==='mouse'&&!space
+ const quick=right&&mode===3&&rightAction.value==='erase'
+ const brush=mode!==3?null:quick?3:tool
+ const pan=!quick&&(mode!==3||space||tool===4||e.button!==0)
  // Only a finger needs the larger tap target. Mouse and pen always draw
  // on the first press, including at full-board scale.
- const enlarge=e.pointerType==='touch'&&!pan&&scale<10&&tool!==2&&i>=0
- const sample=mode>=2&&e.button===2&&!space&&e.pointerType==='mouse'
+ const enlarge=e.pointerType==='touch'&&!pan&&scale<10&&brush!==2&&i>=0
+ const sample=right&&(mode===2||mode===3&&rightAction.value==='pick')
  if(!pan||sample)inspectCell(i)
  // A finger starting on the margin or ruler can still join a pinch.
  // Never turn its path into a stroke when it later crosses the artwork.
- if(!pan&&e.pointerType==='touch'&&i<0)return
- const straight=e.shiftKey&&!pan&&e.pointerType!=='touch'&&tool!==2&&i>=0
- op={id:e.pointerId,pan,enlarge,sample,ids:[],i,x,y,cx,cy,pending:e.pointerType==='touch',axis:straight?'pending':null}
- if(op.pending&&i>=0&&(mode===2&&!space||!pan&&tool<=1))holdToPick(op)
- if(!pan&&tool===2){clearNote();op.region=regionAt(i)}
- if(pan||tool===2)draw()
+ if(!pan&&(e.pointerType==='touch'||quick)&&i<0)return
+ const straight=e.shiftKey&&!pan&&e.pointerType!=='touch'&&brush!==2&&i>=0
+ op={id:e.pointerId,brush,pan,enlarge,sample,ids:[],i,x,y,cx,cy,pending:e.pointerType==='touch',axis:straight?'pending':null}
+ if(op.pending&&i>=0&&(mode===2&&!space||!pan&&brush<=1))holdToPick(op)
+ if(!pan&&brush===2){clearNote();op.region=regionAt(i)}
+ if(!pan&&brush===3)clearBoardNote()
+ if(pan||brush>=2)draw()
  if(!op.pending)cvs.setPointerCapture(e.pointerId)
- if(!pan&&!enlarge&&!op.pending&&tool!==2)dab(i)
+ if(!pan&&!enlarge&&!op.pending&&brush!==2)dab(i)
 }
 function moveStroke(e){
  const x=e.offsetX,y=e.offsetY
@@ -256,7 +282,7 @@ function moveStroke(e){
   op.lock=dx>=dy?op.y:op.x
  }
  const i=visibleCellAt(x,y,op)
- if(op&&tool!==2){
+ if(op&&op.brush!==2){
   if(op.pending){
    if(Math.hypot(x-op.x,y-op.y)<4)return
    dab(op.i);op.pending=false
@@ -290,9 +316,9 @@ function endStroke(e){
  }
  // A quick drag can end between two pointermove events. Process the final
  // segment while the original tool and undo group are still active.
- if(!a.enlarge&&(a.pan||tool!==2)&&Number.isFinite(e.offsetX)&&Number.isFinite(e.offsetY)&&
+ if(!a.enlarge&&(a.pan||a.brush!==2)&&Number.isFinite(e.offsetX)&&Number.isFinite(e.offsetY)&&
     (e.offsetX!==a.x||e.offsetY!==a.y))moveStroke(e)
- if(!a.pan&&!a.enlarge&&tool===2){
+ if(!a.pan&&!a.enlarge&&a.brush===2){
   const end=visibleCellAt(e.offsetX,e.offsetY)
   if(a.region&&!a.region.mask[end]){
    op=null;hover=end;draw();boardNote('已移出范围，取消填充');return
@@ -301,6 +327,7 @@ function endStroke(e){
   else draw()
  }else if(a.pending&&!a.pan&&!a.enlarge)dab(a.i)
  op=null
+ if(a.brush===3)draw()
  if(a.axis){inspectCell(visibleCellAt(e.offsetX,e.offsetY));draw()}
  if(a.sample){
   sampleColor(a.i)
@@ -320,9 +347,9 @@ function endStroke(e){
  if(a.ids.length){
   // A component may be cached from an earlier hover far from the tap.
   // Free fills should continue from the actual contact, not that cache seed.
-  completeStroke(a.ids,tool===3?'擦除':tool===2?'填入':'已拼',tool===2?a.i:a.ids.at(-1),a.prior)
+  completeStroke(a.ids,a.brush===3?'擦除':a.brush===2?'填入':'已拼',a.brush===2?a.i:a.ids.at(-1),a.prior,a.brush)
  }else if(a.i>=0&&o[a.i]!==st)boardNote('这里没有本层的格子')
- else if(guide&&a.i>=0&&tool===0&&wrong.has(a.i))boardNote('图纸 '+P[d[a.i]][0]+' · '+pickAction())
+ else if(guide&&a.i>=0&&a.brush===0&&wrong.has(a.i))boardNote('图纸 '+P[d[a.i]][0]+' · '+pickAction())
 }
 cvs.onpointerdown=beginStroke
 cvs.onpointermove=moveStroke
@@ -337,6 +364,8 @@ cvs.addEventListener('wheel',e=>{
 function chooseTool(i){
  if(op||touches.size)return
  const returning=mode!==3
+ if(i===3&&tool===3&&!returning)i=previousBrush
+ else if(i===3&&tool!==3)previousBrush=tool
  setMode(3)
  if(tool===i&&guide&&(focus||outsideTarget)){
   if(returning){ui();rememberView()}
@@ -472,6 +501,7 @@ $('bucket').onclick=()=>chooseTool(2)
 
 window.onkeydown=e=>{
  if(e.key==='Escape'&&heldStop){e.preventDefault();endPreview();return}
+ if(e.key==='Escape'&&op?.brush===3&&!op.pan){e.preventDefault();rollback();boardNote('已取消擦除');return}
  if(e.key==='Escape'&&op?.picking){e.preventDefault();hover=-1;rollback();boardNote('已取消取色');return}
  if(e.key==='Escape'&&op?.region){e.preventDefault();rollback();boardNote('已取消填充');return}
  if(!ready||op||touches.size||e.isComposing||document.querySelector('dialog[open]')||

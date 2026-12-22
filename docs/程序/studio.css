@@ -271,6 +271,19 @@ p{font-size:13px;line-height:1.75;color:#4d6466;margin:7px 0 14px}
 #brushes button{font-size:13px;padding:7px 2px}
 #brushes .on{color:white;background:var(--green)}
 #kit .line{margin-top:6px;font-size:12px;color:#416562;gap:4px}
+#rightAction{font:inherit;color:var(--green);padding:4px 2px;background:#edf3ee;border-color:transparent;cursor:pointer;margin-left:auto}
+#rightAction:enabled:hover{border-color:#9dc9c1}
+#brushes button:nth-child(4).on{background:#a33f32}
+@media(max-width:815px){
+ #rightAction{display:none}
+}
+@media(max-width:815px) and (any-pointer:fine){
+ .painting:not(.expanded) #rightAction{display:block;grid-column:2;grid-row:2;margin:0;font-size:12px}
+ .painting:not(.expanded) #brushes{grid-column:1}
+}
+@media(min-width:590px) and (max-height:535px){
+ .expanded #rightAction{display:none}
+}
 #hint{font-size:12px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #fills{display:flex;gap:5px;clear:both;margin-top:8px}
 #fills button{font-size:12px;font-weight:600;flex:auto;padding:9px 3px;color:#165951;background:#e8f4ef;border:1px solid #c9e3db}

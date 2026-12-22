@@ -161,7 +161,7 @@ function beadStamps(size){
 }
 
 let w,h,d,o,m,counts,nums,steps,filled,st,sel,mode=1,tool=0,solo=false,guide=true,historyBack=[],forward=[],key,snapshots={},X,Y,z,cx,cy,scale,L,T,fit,raf=0,hover=-1,focus=null,op=null,space=false,timer
-let actionNotice=null
+let actionNotice=null,previousBrush=0
 function clearNote(){
  clearTimeout(timer)
  actionNotice=null
@@ -264,6 +264,7 @@ function topAt(i,k,placed){
  return 255
 }
 function load(index,custom,keepHistory=false){
+ previousBrush=0
  setExpanded(false)
  clearNote()
  spotlight=false
@@ -586,7 +587,9 @@ function usesTouch(){
  return boardInput?boardInput==='touch':window.matchMedia?.('(pointer: coarse)').matches
 }
 function pickAction(){
- return usesTouch()?'长按取色':boardInput==='pen'?'点选色卡':'右键取色'
+ if(usesTouch())return '长按取色'
+ if(boardInput==='pen')return '点选色卡'
+ return mode===2||rightAction.value==='pick'?'右键取色':'按 I 取色'
 }
 function beadState(i){
  if(!guide||op?.pan||space||tool===4)return ''
@@ -634,6 +637,7 @@ function status(pointerOnly=false){
   text=hover<0?'已移出画布 · 松开取消':c===255?'本层空格 · 滑动选色':
    colorName(c)+' · '+(counts[st][c]?'松开取色':'本色已完成')
  }
+ if(op?.brush===3&&!op.pan&&!op.enlarge)text='擦除 '+fmt(op.ids.length)+' 颗'+(usesTouch()?'':' · Esc 取消')
  const preview=previewStop()
  if(preview){
   const away=!visiblePart(preview)
