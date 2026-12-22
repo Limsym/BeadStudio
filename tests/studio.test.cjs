@@ -4897,6 +4897,99 @@ test('the restore form previews, cancels, restores and rolls back the selected d
  assert.ok(run('pack()===full&&filled[1]===13824'))
 })
 
+const abyssalFile='作品/DeepSeek-向深处见微光.bead.json'
+test('Abyssal Light is a native, palette-exact DeepSeek bead work with synchronized artwork and preview',()=>{
+ const rawBytes=fs.readFileSync(path.join(__dirname,'../docs/',abyssalFile))
+ assert.ok(rawBytes.length<16000000)
+ const work=JSON.parse(rawBytes.toString('utf8'))
+ assert.equal(work.format,'bead-art-1')
+ assert.equal(work.id,'deepseek-abyssal-light')
+ assert.equal(work.revision,1)
+ assert.equal(work.title,'向深处见微光')
+ assert.equal(work.series,'DeepSeek')
+ assert.equal(require('../docs/catalog.json').at(-1),abyssalFile)
+ assert.deepEqual(Object.keys(preview).slice(-1),[abyssalFile])
+ const {reference,...chart}=work
+ assert.deepEqual(JSON.parse(gunzipSync(Buffer.from(preview[abyssalFile],'base64'))),chart)
+ const png=fs.readFileSync(path.join(__dirname,'../artwork/DeepSeek-向深处见微光-原画.png'))
+ assert.equal(reference,'data:image/png;base64,'+png.toString('base64'))
+ assert.equal(work.boards.length,3)
+ assert.equal(work.lessons.length,1)
+ assert.equal(work.palette.length,58)
+ assert.equal(work.defaultSize,0)
+ const seen=new Set(),sizes=new Set()
+ for(const [i,board] of work.boards.entries()){
+  assert.ok(board.name&&board.w===board.h)
+  assert.ok(!sizes.has(board.w+'x'+board.h));sizes.add(board.w+'x'+board.h)
+  assert.equal(board.layers.length,1)
+  const cells=Buffer.from(board.layers[0],'base64')
+  assert.equal(cells.length,board.w*board.h)
+  const used=new Set(cells)
+  assert.ok(!used.has(255)&&used.size<=work.palette.length)
+  assert.deepEqual([board.w,board.h,used.size],[[128,128,31],[32,32,15],[16,16,12]][i])
+  assert.equal(board.route.length,used.size)
+  for(const [code,name,start] of board.route){
+   assert.ok(!seen.has(board.name+' '+code))
+   seen.add(board.name+' '+code)
+   assert.equal(work.palette[cells[start]][0],code)
+   assert.ok(Number.isInteger(start)&&start>=0&&start<cells.length)
+   assert.ok(name.trim()&&name.length<=12)
+  }
+  // Render from the same stored indices and compare every pixel with the gallery RGBA block artwork.
+  const file=['DeepSeek-向深处见微光.png','DeepSeek-向深处见微光-小徽章.png','DeepSeek-向深处见微光-幼鲸.png'][i]
+  const art=fs.readFileSync(path.join(__dirname,'../artwork/',file))
+  assert.equal(art.toString('ascii',1,4),'PNG')
+  const side=art.readUInt32BE(16),height=art.readUInt32BE(20),depth=art[24],colorType=art[25],interlace=art[28]
+  assert.deepEqual([side,height,depth,colorType,interlace],[height,height,8,6,0])
+  assert.ok(side%board.w===0)
+  const idats=[]
+  for(let at=8;at<art.length;){const length=art.readUInt32BE(at),type=art.toString('ascii',at+4,at+8);if(type==='IDAT')idats.push(art.subarray(at+8,at+8+length));at+=length+12}
+  const packed=require('node:zlib').inflateSync(Buffer.concat(idats)),stride=side*4,pixels=Buffer.alloc(stride*height)
+  for(let y=0;y<height;y++){
+   const filter=packed[y*(stride+1)],line=packed.subarray(y*(stride+1)+1,(y+1)*(stride+1)),row=y*stride
+   for(let x=0;x<stride;x++){
+    const a=x>=4?pixels[row+x-4]:0,b=y?pixels[row-stride+x]:0,c=y&&x>=4?pixels[row-stride+x-4]:0
+    let predict=0
+    if(filter===1)predict=a
+    else if(filter===2)predict=b
+    else if(filter===3)predict=(a+b)>>1
+    else if(filter===4){const p=a+b-c,pa=Math.abs(p-a),pb=Math.abs(p-b),pc=Math.abs(p-c);predict=pa<=pb&&pa<=pc?a:pb<=pc?b:c}
+    else assert.equal(filter,0)
+    pixels[row+x]=(line[x]+predict)&255
+   }
+  }
+  const cell=side/board.w,rgb=work.palette.map(([, ,hex])=>[parseInt(hex.slice(0,2),16),parseInt(hex.slice(2,4),16),parseInt(hex.slice(4,6),16)])
+  for(let at=0;at<cells.length;at++){
+   const x=(at%board.w)*cell+cell/2,y=Math.floor(at/board.w)*cell+cell/2,pixel=(y*side+x)*4,want=[...rgb[cells[at]],255]
+   assert.deepEqual([...pixels.subarray(pixel,pixel+4)],want,`${file} cell ${at}`)
+  }
+ }
+ const run=studio()
+ assert.equal(run(`identity(verifyArt(${JSON.stringify(work)}))`),'deepseek-abyssal-light@1')
+})
+test('Abyssal Light opens every board as a guided work and finishes each colour at its declared anchor',()=>{
+ const raw=JSON.parse(fs.readFileSync(path.join(__dirname,'../docs/',abyssalFile),'utf8'))
+ const work={...raw,reference:'data:image/png;base64,AA=='}
+ const run=studio()
+ run('loading=false;pixel=true;ui=updateWorkbench')
+ for(const b of raw.boards){
+  const ok=run(`((a,b)=>{
+   openGuided(a,b);paint()
+   if(key!==sizeID(b)||!recipe||filled[1]||recipe.length!==b.route.length)throw Error('Wrong guided chart')
+   for(const [code,name,start] of b.route){
+    if(P[sel][0]!==code||!inRun(focus,start)||z!==1)throw Error('Wrong opening for '+a.title+' '+key+' '+name)
+    const amount=runCount(focus),before=filled[1],color=sel
+    placeTarget();paint()
+    if(filled[1]!==before+amount)throw Error('Could not place '+name)
+    if(counts[1][color]){bulk(false);paint()}
+    if(counts[1][color])throw Error('Incomplete colour '+name)
+   }
+   return m.every(Boolean)&&valid(snapshot())&&filled[1]===total
+  })(${JSON.stringify(work)},${JSON.stringify(b)})`)
+  assert.equal(ok,true,raw.title+' '+b.name)
+ }
+})
+
 if(process.env.BEAD_TEST_BACKUP)test('round trip a local QA download against the original artwork',async()=>{
  const run=studio(),raw=fs.readFileSync(process.env.BEAD_TEST_BACKUP,'utf8')
  const source=require('../docs/作品/初音未来-海边末班车.bead.json')

@@ -59,12 +59,28 @@
 
 | 夜潮 · DeepSeek 鲸鱼娘 | 海边末班车 · 初音未来 | 面包房 · 约尔与邦德 | 苍月草 · 芙莉莲 | 向深处见微光 · DeepSeek 蓝鲸 |
 | :---: | :---: | :---: | :---: | :---: |
-| ![夜潮](artwork/DeepSeek鲸鱼娘-夜潮.png) | ![海边末班车](artwork/初音未来-海边末班车.png) | ![面包房](artwork/约尔与邦德-面包房-托袋定稿.png) | ![苍月草](artwork/芙莉莲-苍月草.png) | ![向深处见微光](artwork/DeepSeek-向深处见微光.png) |
-| [PNG](artwork/DeepSeek鲸鱼娘-夜潮.png) · [分层 PSD](artwork/DeepSeek鲸鱼娘-夜潮.psd) | [PNG](artwork/初音未来-海边末班车.png) · [分层 PSD](artwork/初音未来-海边末班车.psd) | [PNG](artwork/约尔与邦德-面包房-托袋定稿.png) · [分层 PSD](artwork/约尔与邦德-面包房-托袋定稿.psd) | [PNG](artwork/芙莉莲-苍月草.png) · [分层 PSD](artwork/芙莉莲-苍月草.psd) | [PNG](artwork/DeepSeek-向深处见微光.png) · [分层 PSD](artwork/DeepSeek-向深处见微光.psd) · [绘制过程](artwork/DeepSeek-向深处见微光-绘制过程.png) |
+| ![夜潮](artwork/DeepSeek鲸鱼娘-夜潮.png) | ![海边末班车](artwork/初音未来-海边末班车.png) | ![面包房](artwork/约尔与邦德-面包房-托袋定稿.png) | ![苍月草](artwork/芙莉莲-苍月草.png) | ![向深处见微光](artwork/DeepSeek-向深处见微光-艺术版.png) |
+| [PNG](artwork/DeepSeek鲸鱼娘-夜潮.png) · [分层 PSD](artwork/DeepSeek鲸鱼娘-夜潮.psd) | [PNG](artwork/初音未来-海边末班车.png) · [分层 PSD](artwork/初音未来-海边末班车.psd) | [PNG](artwork/约尔与邦德-面包房-托袋定稿.png) · [分层 PSD](artwork/约尔与邦德-面包房-托袋定稿.psd) | [PNG](artwork/芙莉莲-苍月草.png) · [分层 PSD](artwork/芙莉莲-苍月草.psd) | [艺术版 PNG](artwork/DeepSeek-向深处见微光-艺术版.png) · [分层 PSD](artwork/DeepSeek-向深处见微光-艺术版.psd) · [绘制过程](artwork/DeepSeek-向深处见微光-艺术版-绘制过程.png) |
 
-《向深处见微光》是非官方的 DeepSeek 蓝鲸致敬稿。画面由 Photoshop 通过 COM 分层绘制，母版含 6 个命名图层组，六张[绘制过程快照](artwork/DeepSeek-向深处见微光-绘制过程.png)均从同一份正式 PSD 的阶段导出。
+《向深处见微光》是非官方的 DeepSeek 蓝鲸致敬稿，分为三种用途不同的版本：艺术版是 2400 × 2400 的霓虹海报，由 Photoshop 通过 COM 分层绘制，母版含 6 个命名图层组，六张[绘制过程快照](artwork/DeepSeek-向深处见微光-艺术版-绘制过程.png)均从同一份正式 PSD 的阶段导出；**拼豆原图**是专为珠粒像素画重新构图的 1024 × 1024 蓝鲸徽章，放大主体、去掉微型文字、加粗字标并重画潮光环；**拼豆成品**则由作品库图纸的色卡索引逐格渲染，不取自海报像素。
 
-目前《海边末班车》提供八层教学图纸和三种尺寸。其他插画可以通过「作品库」→「用图片制作」生成单层图纸。
+### 微光蓝鲸 · 拼豆图纸
+
+![拼豆原图](artwork/DeepSeek-向深处见微光-原画.png)
+
+作品已加入「作品库」，系列为 DeepSeek，作品包为 [DeepSeek-向深处见微光.bead.json](docs/作品/DeepSeek-向深处见微光.bead.json)。三档共用同一份色卡（58 个色槽，每档只用其中一部分），为单层色卡引导，按实际用豆计：
+
+| 档位 | 图纸 | 成品图 | 用色与颗数 | 绘制取向 |
+| :---: | :---: | :---: | ---: | --- |
+| 主图 · 带字版 | 128 × 128 | [格子成品](artwork/DeepSeek-向深处见微光.png) | 31 色 · 16,384 颗 | 重排后的完整徽章；清整光晕色带，手摆五枚四芒星，保留霜白字标 |
+| 小徽章 · 无字版 | 32 × 32 | [格子成品](artwork/DeepSeek-向深处见微光-小徽章.png) | 15 色 · 1,024 颗 | 逐格手绘的圆润幼鲸，三层反光眼、微笑、冰晶双瓣尾与静止光环色带，无抖动噪点 |
+| 幼鲸 · 入门 | 16 × 16 | [格子成品](artwork/DeepSeek-向深处见微光-幼鲸.png) | 12 色 · 256 颗 | 原生 16 格像素图标，粗色块、三豆微笑，尾与环同为亮蓝，抽象度最高 |
+
+主图另有一张由最终图纸直接生成的 [圆豆实物感成品图](artwork/DeepSeek-向深处见微光-圆豆成品.png)（4428 × 4428），仅作展示；其色相从图纸色卡读取，每格是一颗有高光、圆肩和中心孔的胎体，不是拼装依据。
+
+![圆豆实物感成品](artwork/DeepSeek-向深处见微光-圆豆成品.png)
+
+目前《海边末班车》提供八层教学图纸和三种尺寸；《向深处见微光》提供上表三档内置像素图纸。其他插画可以通过「作品库」→「用图片制作」生成单层图纸。
 
 ## 开始创作
 
