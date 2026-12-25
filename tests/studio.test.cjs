@@ -4497,7 +4497,7 @@ test('older backups restore the two original sizes without changing the new char
  run(`
   loading=false;pixel=true;ui=updateWorkbench
   const hero=catalog.get('lotr-01-aragorn@1')
-  const legacyCharts=hero.boards.slice(0,2).map(({w,h,name,retouchedFrom})=>({w,h,name,layers:[retouchedFrom]}))
+  const legacyCharts=hero.boards.slice(0,2).map(({w,h,name,retouchedFrom,earlierLayers})=>({w,h,name,layers:[earlierLayers?.[0]??retouchedFrom]}))
   const old={...hero,defaultSize:0,boards:legacyCharts,palette:hero.palette.slice(0,13),lessons:[['游侠','从披风起笔','D']]}
   openGuided(old,old.boards[1]);paint();placeTarget();paint()
   const earlier=pack(),backup=JSON.stringify(portableData(old))
@@ -4514,6 +4514,28 @@ test('older backups restore the two original sizes without changing the new char
  ])assert.throws(()=>run(`{const value=JSON.parse(backup);${change};restorePlan(value)}`))
  run('replaceBoards(plan,["16x16"])')
  assert.ok(run('ART===hero&&key==="16x16"&&pack()===earlier&&snapshots[detail.size].placed===detail.placed'))
+})
+
+test('successive retouches accept each known illustration only for restore, never a claimed history from the backup',()=>{
+ const run=studio()
+ run('a=>catalog.set(identity(a),a)')(ranger)
+ run(`
+  const hero=catalog.get('lotr-01-aragorn@1'),board=hero.boards[0]
+  const incoming=JSON.parse(JSON.stringify(hero)),copy=incoming.boards[0]
+  delete copy.earlierLayers
+  delete copy.retouchedFrom
+ `)
+ for(const prior of ['board.retouchedFrom','board.earlierLayers[0]']){
+  run('copy.layers[0]='+prior)
+  assert.ok(run('compatibleBoards(hero,incoming,true)&&!compatibleBoards(hero,incoming)'))
+  run(`{
+   const grid=decode(copy.layers[0])
+   grid[0]=(grid[0]+1)%hero.palette.length
+   copy.layers[0]=encode(grid)
+   copy.earlierLayers=[board.layers[0],copy.layers[0]]
+  }`)
+  assert.ok(run('!compatibleBoards(hero,incoming,true)'))
+ }
 })
 
 test('malformed backups, different patterns and stale previews cannot replace current marks',()=>{
