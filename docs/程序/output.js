@@ -1,7 +1,7 @@
 function chart(s,compact=false){
  const grid=s?layers[s]:finalGrid,amounts=s?nums[s]:P.map(()=>0)
  if(!s)for(const c of grid)amounts[c]++
- const list=P.map((_,i)=>i).filter(i=>amounts[i])
+ const list=stepNumbers?order():P.map((_,i)=>i).filter(i=>amounts[i])
  const cell=26,margin=64,top=222,width=Math.max(1200,w*cell+2*margin)
  const left=(width-w*cell)/2,bottom=top+h*cell
  // Leave a full line for colour names, including imported 16-character names.
@@ -20,9 +20,12 @@ function chart(s,compact=false){
   g.fillStyle=color;g.font='600 '+size+'px "Microsoft YaHei UI",sans-serif'
   g.fillText(text,x,y,max)
  }
- label(margin,57,base+'      ·      '+(s?pad(s)+'   '+lessons[s][0]:'整幅色号图'),42)
+ label(margin,57,base+'      ·      '+(stepNumbers?'拼制步骤图':s?pad(s)+'   '+lessons[s][0]:'整幅色号图'),42)
  const stats=w+' × '+h+'     /     '+fmt(s?steps[s]:grid.length)+' 颗     /     '+list.length+' 色'
- label(margin,125,stats+'     /     每 8 格一组     /     '+(s?'只拼带色号的格子，淡色显示前序图层。':'从左上角第 1 行、第 1 列开始。'),24,'#427872')
+ const start=stepNumbers&&recipe[0].starts[0]
+ const tip=stepNumbers?'按步骤号拼，从第 '+(Math.floor(start/w)+1)+' 行第 '+(start%w+1)+' 列开始。':
+  s?'只拼带色号的格子，淡色显示前序图层。':'从左上角第 1 行、第 1 列开始。'
+ label(margin,125,stats+'     /     每 8 格一组     /     '+tip,24,'#427872')
  g.textAlign='center';g.font='bold 15px Consolas,monospace'
  for(let i=0;i<grid.length;i++){
   const target=grid[i],c=target===255?topAt(i,s-1,false):target
@@ -30,7 +33,7 @@ function chart(s,compact=false){
   const x=left+i%w*cell,y=top+Math.floor(i/w)*cell
   g.globalAlpha=target===255?.21:1;g.fillStyle=css[c];g.fillRect(x,y,cell,cell);g.globalAlpha=1
   if(target!==255){
-   g.fillStyle=ink[c];g.fillText(P[c][0],x+cell/2,y+cell/2+1,cell-4)
+   g.fillStyle=ink[c];g.fillText(chartCode(c),x+cell/2,y+cell/2+1,cell-4)
   }
  }
  for(const row of [false,true]){
@@ -52,8 +55,8 @@ function chart(s,compact=false){
   const x=margin+i%cols*step,y=bottom+100+Math.floor(i/cols)*72
   g.drawImage(beads[c],x,y-23,46,46)
   g.textAlign='left'
-  label(x+offset,y-12,P[c][0],22,'#1c4547',caption-quantityWidth-10)
-  label(x+offset,y+14,P[c][1],18,'#516767',caption)
+  label(x+offset,y-12,chartCode(c),22,'#1c4547',caption-quantityWidth-10)
+  label(x+offset,y+14,P[c][1]+(stepNumbers?' · 色号 '+P[c][0]:''),18,'#516767',caption)
   g.textAlign='right'
   label(x+step-gap,y-12,'× '+fmt(amounts[c]),20,'#1c4547',quantityWidth)
  })

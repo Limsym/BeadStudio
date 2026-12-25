@@ -39,7 +39,7 @@ function paintTile(g,id,x,y,s,labels,height=s,stamps){
   }
   if(labels){
    g.fillStyle=ink[c]
-   g.fillText(P[c][0],x+s/2,y+height*.53,s*.75)
+   g.fillText(chartCode(c),x+s/2,y+height*.53,s*.75)
   }
   return
  }
@@ -73,7 +73,7 @@ function paintTile(g,id,x,y,s,labels,height=s,stamps){
  }
  if(labels&&!ghost){
   g.fillStyle=muted?mutedInk:chart?ink[c]:pixel?pixelInk[c]:hintInk[c]
-  g.fillText(P[c][0],x+s/2,y+height*.53,s-3)
+  g.fillText(chartCode(c),x+s/2,y+height*.53,s-3)
  }
 }
 

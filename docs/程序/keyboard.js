@@ -11,8 +11,8 @@ function aimHint(){
  if(o[hover]!==st)return '本层空格'
  if(tool===3)return m[hover]||wrong.has(hover)?'回车擦除':'未放豆'
  if(m[hover])return '已拼好'
- if(wrong.has(hover))return canDab(hover)?'回车改为 '+P[handColor(hover)][0]:'已放 '+P[wrong.get(hover)][0]+' · I 取色'
- return tool===0&&d[hover]!==sel?'回车放 '+P[sel][0]:'回车拼一颗'
+ if(wrong.has(hover))return canDab(hover)?'回车改为 '+chartCode(handColor(hover)):'已放 '+chartCode(wrong.get(hover))+' · I 取色'
+ return tool===0&&d[hover]!==sel?'回车放 '+chartCode(sel):'回车拼一颗'
 }
 function aimOrigin(){
  if(hover>=0&&visiblePart([hover,hover]))return hover
