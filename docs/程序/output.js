@@ -21,7 +21,7 @@ function chart(s,compact=false){
   g.fillText(text,x,y,max)
  }
  label(margin,57,base+'      ·      '+(stepNumbers?'拼制步骤图':s?pad(s)+'   '+lessons[s][0]:'整幅色号图'),42)
- const stats=w+' × '+h+'     /     '+fmt(s?steps[s]:grid.length)+' 颗     /     '+list.length+' 色'
+ const stats=boardLabel()+'     /     '+fmt(s?steps[s]:grid.length)+' 颗     /     '+list.length+' 色'
  const start=stepNumbers&&recipe[0].starts[0]
  const tip=stepNumbers?'按步骤号拼，从第 '+(Math.floor(start/w)+1)+' 行第 '+(start%w+1)+' 列开始。':
   s?'只拼带色号的格子，淡色显示前序图层。':'从左上角第 1 行、第 1 列开始。'
@@ -138,10 +138,14 @@ async function savePng(source,name,{review=false,smaller=false,retry}={}){
  }
 }
 function styleSuffix(){return pixel?'-方块像素':'-拼豆'}
+function outputBase(){
+ const edition=editionName()
+ return base+'-'+w+(edition?'-'+edition:'')
+}
 function output(s){
  const name=s<0?(s===-1?'我的作品':'完整示范')+styleSuffix():s?pad(s)+lessons[s][0]:'总图'
  const image=small=>s<0?result(s===-1,N,small?8:16):chart(s,small)
- return savePng(image,base+'-'+w+'-'+name,{retry:()=>image(true)})
+ return savePng(image,outputBase()+'-'+name,{retry:()=>image(true)})
 }
 
 // Use exactly the same composite for viewing and exporting. The timeline is
@@ -263,7 +267,8 @@ function openReview(through,finish=false){
  displayedLayer=0
  $('through').max=reviewStops.length
  $('through').value=reviewStops.indexOf(through)+1||reviewStops.length
- $('viewTitle').textContent=base
+ const edition=editionName()
+ $('viewTitle').textContent=base+(edition?' · '+edition:'')
  setReviewMode(finish)
  $('viewer').showModal()
  if(finish)$('finishTitle').focus?.({preventScroll:true})
@@ -328,7 +333,7 @@ $('exportView').onclick=()=>{
  const layer=reviewLayer()
  if(reviewFrame){cancelAnimationFrame(reviewFrame);paintReview()}
  if(reviewFailed||displayedLayer!==layer)return
- const name=base+'-'+w+'-我的作品'+(layer<N?'-至第'+pad(layer)+'层':'')+styleSuffix()
+ const name=outputBase()+'-我的作品'+(layer<N?'-至第'+pad(layer)+'层':'')+styleSuffix()
  return savePng($('frame').firstChild,name,{
   review:true,smaller:reviewSmall,retry:reviewSmall?null:()=>result(true,layer,8)
  })

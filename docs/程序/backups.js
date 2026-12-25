@@ -11,7 +11,7 @@ function showSaveOptions(){
  fileVisit++
  resetArtDownloads()
  const done=placedCount()
- $('filedesc').textContent=ART.title+' · '+w+' × '+h+' · 已拼 '+fmt(done)+' / '+fmt(total)+' 颗'
+ $('filedesc').textContent=ART.title+' · '+boardLabel()+' · 已拼 '+fmt(done)+' / '+fmt(total)+' 颗'
  pngBusy(false,false)
  $('one').textContent='第 '+pad(st)+' 层蓝图'
  $('one').hidden=N===1
@@ -138,7 +138,7 @@ function beadCount(saved){
  return decode(saved.placed).reduce((n,v)=>n+bitCount(v),0)
 }
 function correctCount(saved){return beadCount(saved)-(saved.offColor?.length||0)}
-function boardArea(saved){return saved.size.split('x').reduce((a,b)=>a*b,1)}
+function boardArea(saved){return saved.size.split('-')[0].split('x').reduce((a,b)=>a*b,1)}
 // Equal totals can hide different beads, including different layers at
 // the same position. Both snapshots have already passed verifyEntry.
 function compareProgress(local,saved){
@@ -215,7 +215,7 @@ function previewRestore(value){
   box.type='checkbox';box.value=size
   box.checked=!diff.lost&&!diff.changed&&(diff.added>0||size===entry.current)
   box.onchange=updateSelection
-  const name=size.replace('x',' × ')
+  const board=art.boards.find(b=>sizeID(b)===size),name=boardLabel(art,board)
   title.append(box,name)
   old.textContent=before[size]?fmt(diff.local):'未开始'
   next.textContent=fmt(diff.saved)
@@ -224,7 +224,7 @@ function previewRestore(value){
    (diff.lost?'本地独有 '+fmt(diff.lost)+' 颗，备份独有 '+fmt(diff.added)+' 颗。':''))
   row.append(title,old,next)
   const original=value?.format===backupFormat&&value.art.boards.find(b=>sizeID(b)===size)
-  const recolored=original&&original.layers[0]!==art.boards.find(b=>sizeID(b)===size).layers[0]
+  const recolored=original&&original.layers[0]!==board.layers[0]
   if(diff.lost||diff.changed||recolored){
    const detail=document.createElement('small')
    detail.textContent=changeText+(diff.lost?'本地独有 '+fmt(diff.lost)+' 颗 · 备份独有 '+fmt(diff.added)+' 颗。':'')+

@@ -639,11 +639,24 @@ test('the two redrawn ranger charts open separately and share a link to the pain
  const editions=nodes.releaseList.querySelectorAll('button[data-edition]')
  assert.equal(editions.length,2)
  const [small,medium]=editions
- assert.equal(small.onclick(),hero.boards[1])
+ assert.equal(small.onclick(),hero.boards.find(b=>b.w===16))
  assert.equal(medium.onclick(),hero.boards[0])
  assert.equal(small.more,medium.more)
  assert.equal(medium.more.onclick(),hero)
  assert.equal(nodes.releaseList.querySelectorAll('button[data-study]').length,0)
+})
+
+test('the ranger release offers B2 first, then A2, without repeating the old medium notice',()=>{
+ const articles=articleTree('2026122602'),local=storage()
+ local.setItem(key,'2026122301')
+ const {context,nodes,document}=launch({articles,local,ready:false})
+ const hero=require('../docs/作品/指环王-01-阿拉贡.bead.json')
+ context.catalog.set(hero.id+'@'+hero.revision,hero)
+ context.sizeID=b=>b.w+'x'+b.h+(b.variant?'-'+b.variant:'')
+ context.studyButton=(button,art,board)=>button.onclick=()=>board.name
+ context.ready=true;context.ART={};document.other=false;document.fire('close')
+ const editions=nodes.releaseList.querySelectorAll('button[data-edition]')
+ assert.deepEqual(Array.from(editions,b=>b.onclick()),['B2 插画','A2 写实'])
 })
 
 test('one new work keeps its existing buttons without an extra gallery link',()=>{

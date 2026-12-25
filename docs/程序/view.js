@@ -163,6 +163,13 @@ function restoreWorkspace(state){
  solo=state.solo===true
  if(tool>2||!counts[st][sel])return
  spotlight=state.spotlight===true&&tool===0&&sel===state.sel
+ // A redraw may retire a colour entirely. Resume with the new recipe's
+ // first unfinished colour, keeping the saved camera and placed beads.
+ if(guide&&recipe&&tool===0&&Number.isInteger(state.sel)&&nums[st][state.sel]===0&&(state.focus||state.outside)){
+  positionBoard()
+  suggestTarget(null,null,true)
+  return
+ }
  focus=validTarget(state.focus)
  if(!focus)outsideTarget=validTarget(state.outside)
  if(!focus&&!outsideTarget){resumeCoveredTarget(state);return}

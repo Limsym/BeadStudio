@@ -14,8 +14,8 @@ test('every published work has its own greeting and every size override has a ma
   const {id,boards}=JSON.parse(gunzipSync(Buffer.from(preview[file],'base64')))
   assert.ok(completionLines.has(id),file+' 缺少完工祝贺语')
   keys.add(id)
-  for(const {w,h} of boards){
-   const size=w+'x'+h,key=id+'/'+size
+  for(const {w,h,variant} of boards){
+   const size=w+'x'+h+(variant?'-'+variant:''),key=id+'/'+size
    keys.add(key)
    assert.equal(completionLine(id,size),completionLines.get(key)??completionLines.get(id))
   }

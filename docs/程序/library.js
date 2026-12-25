@@ -49,7 +49,13 @@ function verifyArt(a){
  if(!/^data:image\/(?:png|webp|jpeg);base64,[a-z0-9+/]+=*$/i.test(a.reference))throw Error('原图需内嵌')
  const ids=new Set()
  for(let b of a.boards){
+  if(b.variant!==undefined&&(!name(b.variant,24)||!/^[a-z0-9][a-z0-9-]*$/.test(b.variant)))throw Error('图纸版本标识有误')
   if(!pos(b.w,8,224)||!pos(b.h,8,224)||ids.has(sizeID(b))||!Array.isArray(b.layers)||b.layers.length!==a.lessons.length)throw Error('网格或层数有误')
+  if(b.variant){
+   const siblings=a.boards.filter(other=>other!==b&&dimensions(other)===dimensions(b))
+   if(!ids.has(dimensions(b))||!name(b.name,24)||siblings.some(other=>!name(other.name,24)||shelfTerm(other.name)===shelfTerm(b.name)))
+    throw Error('同尺寸图纸须先列主版，并分别命名')
+  }
   if(b.lesson!==undefined&&!name(b.lesson,400))throw Error('尺寸说明有误')
   ids.add(sizeID(b))
   b.layers.forEach((raw,i)=>{
@@ -247,7 +253,8 @@ function shelfTerm(text){
 function requestedBoard(art,term){
  if(!term)return
  if(/^\d+x\d+$/.test(term))return art.boards.find(b=>sizeID(b)===term)
- return art.boards.find(b=>typeof b.name==='string'&&shelfTerm(b.name)===term)
+ return art.boards.find(b=>typeof b.name==='string'&&(shelfTerm(b.name)===term||
+  editionName(art,b)&&b.name.split(/\s+/).some(word=>shelfTerm(word)===term)))
 }
 function shelfDesign(){
  const term=catalog.size>1&&shelfTerm($('shelfQuery').value||'')
@@ -399,7 +406,8 @@ function tiles(group=shelfGroup){
    if(subject==='场景'||subject==='小景')wrap.dataset.kind='places'
   }
   wrap.append(card)
-  const otherSizes=requested?[]:a.boards.filter(chart=>chart!==b).sort((x,y)=>x.w*x.h-y.w*y.h)
+  const otherSizes=a.boards.filter(chart=>chart!==b&&(!requested||dimensions(chart)===design))
+   .sort((x,y)=>x.w*x.h-y.w*y.h)
   for(const chart of otherSizes){
    const more=document.createElement('button')
    more.className='study'

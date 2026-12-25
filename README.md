@@ -34,11 +34,11 @@
 
 [多出来的格子，值得画什么？](PIXEL-ART.md) 从《薄荷糖》和三幅小像谈起，记录同一人物在不同尺寸下的取舍。可以拿[这张工作页](studies/REVIEW.md)试画下一幅。
 
-第一轮试画是[阿拉贡《北境游侠》四稿对照](https://limsym.github.io/BeadStudio/studies/aragorn-48/v1.html)。首轮选中 B，现可[对照下颌改前与改后](https://limsym.github.io/BeadStudio/studies/aragorn-48/)。四幅都是 48 × 60 格，可以对照原格、圆豆和拼到一半的样子。[试拼记录](作品设计/案例研究/002-北境游侠.md)保留了每稿的画法与疑问。试稿可以单独导入，正式图纸和进度保持原样。
+[《北境游侠》48 × 60](https://limsym.github.io/BeadStudio/#lotr-01) 有两张中图。B2 插画从银剑起笔，顺着发梢接到唇边，再点亮蓝眼睛。A2 写实先画眼神和长发，再铺出脸侧的暖光。旧中图的已拼位置保留在 B2，A2 单独存档。可回看[首轮四稿](https://limsym.github.io/BeadStudio/studies/aragorn-48/v1.html)、[下颌修改](https://limsym.github.io/BeadStudio/studies/aragorn-48/)和[两张定稿的拼制过程](作品设计/案例研究/002-北境游侠.md#定稿后的拼法)。
 
 ## 指环王 · 中洲行旅
 
-第一辑共 **12 位人物、12 处场景，49 套图纸**。想先试一张小图，可以打开 [7 张 16 × 16 入门图](https://limsym.github.io/BeadStudio/#lotr-16x16)，每张 256 颗。也可以[下载 A4 图纸](docs/图纸/中洲行旅-七张入门图纸.pdf)，按 100% 原始尺寸打印，每格 5 毫米。
+第一辑共 **12 位人物、12 处场景，50 套图纸**。想先试一张小图，可以打开 [7 张 16 × 16 入门图](https://limsym.github.io/BeadStudio/#lotr-16x16)，每张 256 颗。也可以[下载 A4 图纸](docs/图纸/中洲行旅-七张入门图纸.pdf)，按 100% 原始尺寸打印，每格 5 毫米。
 
 打开[指环王作品库](https://limsym.github.io/BeadStudio/#lotr)，按「人物」或「场景」筛选。输入「瑞文戴尔」、`Rivendell` 或 `02` 都能找到秋水长歌。搜 [96 × 120](https://limsym.github.io/BeadStudio/#lotr-96x120) 或「白树七星」时，封面会换成对应图纸，点一下就能拼。清空搜索可以再选其他尺寸。点封面下方的「看原画」放大或下载，不会挡住图纸。[人物与场景图鉴](MIDDLE-EARTH.md)列出了每幅作品的构图和基础拼法。
 
@@ -46,7 +46,7 @@
 
 | 序号 | 作品与原画 | 主图 | 其他尺寸 | 拼制 |
 | --- | --- | --- | --- | --- |
-| 01 | [阿拉贡 · 北境游侠](artwork/指环王-01-阿拉贡-原画.png) | [160 × 200 · 43 色](artwork/指环王-01-阿拉贡-精绘.png) | [小像 16 × 16 · 11 色](artwork/指环王-01-阿拉贡-小像.png)<br>[插画 48 × 60 · 22 色](artwork/指环王-01-阿拉贡.png) | [打开作品](https://limsym.github.io/BeadStudio/#lotr-01) · [作品包](docs/作品/指环王-01-阿拉贡.bead.json) |
+| 01 | [阿拉贡 · 北境游侠](artwork/指环王-01-阿拉贡-原画.png) | [160 × 200 · 43 色](artwork/指环王-01-阿拉贡-精绘.png) | [小像 16 × 16 · 11 色](artwork/指环王-01-阿拉贡-小像.png)<br>[B2 插画 48 × 60 · 20 色](artwork/指环王-01-阿拉贡.png)<br>[A2 写实 48 × 60 · 25 色](artwork/指环王-01-阿拉贡-写实.png) | [打开作品](https://limsym.github.io/BeadStudio/#lotr-01) · [作品包](docs/作品/指环王-01-阿拉贡.bead.json) |
 | 02 | [瑞文戴尔 · 秋水长歌](artwork/指环王-02-瑞文戴尔-原画.png) | [48 × 60 · 15 色](artwork/指环王-02-瑞文戴尔.png) | 小景 16 × 16 · 8 色<br>精细 160 × 200 · 32 色 | [打开作品](https://limsym.github.io/BeadStudio/#lotr-02) · [作品包](docs/作品/指环王-02-瑞文戴尔.bead.json) |
 | 03 | [甘道夫 · 灰袍星火](artwork/指环王-03-甘道夫-原画.png) | [96 × 120 · 24 色](artwork/指环王-03-甘道夫-原画.png) | 小像 16 × 16 · 8 色<br>[插画 48 × 60 · 16 色](artwork/指环王-03-甘道夫.png) | [打开作品](https://limsym.github.io/BeadStudio/#lotr-03) · [作品包](docs/作品/指环王-03-甘道夫.bead.json) |
 | 04 | [夏尔 · 袋底洞的早晨](artwork/指环王-04-夏尔-原画.png) | [96 × 120 · 36 色](artwork/指环王-04-夏尔.png) | 轻量全景 48 × 60 · 36 色 | [打开作品](https://limsym.github.io/BeadStudio/#lotr-04) · [作品包](docs/作品/指环王-04-夏尔.bead.json) |
