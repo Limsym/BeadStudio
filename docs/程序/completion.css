@@ -1,0 +1,94 @@
+#lastBead{
+ position:absolute;pointer-events:none;aspect-ratio:1;border-radius:50%;
+ border:2px solid #fff4af;box-shadow:0 0 10px 3px #ffbd4d,inset 0 0 8px #ffde83;
+ animation:beadGlow .52s ease-out both
+}
+@keyframes beadGlow{
+ from{transform:translate(-50%,-50%) scale(.7)}
+ to{transform:translate(-50%,-50%) scale(2.9);opacity:0}
+}
+
+/* The keepsake and timeline share one unadorned, exportable canvas. */
+#viewer.finished[open]{
+ display:grid;grid-template-columns:minmax(0,1fr) minmax(275px,42%);grid-template-rows:1fr auto auto;
+ gap:12px 30px;width:min(774px,95vw);padding:20px 30px 20px 20px;
+ color:#193e3b;background:#fffdf6;box-shadow:0 22px 80px #031c1b55
+}
+#viewer.finished::backdrop{background:#0c2124bf}
+#viewer.finished #frame{
+ grid-column:1;grid-row:1/4;background:#eff2e9;min-width:0;
+ height:100%;min-height:min(440px,65dvh)
+}
+#viewer.finished .viewHead{
+ grid-area:1/2;align-self:center;flex-wrap:wrap;justify-content:flex-start;gap:8px;
+ padding-top:18px
+}
+#viewer.finished .viewHead>div{flex:0 0 100%}
+.finishBrand{display:flex;align-items:center;gap:9px;color:#54716c;font-size:12px;letter-spacing:1px}
+.finishBrand span{color:#acbdb3}
+#viewer #finishTitle{
+ position:relative;display:inline-block;color:#095e54;font-size:clamp(25px,3.7vw,31px);
+ line-height:1.35;margin:24px 0 12px;outline:none
+}
+#finishTitle::after,#finishTitle::before{content:"✦";position:absolute;color:#d8983c;font-family:serif}
+#finishTitle::after{font-size:24px;right:-20px;top:-9px}
+#finishTitle::before{font-size:13px;right:-29px;top:14px}
+#finishLine{margin:0;color:#334e49;font-size:16px;line-height:1.85;text-wrap:balance}
+#viewer.finished .viewCaption{
+ display:flex;flex-direction:column-reverse;gap:3px;border-top:1px solid #dae5db;
+ margin:21px 0 7px;padding-top:16px
+}
+#viewer.finished #viewTitle{font-size:15px;line-height:1.55}
+#viewer.finished #viewStats{color:#57726c;font-size:13px}
+#viewer.finished #viewMessage{grid-area:2/2;color:#923b1d}
+#viewer.finished .viewActions{grid-area:3/2;margin-bottom:9px;gap:9px}
+#viewer.finished button{background:#eaf1ea;color:#195e57}
+#viewer.finished button:enabled:hover{background:#d5e9df}
+#viewer.finished #closeView{
+ position:absolute;top:10px;right:10px;background:transparent;color:#54716c;width:38px
+}
+#viewer.finished #closeView:hover{background:#eaf1ea}
+#viewer.finished #compare,#viewer.finished #replay{
+ min-height:36px;padding:5px 9px;font-size:12px;font-weight:600
+}
+#viewer.finished #compare{min-width:94px}
+#viewer.finished #compare[aria-pressed=true]{color:#fff;background:#226d62}
+#viewer.finished #replay{background:transparent;text-decoration:underline;text-underline-offset:4px}
+#viewer.finished #exportView{color:white;background:#106b61;font-weight:bold}
+#viewer.finished #exportView:enabled:hover{background:#0c574e}
+#viewer.finished :focus-visible{outline-color:#106b61}
+#viewer.finished .viewActions button{min-height:45px;font-size:14px}
+@media(max-width:640px) and (orientation:portrait), (max-width:540px){
+ #viewer.finished[open]{display:flex;width:min(430px,94vw);padding:15px;gap:10px}
+ #viewer.finished #frame{order:-1;height:clamp(145px,calc(94dvh - 342px),40dvh);min-height:0;flex:none}
+ #viewer.finished .viewHead{padding:0 4px;justify-content:center;text-align:center;gap:2px}
+ #viewer.finished #closeView{top:8px;right:8px;background:#fffdf6ed;border-radius:50%}
+ .finishBrand{justify-content:center;font-size:11px}
+ .finishBrand svg{width:18px;height:18px}
+ #viewer #finishTitle{font-size:24px;margin:9px 0 5px}
+ #finishLine{font-size:14px;line-height:1.7}
+ #viewer.finished .viewCaption{margin:10px 0 4px;padding-top:9px;gap:0}
+ #viewer.finished #viewTitle{font-size:14px}
+ #viewer.finished .viewActions{margin:0}
+ #viewer.finished .viewActions button{min-height:40px}
+}
+@media(max-width:380px){
+ #viewer .viewActions button{padding-inline:6px}
+ #viewer .viewActions:has(#keepsake:not([hidden])){flex-wrap:wrap}
+}
+@media(max-height:500px) and (min-width:541px){
+ #viewer.finished[open]{padding:10px 19px 10px 12px;gap:5px 17px}
+ #viewer.finished .viewHead{padding-top:0;gap:4px}
+ #viewer #finishTitle{margin:10px 0 6px;font-size:24px}
+ #finishLine{font-size:14px;line-height:1.6}
+ #viewer.finished .viewCaption{margin:9px 0 3px;padding-top:7px;gap:0}
+ #viewer.finished .viewActions{margin:0}
+}
+@media(prefers-reduced-motion:no-preference){
+ #viewer.finished[open] #frame{animation:unveil .55s cubic-bezier(.2,.7,.2,1)}
+ #viewer.finished[open] #finishTitle::before,#viewer.finished[open] #finishTitle::after{
+  animation:twinkle .6s .25s both
+ }
+}
+@keyframes unveil{from{opacity:.55}}
+@keyframes twinkle{from{transform:scale(0)}60%{transform:scale(1.25)}}

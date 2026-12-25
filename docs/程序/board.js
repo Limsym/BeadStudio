@@ -447,6 +447,7 @@ function placedColor(i,s=st){
  return marks[s][i]?layers[s][i]:mistakes[s].get(i)??255
 }
 function occupied(s){return filled[s]+mistakes[s].size}
+function boardComplete(){return filled.every((n,i)=>n===steps[i])}
 function placedCount(through=N){
  let count=0
  for(let s=1;s<=through;s++)count+=occupied(s)
@@ -519,6 +520,7 @@ function topAt(i,k,placed){
  return 255
 }
 function load(index,custom,keepHistory=false){
+ cancelFinish()
  previousBrush=0
  setExpanded(false)
  clearNote()
