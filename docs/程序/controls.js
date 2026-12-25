@@ -409,10 +409,11 @@ $('size').onchange=e=>{
  if(choice==='resize')return resizePicture()
  if(String(choice).startsWith('picture:')){
   const sibling=catalog.get(choice.slice(8))
-  if(sibling&&samePicture(ART,sibling))selectWork(sibling)
-  return
- }
- load(+choice)
+  if(!sibling||!samePicture(ART,sibling))return
+  selectWork(sibling)
+ }else load(+choice)
+ // Compare sizes at full view without losing the restored drawing camera.
+ switchTo(1)
 }
 $('place').onclick=placeTarget
 // Visiting a mismatch is reversible navigation. Only a subsequent stroke
