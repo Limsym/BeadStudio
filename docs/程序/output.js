@@ -21,7 +21,7 @@ function chart(s,compact=false){
   g.fillText(text,x,y,max)
  }
  label(margin,57,base+'      ·      '+(stepNumbers?'拼制步骤图':s?pad(s)+'   '+lessons[s][0]:'整幅色号图'),42)
- const stats=w+' × '+h+'     /     '+fmt(s?steps[s]:grid.length)+' 颗     /     '+list.length+' 色'
+ const stats=boardLabel()+'     /     '+fmt(s?steps[s]:grid.length)+' 颗     /     '+list.length+' 色'
  const start=stepNumbers&&recipe[0].starts[0]
  const tip=stepNumbers?'按步骤号拼，从第 '+(Math.floor(start/w)+1)+' 行第 '+(start%w+1)+' 列开始。':
   s?'只拼带色号的格子，淡色显示前序图层。':'从左上角第 1 行、第 1 列开始。'

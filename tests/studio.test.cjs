@@ -123,7 +123,7 @@ const chartOnly=file=>({...JSON.parse(gunzipSync(Buffer.from(preview[file],'base
 const ranger=chartOnly(middleEarth[0])
 const autumn=chartOnly(middleEarth[1])
 const jawStudy=require('../docs/studies/aragorn-48/refine.json')
-test('the 48 × 60 study reproduces independent routes, halfway views and counts',()=>{
+test('the 48 × 60 studies and published routes preserve the artwork and reproduce at full view',()=>{
  const session=require('../docs/studies/aragorn-48/session.json')
  assert.deepEqual(session.pieces.map(p=>p.id),['O','A','B','C'])
  assert.deepEqual(jawStudy.pieces.map(p=>p.id),['B','B2','A','A2'])
@@ -135,20 +135,25 @@ test('the 48 × 60 study reproduces independent routes, halfway views and counts
  const ids=new Set()
  const run=studio()
  run('loading=false;pixel=true;ui=updateWorkbench')
- const rehearse=run(`art=>{
+ const rehearse=run(`(art,board=art.boards[0])=>{
   verifyArt(art)
-  openGuided(art,art.boards[0]);paint()
+  openGuided(art,board);paint()
   if(z!==1||!recipe||w!==48||h!==60||!verticalRun(focus))throw Error('Unexpected opening')
   const half=new Uint8Array(total/8),first=runCount(focus),colors=[]
-  let actions=0,singles=0
+  let actions=0,singles=0,previous
+  const gaps=[]
   while(filled[1]<total&&actions<total){
    if(!focus||z!==1)throw Error('Lost guide')
    const n=runCount(focus),before=filled[1],next=tour.next.join(),last=tour.only
+   const [i,j]=focus,centre=[(i%w+j%w)/2,(Math.floor(i/w)+Math.floor(j/w))/2]
    if(colors.at(-1)!==P[sel][0]){
+    if(previous)gaps.push(Math.hypot(centre[0]-previous[0],centre[1]-previous[1]))
+    if(!inRun(focus,board.route[colors.length][2]))throw Error('Missed colour anchor')
     colors.push(P[sel][0])
     const code=String(colors.length).padStart(2,'0')
     if(chartCode(sel)!==code||!$('hint').textContent.startsWith(code+' '))throw Error('Incorrect step number')
    }
+   previous=centre
    placeTarget();paint()
    if(filled[1]!==before+n||!last&&focus?.join()!==next)throw Error('Incorrect next stroke')
    if(n===1)singles++
@@ -159,7 +164,7 @@ test('the 48 × 60 study reproduces independent routes, halfway views and counts
    }
   }
   if(!m.every(Boolean)||!valid(snapshot()))throw Error('Incomplete trial')
-  return {first,actions,singles,half:encode(half),colors:colors.join()}
+  return {first,actions,singles,half:encode(half),colors:colors.join(),gaps}
  }`)
  for(const p of all){
   const art=require('../docs/studies/aragorn-48/'+p.id+'.bead.json')
@@ -169,6 +174,17 @@ test('the 48 × 60 study reproduces independent routes, halfway views and counts
   const result=rehearse(art)
   for(const field of ['first','actions','singles','half'])assert.equal(result[field],p[field],p.id+' '+field)
   assert.equal(result.colors,art.boards[0].route.map(r=>r[0]).join())
+  if(!p.id.endsWith('2'))continue
+  const board=ranger.boards.find(b=>b.name.startsWith(p.id+' '))
+  const rgb=(a,b)=>Array.from(Buffer.from(b.layers[0],'base64'),c=>a.palette[c][2])
+  assert.deepEqual(rgb(ranger,board),rgb(art,art.boards[0]))
+  const final=rehearse(ranger,board)
+  assert.equal(final.colors,board.route.map(r=>r[0]).join())
+  assert.equal(final.first,p.first)
+  assert.ok(final.actions<=result.actions)
+  const mean=gaps=>gaps.reduce((a,b)=>a+b,0)/gaps.length
+  assert.ok(mean(final.gaps)<mean(result.gaps))
+  assert.ok(Math.max(...final.gaps)<(p.id==='B2'?9:14))
  }
 })
 test('portrait trials only change the chin, keeping the eyes, mouth line, palette and colour order',()=>{
@@ -188,12 +204,12 @@ test('portrait trials only change the chin, keeping the eyes, mouth line, palett
   assert.equal(changed,num)
  }
 })
-test('portrait trials keep step numbers, material keys and saved boards in agreement',()=>{
- for(const id of [...'OABC','B2','A2']){
-  const art=require('../docs/studies/aragorn-48/'+id+'.bead.json')
-  const board=art.boards[0],palette=art.palette
+test('portrait trials and published editions keep step numbers, material keys and saved boards in agreement',()=>{
+ const trials=[...'OABC','B2','A2'].map(id=>[require('../docs/studies/aragorn-48/'+id+'.bead.json'),0])
+ for(const [art,index] of [...trials,[ranger,0],[ranger,1]]){
+  const board=art.boards[index],palette=art.palette
   const run=studio()
-  run('a=>{loading=false;pixel=true;ui=updateWorkbench;openGuided(a,a.boards[0]);paint()}')(art)
+  run('(a,b)=>{loading=false;pixel=true;ui=updateWorkbench;openGuided(a,b);paint()}')(art,board)
   const steps=board.route.map((_,k)=>String(k+1).padStart(2,'0'))
   assert.equal(run('$("colors").children.map(b=>b.children[1].textContent).join()'),steps.join())
   const labels=run(`(()=>{
@@ -208,7 +224,8 @@ test('portrait trials keep step numbers, material keys and saved boards in agree
   })()`)
   const byCode=new Map(board.route.map(([code],i)=>[code,steps[i]]))
   const grid=Array.from(Buffer.from(board.layers[0],'base64'),i=>byCode.get(palette[i][0]))
-  assert.equal(byCode.size,palette.length)
+  assert.equal(byCode.size,new Set(grid).size)
+  if(art===ranger)assert.ok(labels.some(v=>String(v.t).includes(board.name)))
   assert.deepEqual(Array.from(labels).filter(v=>v.limit===22).map(v=>v.t),grid)
   assert.deepEqual(Array.from(labels).filter(v=>v.y>board.h*26+222+55).map(v=>v.t),board.route.flatMap(([code,,start])=>{
    const number=byCode.get(code),name=palette.find(c=>c[0]===code)[1]
@@ -218,10 +235,11 @@ test('portrait trials keep step numbers, material keys and saved boards in agree
   run('for(let j=0;j<12;j++){placeTarget();paint()}')
   const saved=run('localStorage.getItem(webKey)'),marks=run('pack()'),frame=run('focus.join()')
   run('a=>{selectWork(a);paint()}')(mint)
-  run('a=>{openGuided(a,a.boards[0]);paint()}')(art)
+  run('(a,b)=>{openGuided(a,b);paint()}')(art,board)
   assert.equal(run('pack()'),marks)
   const fresh=studio()
   fresh('(a,text)=>{loading=false;pixel=true;ui=updateWorkbench;book=decodeBook(text);selectWork(a);paint()}')(art,saved)
+  assert.equal(fresh('key'),run('key'))
   assert.equal(fresh('pack()'),marks)
   assert.equal(fresh('focus.join()'),frame)
  }
@@ -242,11 +260,10 @@ test('every Middle-earth illustration offers the smallest available guided chart
   assert.equal(id,art.id+'@1')
   const study=art.boards.reduce((a,b)=>a.w*a.h<=b.w*b.h?a:b)
   if(i<3){
-   assert.equal(art.boards.length,3)
-   assert.equal(study,art.boards[1])
+   assert.equal(art.boards.length,i===0?4:3)
    assert.equal(study.w,16)
    assert.equal(study.h,16)
-   assert.ok(art.boards[2].w*art.boards[2].h>art.boards[0].w*art.boards[0].h)
+   assert.ok(art.boards.at(-1).w*art.boards.at(-1).h>art.boards[0].w*art.boards[0].h)
   }else{
    assert.ok(['人物','场景'].includes(art.subject))
    assert.equal(art.defaultSize,0)
@@ -266,7 +283,7 @@ test('every Middle-earth illustration offers the smallest available guided chart
   }
  }
 })
-test('each of the three ranger charts restores its own frame',()=>{
+test('each of the four ranger charts restores its own frame',()=>{
  const run=studio()
  run(`
   loading=false;pixel=true;ui=updateWorkbench
@@ -278,8 +295,10 @@ test('each of the three ranger charts restores its own frame',()=>{
  assert.ok(run('!$("shelf").open&&key==="16x16"&&total===256&&z===1&&guide&&recipe.length===11'))
  assert.ok(run('focus.join()==="14,254"&&$("title").textContent==="竖拼银剑"'))
  run('placeTarget();paint();locate();paint();const studyMark=pack(),studyFrame=focus.join();chooseSize(2)')
- assert.ok(run('key==="48x60"&&filled[1]===0&&recipe.length===22&&inRun(focus,44)&&z===1'))
- run('placeTarget();paint();const printMark=pack(),printFrame=focus.join();chooseSize(1)')
+ assert.ok(run('key==="48x60"&&filled[1]===0&&recipe.length===20&&inRun(focus,41)&&z===1'))
+ run('placeTarget();paint();const printMark=pack(),printFrame=focus.join();chooseSize(3)')
+ assert.ok(run('key==="48x60-a2"&&recipe.length===25&&!filled[1]&&runCount(focus)===14'))
+ run('placeTarget();paint();const altMark=pack(),altFrame=focus.join();chooseSize(1)')
  assert.ok(run('pack()===studyMark&&focus.join()===studyFrame&&recipe.length===11'))
  run('chooseSize(0)')
  assert.ok(run('key==="160x200"&&total===32000&&recipe.length===43&&z===1&&verticalRun(focus)&&runCount(focus)===75'))
@@ -288,7 +307,9 @@ test('each of the three ranger charts restores its own frame',()=>{
  run('previousSpot();paint();placeTarget();paint();const fineMark=pack(),fineFrame=focus.join()')
  assert.ok(run('filled[1]===75&&m[35*w+144]&&m[109*w+144]'))
  run('chooseSize(2)')
- assert.ok(run('pack()===printMark&&focus.join()===printFrame&&recipe.length===22'))
+ assert.ok(run('pack()===printMark&&focus.join()===printFrame&&recipe.length===20'))
+ run('chooseSize(3)')
+ assert.ok(run('pack()===altMark&&focus.join()===altFrame&&recipe.length===25'))
  run('chooseSize(0)')
  assert.ok(run('pack()===fineMark&&focus.join()===fineFrame&&recipe.length===43'))
  run('selectWork(prior)')
@@ -420,6 +441,14 @@ test('a size or exact study title opens the matching chart and clearing the sear
  assert.ok(run('key==="152x190"&&pack()===main&&focus.join()===centre'))
  run('openShelf("middleWorks");query("48×60");choose("03")')
  assert.ok(run('key==="48x60"&&workID===identity(ART)&&ART.title.includes("甘道夫")'))
+ run('openShelf("middleWorks");query("48×60")')
+ assert.ok(run('chosen("01").children.length===2&&chosen("01").children[1].title.includes("A2 写实")'))
+ run('choose("01")')
+ assert.equal(run('key'),'48x60')
+ run('openShelf("middleWorks");query("A2");choose("01")')
+ assert.equal(run('key'),'48x60-a2')
+ run('openShelf("middleWorks");query("B2");choose("01")')
+ assert.equal(run('key'),'48x60')
 })
 test('the Rivendell cover still opens its standard chart, and the study may be 32 square',()=>{
  const run=studio()
@@ -987,9 +1016,9 @@ test('a finger can finish the illustrated sword at full view without a tap-to-zo
   const hero=${JSON.stringify(ranger)}
   openGuided(hero,hero.boards[0]);paint()
  `)
- assert.ok(run('scale<10&&$("lesson").textContent.includes("点「拼 60 颗」")'))
+ assert.ok(run('scale<10&&$("lesson").textContent.includes("点「拼 16 颗」")'))
  run('$("place").click();paint()')
- assert.ok(run('z===1&&filled[1]===60&&m[44]&&m[59*w+44]'))
+ assert.ok(run('z===1&&filled[1]===16&&m[41]&&m[15*w+41]'))
  run('boardInput="mouse";updateLesson()')
  assert.doesNotMatch(run('$("lesson").textContent'),/轻点画面/)
 })
@@ -1054,12 +1083,14 @@ test('the Rivendell sun and foam runs stay whole and the ranger’s blade stays 
  assert.ok(run('P[sel][0]==="F"&&focus.join()==="5,6"&&tour.next.join()==="20,23"'))
  run('locate();paint();previousSpot();paint();placeTarget();paint()')
  assert.ok(run('focus.join()==="20,23"&&m[5]&&m[6]&&!m[20]&&!m[23]'))
- for(const i of [0,1]){
+ for(const [i,length] of [[0,16],[1,14],[2,16]]){
   run('openGuided(hero,hero.boards['+i+']);paint()')
-  assert.ok(run('P[sel][0]==="01"&&verticalRun(focus)&&runCount(focus)===h&&focus[0]>w*.85'))
+  assert.ok(run('chartCode(sel)==="01"&&verticalRun(focus)&&focus[0]>w*.85'))
+  assert.equal(run('runCount(focus)'),length)
   const column=run('focus[0]')
   run('placeTarget();paint()')
-  assert.ok(run('filled[1]===h&&z===1&&historyBack.at(-1).ids.every(i=>i%w==='+column+')'))
+  assert.equal(run('filled[1]'),length)
+  assert.ok(run('z===1&&historyBack.at(-1).ids.every(i=>i%w==='+column+')'))
  }
 })
 test('both versions of Éowyn start on the long gold edge of the nose guard',()=>{
@@ -5754,12 +5785,12 @@ test('older backups restore the two original sizes without changing the new char
  run(`
   loading=false;pixel=true;ui=updateWorkbench
   const hero=catalog.get('lotr-01-aragorn@1')
-  const legacyCharts=hero.boards.slice(0,2).map(({w,h,name,retouchedFrom,earlierLayers})=>({w,h,name,layers:[earlierLayers?.[0]??retouchedFrom]}))
+  const legacyCharts=[hero.boards[0],studyBoard(hero)].map(({w,h,name,retouchedFrom,earlierLayers})=>({w,h,name,layers:[earlierLayers?.[0]??retouchedFrom]}))
   const old={...hero,defaultSize:0,boards:legacyCharts,palette:hero.palette.slice(0,13),lessons:[['游侠','从披风起笔','D']]}
   openGuided(old,old.boards[1]);paint();placeTarget();paint()
   const earlier=pack(),backup=JSON.stringify(portableData(old))
   placeTarget();paint()
-  openGuided(hero,hero.boards[2]);paint();placeTarget();paint()
+  openGuided(hero,hero.boards[hero.defaultSize]);paint();placeTarget();paint()
   const detail=snapshot(),plan=restorePlan(JSON.parse(backup))
  `)
  assert.ok(run('plan.art===hero&&!compatibleBoards(hero,old)&&!compatibleBoards(old,hero,true)'))
@@ -5773,6 +5804,53 @@ test('older backups restore the two original sizes without changing the new char
  assert.ok(run('ART===hero&&key==="16x16"&&pack()===earlier&&snapshots[detail.size].placed===detail.placed'))
 })
 
+test('the previous ranger blade resumes on B2 without overwriting A2 or reviving the retired colour',()=>{
+ const run=restoreForm()
+ run('a=>catalog.set(identity(a),a)')(ranger)
+ run(`
+  pixel=true;ui=updateWorkbench
+  const hero=catalog.get('lotr-01-aragorn@1'),[primary,alt,pocket,fine]=hero.boards
+  const old={...hero,defaultSize:2,palette:hero.palette.slice(0,56),
+   boards:[{w:48,h:60,name:'插画',layers:[primary.retouchedFrom]},pocket,fine]}
+  const bits=new Uint8Array(2880)
+  for(let i=44;i<bits.length;i+=48)bits[i]=1
+  const saved={size:'48x60',project:identity(hero),stage:1,placed:encode(bits),
+   workspace:{painting:true,guide:true,tool:0,sel:decode(primary.retouchedFrom)[44],focus:[44,2876]}}
+  const backup={format:backupFormat,art:old,entry:{current:saved.size,boards:{[saved.size]:saved}}}
+  openGuided(hero,alt);paint();placeTarget();paint()
+  const separate=pack()
+  replaceBoards(restorePlan(backup),[saved.size]);paint()
+ `)
+ assert.ok(run('key===saved.size&&pack()===saved.placed&&filled[1]===60&&focus[0]===41&&sel===recipe[0].color'))
+ run('placeTarget();paint();previewRestore(portableData(hero))')
+ assert.ok(run('filled[1]===76&&snapshots["48x60-a2"].placed===separate'))
+ assert.match(run('form.children[0].children[0].lastChild'),/A2 写实/)
+ assert.match(run('form.children[1].children[0].lastChild'),/B2 插画/)
+ run(`
+  const clean=snapshots["48x60-a2"],mistake={...clean,offColor:[[41,3]]}
+ `)
+ assert.equal(run('compareProgress(clean,mistake).changed'),1)
+ assert.ok(run('!combineProgress(clean,mistake).offColor'))
+ run('old.palette=[...old.palette];old.palette[0]=["A","旧色","00aa00"]')
+ assert.throws(()=>run('restorePlan(backup)'),/图纸不同/)
+})
+test('chart variants have distinct, safe keys and a primary design',()=>{
+ const run=studio(),verify=run('a=>verifyArt(a)')
+ const copy=structuredClone(ranger),alt=copy.boards[1]
+ for(const tag of [null,{},'','A 2','../a2','a'.repeat(25),undefined]){
+  alt.variant=tag
+  assert.throws(()=>verify(copy))
+ }
+ alt.variant='a2'
+ verify(copy)
+ alt.name=copy.boards[0].name
+ assert.throws(()=>verify(copy))
+ alt.name='A2 写实'
+ copy.boards.push(structuredClone(alt))
+ assert.throws(()=>verify(copy))
+ copy.boards.pop();copy.boards.shift();copy.defaultSize=2
+ assert.throws(()=>verify(copy))
+})
 test('successive retouches accept each known illustration only for restore, never a claimed history from the backup',()=>{
  const run=studio()
  run('a=>catalog.set(identity(a),a)')(ranger)
@@ -5782,7 +5860,7 @@ test('successive retouches accept each known illustration only for restore, neve
   delete copy.earlierLayers
   delete copy.retouchedFrom
  `)
- for(const prior of ['board.retouchedFrom','board.earlierLayers[0]']){
+ for(const prior of ['board.retouchedFrom','board.earlierLayers[0]','board.earlierLayers[1]']){
   run('copy.layers[0]='+prior)
   assert.ok(run('compatibleBoards(hero,incoming,true)&&!compatibleBoards(hero,incoming)'))
   run(`{
@@ -5886,10 +5964,10 @@ test('a single-layer retouch accepts only the recorded earlier grid and keeps ev
   'const grid=decode(b.layers[0]);grid[changed]=now[changed];b.layers[0]=encode(grid)',
   'b.retouchedFrom=fine.layers[0];b.layers[0]=encode(new Uint8Array(was.length))',
   'value.art.palette[was[changed]][2]="000001"'
- ])assert.throws(()=>run(`{const value=JSON.parse(JSON.stringify(backup)),b=value.art.boards[2];${change};restorePlan(value)}`),/图纸不同/)
+ ])assert.throws(()=>run(`{const value=JSON.parse(JSON.stringify(backup)),b=value.art.boards[value.art.defaultSize];${change};restorePlan(value)}`),/图纸不同/)
  await run('$("confirmImport").onclick()')
  assert.ok(run('ART===hero&&key===size&&pack()===entry.boards[size].placed&&d[changed]===now[changed]&&m[changed]'))
- assert.ok(run('portableData(ART).art.boards[2].layers[0]===fine.layers[0]'))
+ assert.ok(run('portableData(ART).art.boards[hero.defaultSize].layers[0]===fine.layers[0]'))
 })
 
 test('ranger, landscape and whale retouches restore only the recorded chart, including placed and off-colour beads',()=>{

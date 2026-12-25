@@ -45,7 +45,16 @@ $('round').onclick=()=>styleChange(false)
 $('square').onclick=()=>styleChange(true)
 styleChange(pixel,true)
 let ART,P,lessons,css,paletteRGB,ink,hintInk,pixelInk,base,beads,N,workID,boardLesson=''
-const sizeID=b=>b.w+'x'+b.h, identity=a=>a.id+'@'+a.revision
+// The primary design keeps its original save key, even after adding a sibling.
+const dimensions=b=>b.w+'x'+b.h
+const sizeID=b=>dimensions(b)+(b.variant?'-'+b.variant:''), identity=a=>a.id+'@'+a.revision
+function editionName(art,b){
+ return art.boards.some(other=>other!==b&&dimensions(other)===dimensions(b))?b.name:''
+}
+function boardLabel(art=ART,b=art.boards.find(chart=>sizeID(chart)===key)){
+ const name=editionName(art,b)
+ return b.w+' × '+b.h+(name?' · '+name:'')
+}
 const boardMetaCache=new WeakMap(),savedProgressCache=new WeakMap()
 function measureBoard(b){
  let meta=boardMetaCache.get(b)
@@ -268,7 +277,7 @@ $('sizeMenu').addEventListener('focusout',()=>{
 function switchSizeNote(index){
  const b=ART.boards[index],trim=!!coveredMarks&&workID==='miku-seaside@1'
  const meta=trim?boardMeta[index].visible:boardMeta[index]
- const size=b.w+' × '+b.h,base=size+' · '+meta.colors+' 色'
+ const size=boardLabel(ART,b),base=size+' · '+meta.colors+' 色'
  const saved=snapshots[sizeID(b)]
  const any=saved?savedProgress(saved).placed:0
  const correct=saved?(trim?visibleProgress(b,saved):savedProgress(saved).correct):0
