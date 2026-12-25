@@ -1,3 +1,28 @@
+// Only a committed stroke can start the celebration. Restoring a snapshot,
+// changing projection, undoing and redoing also recalculate the same counts.
+let finishTimer=0
+document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelFinish()})
+function cancelFinish(){
+ if(!finishTimer)return
+ clearTimeout(finishTimer);finishTimer=0
+ $('lastBead').hidden=true
+}
+function celebrateFinish(i){
+ const still=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+ if(!still&&i!=null){
+  const glow=$('lastBead')
+  glow.style.left=L+(i%w+.5)*scale+'px'
+  glow.style.top=T+(Math.floor(i/w)+.5)*scale+'px'
+  glow.style.width=Math.max(18,scale)+'px'
+  glow.hidden=false
+ }
+ finishTimer=setTimeout(()=>{
+  cancelFinish()
+  if(mode!==3||op||touches.size||navigating!==null||document.hidden||document.querySelector('dialog[open]'))return
+  openReview(undefined,true)
+ },still?0:520)
+}
+
 // A stroke is one undo entry, even when the pointer crosses several colours.
 function canDab(i,brush=tool){
  if(i<0||o[i]!==st)return false
@@ -35,6 +60,7 @@ function dab(i){
  draw()
 }
 function countChanges({ids,prior}){
+ cancelFinish()
  fillCache=null
  for(let k=0;k<ids.length;k++){
   const i=ids[k],delta=m[i]-Number(prior[k]===d[i])
@@ -77,6 +103,7 @@ function completeStroke(ids,action,anchor=tool===2?ids[0]:ids.at(-1),prior,brush
  else if(guide&&step)text+=' · '+step
  boardNote(text)
  save();ui()
+ if(complete&&boardComplete())celebrateFinish(anchor??ids.at(-1))
 }
 // Only accept the actual visible run. A repeated key, a pending repaint or
 // an offscreen suggestion must never place the next run sight unseen.

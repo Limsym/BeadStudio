@@ -647,7 +647,7 @@ test('the two redrawn ranger charts open separately and share a link to the pain
 })
 
 test('the ranger release offers B2 first, then A2, without repeating the old medium notice',()=>{
- const articles=articleTree('2026122601'),local=storage()
+ const articles=articleTree('2026122602'),local=storage()
  local.setItem(key,'2026122301')
  const {context,nodes,document}=launch({articles,local,ready:false})
  const hero=require('../docs/作品/指环王-01-阿拉贡.bead.json')

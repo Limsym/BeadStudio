@@ -7,7 +7,7 @@ const path=require('node:path')
 const {gunzipSync}=require('node:zlib')
 const preview=require('../docs/preview.json')
 const art=JSON.parse(gunzipSync(Buffer.from(Object.values(preview)[0],'base64')))
-const scripts=['board','seaside','targets','view','surface','paint','inspection','controls','keyboard','guide','output','library','pixel-art','picture','web','backups','session'].map(name=>
+const scripts=['board','seaside','targets','view','surface','paint','inspection','controls','keyboard','guide','completion','output','library','pixel-art','picture','web','backups','session'].map(name=>
  fs.readFileSync(path.join(__dirname,'../docs/程序',name+'.js'),'utf8').replace(/\nbegin\(\)\s*$/,'')
 ).join('\n;\n')
 
@@ -133,8 +133,8 @@ test('the 48 × 60 studies and published routes preserve the artwork and reprodu
   for(const key of ['first','actions','singles','half'])assert.equal(p[key],original[key])
  }
  const ids=new Set()
- const run=studio()
- run('loading=false;pixel=true;ui=updateWorkbench')
+ const run=completionStudio()
+ run('ui=updateWorkbench')
  const rehearse=run(`(art,board=art.boards[0])=>{
   verifyArt(art)
   openGuided(art,board);paint()
@@ -164,7 +164,11 @@ test('the 48 × 60 studies and published routes preserve the artwork and reprodu
    }
   }
   if(!m.every(Boolean)||!valid(snapshot()))throw Error('Incomplete trial')
-  return {first,actions,singles,half:encode(half),colors:colors.join(),gaps}
+  finishNow()
+  if(!showingFinish||!$('viewer').open||!$('viewStats').textContent.includes('2,880 颗'))throw Error('Missing keepsake')
+  const line=$('finishLine').textContent,title=$('viewTitle').textContent
+  $('resume').click()
+  return {first,actions,singles,half:encode(half),colors:colors.join(),gaps,line,title}
  }`)
  for(const p of all){
   const art=require('../docs/studies/aragorn-48/'+p.id+'.bead.json')
@@ -181,6 +185,8 @@ test('the 48 × 60 studies and published routes preserve the artwork and reprodu
   const final=rehearse(ranger,board)
   assert.equal(final.colors,board.route.map(r=>r[0]).join())
   assert.equal(final.first,p.first)
+  assert.ok(final.title.includes(board.name))
+  assert.match(final.line,p.id==='B2'?/夜色/:/暖光/)
   assert.ok(final.actions<=result.actions)
   const mean=gaps=>gaps.reduce((a,b)=>a+b,0)/gaps.length
   assert.ok(mean(final.gaps)<mean(result.gaps))
@@ -225,7 +231,10 @@ test('portrait trials and published editions keep step numbers, material keys an
   const byCode=new Map(board.route.map(([code],i)=>[code,steps[i]]))
   const grid=Array.from(Buffer.from(board.layers[0],'base64'),i=>byCode.get(palette[i][0]))
   assert.equal(byCode.size,new Set(grid).size)
-  if(art===ranger)assert.ok(labels.some(v=>String(v.t).includes(board.name)))
+  if(art===ranger){
+   assert.ok(labels.some(v=>String(v.t).includes(board.name)))
+   assert.ok(run('outputBase()').includes(board.name))
+  }
   assert.deepEqual(Array.from(labels).filter(v=>v.limit===22).map(v=>v.t),grid)
   assert.deepEqual(Array.from(labels).filter(v=>v.y>board.h*26+222+55).map(v=>v.t),board.route.flatMap(([code,,start])=>{
    const number=byCode.get(code),name=palette.find(c=>c[0]===code)[1]
@@ -2728,6 +2737,72 @@ test('exports use the requested composite, excluding hints and future layers',()
  assert.ok(run('result(false);seen.every((c,i)=>c===finalGrid[i])'))
  run('rewind(historyBack,forward);rewind(historyBack,forward);result(true)')
  assert.ok(run('seen.every(c=>c===255)'))
+})
+
+function completionStudio(){
+ const run=studio(0)
+ run(`
+  loading=false;pixel=true
+  const alarms=new Map()
+  let nextAlarm=1
+  setTimeout=fn=>{alarms.set(++nextAlarm,fn);return nextAlarm}
+  clearTimeout=id=>alarms.delete(id)
+  function finishNow(){alarms.get(finishTimer)();paintReview()}
+ `)
+ return run
+}
+
+test('only the final correct stroke celebrates, with no replay on restore, undo or redo',()=>{
+ const run=completionStudio()
+ run('a=>selectWork(a)')(mint)
+ run(`
+  setMode(3)
+  function changeFirst(c){
+   const stroke={ids:[]}
+   putBead(stroke,0,c)
+   completeStroke(stroke.ids,'已拼',0,stroke.prior,c===255?3:1)
+  }
+  m.fill(1);m[0]=0;recalc()
+  changeFirst((d[0]+1)%P.length)
+ `)
+ assert.ok(run('placedCount()===total&&!boardComplete()&&!finishTimer'))
+ run('changeFirst(d[0]);const first=finishTimer;rewind(historyBack,forward);rewind(forward,historyBack)')
+ assert.ok(run('first&&!alarms.has(first)&&!finishTimer&&boardComplete()&&!$("viewer").open'))
+ run('changeFirst(255);changeFirst(d[0]);const pendingCard=finishTimer;selectWork(art)')
+ assert.ok(run('pendingCard&&!alarms.has(pendingCard)&&$("lastBead").hidden&&!finishTimer'))
+ run('a=>selectWork(a)')(mint)
+ assert.ok(run('boardComplete()&&!finishTimer&&!$("viewer").open'))
+ run('changeFirst(255);changeFirst(d[0]);finishNow()')
+ assert.ok(run('showingFinish&&$("viewer").open&&!finishTimer&&$("finishLine").textContent.includes("微笑")'))
+ assert.ok(run('$("viewStats").textContent.includes("238 颗")&&$("compare").hidden&&$("timeline").hidden&&$("replay").hidden'))
+ run('$("resume").click();openReview()')
+ assert.ok(run('!showingFinish&&!$("keepsake").hidden&&$("finishIntro").hidden'))
+})
+
+test('finishing an earlier layer shows the whole piece, compares with the first and exports the full canvas',()=>{
+ const run=completionStudio()
+ run('for(let i=N;i>=2;i--){stage(i,true);bulk(true)}')
+ assert.ok(run('!finishTimer&&!boardComplete()'))
+ run(`
+  stage(1,true);bulk(true)
+  const saved=JSON.stringify(snapshot())
+  let exported
+  savePng=canvas=>{exported=canvas}
+  finishNow()
+ `)
+ assert.ok(run('showingFinish&&st===1&&displayedLayer===N&&$("viewStats").textContent.includes("11,968 颗")'))
+ run('$("frame").onpointerdown(pointer(1,0,0,"pointerdown"));paintReview()')
+ assert.ok(run('displayedLayer===1&&$("exportView").disabled'))
+ run('$("frame").onpointerup(pointer(1,0,0));$("exportView").click()')
+ assert.ok(run('displayedLayer===N&&exported===$("frame").firstChild&&exported.width===w*16'))
+ run('$("replay").click();paintReview()')
+ assert.ok(run('!showingFinish&&!$("timeline").hidden&&displayedLayer===1'))
+ run('$("later").click();paintReview();$("keepsake").click();paintReview()')
+ assert.ok(run('showingFinish&&displayedLayer===N&&JSON.stringify(snapshot())===saved'))
+ run('$("resume").click();changeProjection()')
+ assert.ok(run('boardComplete()&&!finishTimer&&!$("viewer").open'))
+ run('openReview();$("keepsake").click()')
+ assert.ok(run('$("viewStats").textContent.includes("6,144 颗")'))
 })
 
 test('review skips blank layers and exports the newest step even before the next repaint',()=>{

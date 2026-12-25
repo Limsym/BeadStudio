@@ -96,7 +96,7 @@ function pngBusy(review,busy){
  if(review)reviewSaving=busy
  controls.disabled=busy||review&&(reviewFailed||reviewHold!==null)
  controls.setAttribute('aria-busy',busy)
- if(review)controls.textContent=busy?'正在生成…':'导出当前画面 PNG'
+ if(review)controls.textContent=busy?'正在生成…':showingFinish?'保存成品图':'导出当前画面 PNG'
  else $('imageStyle').textContent=busy?'正在生成 PNG…':(pixel?'方块像素':'拼豆')+' · PNG'
 }
 async function savePng(source,name,{review=false,smaller=false,retry}={}){
@@ -138,19 +138,26 @@ async function savePng(source,name,{review=false,smaller=false,retry}={}){
  }
 }
 function styleSuffix(){return pixel?'-方块像素':'-拼豆'}
+function outputBase(){
+ const edition=editionName()
+ return base+'-'+w+(edition?'-'+edition:'')
+}
 function output(s){
  const name=s<0?(s===-1?'我的作品':'完整示范')+styleSuffix():s?pad(s)+lessons[s][0]:'总图'
  const image=small=>s<0?result(s===-1,N,small?8:16):chart(s,small)
- return savePng(image,base+'-'+w+'-'+name,{retry:()=>image(true)})
+ return savePng(image,outputBase()+'-'+name,{retry:()=>image(true)})
 }
 
 // Use exactly the same composite for viewing and exporting. The timeline is
 // independent of the drawing layer, camera, tools and undo history.
 let reviewStops=[],reviewFrame=0,displayedLayer=0,reviewVisit=0
 let reviewHold=null,otherFrame=null
-let reviewSmall=false,reviewFailed=false,reviewSaving=false
+let reviewSmall=false,reviewFailed=false,reviewSaving=false,showingFinish=false
 function reviewLayer(){return reviewStops[+$('through').value-1]}
-function viewedLayer(){return reviewHold===null?reviewLayer():reviewStops[+$('through').value-2]}
+function viewedLayer(){
+ if(reviewHold===null)return reviewLayer()
+ return showingFinish?reviewStops[0]:reviewStops[+$('through').value-2]
+}
 function reviewCanvas(layer){
  if(otherFrame?.layer===layer)return otherFrame.canvas
  otherFrame=null
@@ -193,6 +200,17 @@ function paintReview(){
  canvas.setAttribute('aria-label',base+'，已拼至第 '+layer+' 层')
  canvas.classList.toggle('pixel',pixel)
  $('frame').replaceChildren(canvas)
+ // Pull back from the working view without moving the editable board or
+ // writing a new zoom level to the snapshot. Never animate comparisons.
+ if(showingFinish&&!displayedLayer&&reviewHold===null&&z>1&&!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches){
+  const unit=Math.min(canvas.clientWidth/w,canvas.clientHeight/h),zoom=Math.min(z,3)
+  const offset=(length,center)=>{
+   const edge=length*(zoom-1)/2
+   return Math.max(-edge,Math.min(edge,(length/2-center)*zoom))*unit
+  }
+  const transform='translate('+offset(w,cx)+'px,'+offset(h,cy)+'px) scale('+zoom+')'
+  canvas.animate?.([{transform},{transform:'none'}],{duration:520,easing:'cubic-bezier(.2,.7,.2,1)'})
+ }
  displayedLayer=layer
 }
 function updateReview(hold=null){
@@ -205,38 +223,69 @@ function updateReview(hold=null){
  $('later').disabled=reviewLayer()===reviewStops.at(-1)
  $('compare').disabled=first
  $('compare').setAttribute('aria-pressed',comparing)
- $('compare').textContent=hold==='toggle'?'返回本层':comparing?'松开返回':'按住对比'
+ $('compare').textContent=hold==='toggle'?'返回本层':comparing?'松开返回':showingFinish?'按住看第一层':'按住对比'
  $('frame').classList.toggle('comparable',!first)
  if(wasHeld||comparing)$('exportView').disabled=comparing||reviewFailed||reviewSaving
- $('viewStats').textContent=w+'×'+h+' · '+fmt(count)+' 颗 · '+(pixel?'方块像素':'拼豆')+(reviewSmall?' · 小图':'')
+ const stats=showingFinish?fmt(total)+' 颗 · '+w+' × '+h+' · '+reviewStops.length+' 层':
+  w+'×'+h+' · '+fmt(count)+' 颗 · '+(pixel?'方块像素':'拼豆')
+ $('viewStats').textContent=(showingFinish&&comparing?'第一层 · '+lessons[layer][0]:stats)+(reviewSmall?' · 小图':'')
  $('viewLayer').textContent=name
  $('viewLayer').title=name
  $('viewAdded').textContent=comparing?'上一步':'+'+fmt(occupied(layer))+' 颗'
  if(!comparing)$('through').setAttribute('aria-valuetext',name+'，叠加后共 '+fmt(count)+' 颗')
  if(!reviewFrame)reviewFrame=requestAnimationFrame(paintReview)
 }
-function openReview(through){
+function setReviewMode(finish){
+ showingFinish=finish
+ const viewer=$('viewer'),single=reviewStops.length===1
+ viewer.classList.toggle('finished',finish)
+ viewer.setAttribute('aria-labelledby',finish?'finishTitle viewTitle':'viewTitle')
+ if(finish){
+  $('finishLine').textContent=completionLine(ART.id,key)
+  viewer.setAttribute('aria-describedby','finishLine viewStats')
+ }else viewer.removeAttribute('aria-describedby')
+ $('finishIntro').hidden=!finish
+ $('keepsake').hidden=finish||!boardComplete()
+ $('replay').hidden=!finish||single
+ $('resume').textContent=finish?'回到拼板':'继续创作'
+ $('timeline').hidden=finish||N===1
+ for(const id of ['earlier','later','through','viewAdded','compare'])$(id).hidden=single
+ $('compare').title=finish?'按住画面或此按钮看第一层，松开返回':'按住画面或此按钮看上一步，松开返回'
+ $('compare').setAttribute('aria-label',finish?'按住看第一层，松开返回':'按住看上一步，松开返回')
+ pngBusy(true,reviewSaving)
+ updateReview()
+}
+function openReview(through,finish=false){
  if(op||touches.size||!placedCount())return
+ cancelFinish()
  reviewVisit++
- reviewSmall=reviewFailed=false
+ reviewSmall=reviewFailed=reviewSaving=false
  reviewHold=otherFrame=null
- pngBusy(true,false)
  $('viewMessage').textContent=''
  // A layer with no placed beads would repeat the previous image.
  reviewStops=filled.map((_,i)=>i&&occupied(i)?i:0).filter(Boolean)
  displayedLayer=0
- const single=reviewStops.length===1
  $('through').max=reviewStops.length
  $('through').value=reviewStops.indexOf(through)+1||reviewStops.length
- $('timeline').hidden=N===1
- for(const id of ['earlier','later','through','viewAdded','compare'])$(id).hidden=single
- $('viewTitle').textContent=base
- updateReview()
+ const edition=editionName()
+ $('viewTitle').textContent=base+(edition?' · '+edition:'')
+ setReviewMode(finish)
  $('viewer').showModal()
+ if(finish)$('finishTitle').focus?.({preventScroll:true})
+}
+$('replay').onclick=()=>{
+ $('through').value=1
+ setReviewMode(false)
+ $('through').focus?.()
+}
+$('keepsake').onclick=()=>{
+ $('through').value=reviewStops.length
+ setReviewMode(true)
+ $('finishTitle').focus?.({preventScroll:true})
 }
 $('review').onclick=()=>openReview()
 $('reviewHere').onclick=()=>{
- if(st===N&&filled.every((n,i)=>n===steps[i]))dialog(false)
+ if(st===N&&boardComplete())dialog(false)
  else openReview(st)
 }
 $('earlier').onclick=()=>{$('through').stepDown();updateReview()}
@@ -274,7 +323,7 @@ $('compare').onclick=e=>{
 window.addEventListener('blur',endComparison)
 document.addEventListener('visibilitychange',()=>{if(document.hidden)endComparison()})
 $('viewer').onkeydown=e=>{
- if(e.target===$('through')||e.altKey||e.ctrlKey||e.metaKey)return
+ if(showingFinish||e.target===$('through')||e.altKey||e.ctrlKey||e.metaKey)return
  if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight')return
  e.preventDefault();$(e.key==='ArrowLeft'?'earlier':'later').click()
 }
@@ -284,7 +333,7 @@ $('exportView').onclick=()=>{
  const layer=reviewLayer()
  if(reviewFrame){cancelAnimationFrame(reviewFrame);paintReview()}
  if(reviewFailed||displayedLayer!==layer)return
- const name=base+'-'+w+'-我的作品'+(layer<N?'-至第'+pad(layer)+'层':'')+styleSuffix()
+ const name=outputBase()+'-我的作品'+(layer<N?'-至第'+pad(layer)+'层':'')+styleSuffix()
  return savePng($('frame').firstChild,name,{
   review:true,smaller:reviewSmall,retry:reviewSmall?null:()=>result(true,layer,8)
  })
@@ -294,6 +343,7 @@ $('viewer').onclose=()=>{
  if($('viewer').open)return
  if(reviewFrame)cancelAnimationFrame(reviewFrame)
  reviewFrame=displayedLayer=0;reviewStops=[];reviewHold=otherFrame=null
+ showingFinish=false
  $('frame').replaceChildren()
 }
 $('demo').onclick=()=>output(-2)
