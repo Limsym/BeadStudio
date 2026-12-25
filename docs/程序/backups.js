@@ -37,7 +37,11 @@ function compatibleBoards(current,source,forRestore=false){
  return source.boards.every(board=>{
   const match=current.boards.find(other=>sizeID(other)===sizeID(board))
   if(!match||match.layers.length!==board.layers.length)return false
-  if(forRestore&&board.layers.length===1&&match.retouchedFrom===board.layers[0])return true
+  if(forRestore&&board.layers.length===1){
+   const layer=board.layers[0]
+   if(match.retouchedFrom===layer)return true
+   if(Array.isArray(match.earlierLayers)&&match.earlierLayers.includes(layer))return true
+  }
   return board.layers.every((v,i)=>v===match.layers[i])
  })
 }
