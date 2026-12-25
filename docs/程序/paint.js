@@ -81,7 +81,7 @@ function drawMatches(g,x1,y1,x2,y2){
  if(!op&&!inView){
   const target=closestTarget()
   if(target){
-   $('outside').textContent='移到下一处 '+P[sel][0]+'　'+directionTo(target)
+   $('outside').textContent='移到下一处 '+chartCode(sel)+'　'+directionTo(target)
    $('outside').hidden=false
   }
  }
@@ -109,7 +109,7 @@ function drawMatches(g,x1,y1,x2,y2){
     g.lineWidth=1;g.strokeRect(u+.5,v+.5,s-1,s-1)
    }
    if(s>=16){
-    g.fillStyle=ink[sel];g.fillText(P[sel][0],u+s/2,v+s*.53,s-3)
+    g.fillStyle=ink[sel];g.fillText(chartCode(sel),u+s/2,v+s*.53,s-3)
    }
   }
  }

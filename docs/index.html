@@ -27,7 +27,7 @@
 </div></aside>
 <section><div id="top">
 <div id="focusHeader" hidden><b id="focusLayer"></b><span id="focusColor"></span></div>
-<div class="tabs" id="modes" role="group" aria-label="视图"><button>原画</button><button>成品</button><button title="查看本层色号，右键或长按取色开拼">蓝图</button><button>拼板</button></div>
+<div class="tabs" id="modes" role="group" aria-label="视图"><button>原画</button><button>成品</button><button title="查看本层图纸，右键或长按取色开拼">蓝图</button><button>拼板</button></div>
 <div class="tabs" id="styles" role="group" aria-label="画面风格"><button id="round" aria-pressed="true" class="on">拼豆</button><button id="square" aria-pressed="false">方块像素</button></div><div class="actions" id="history"><button id="undo" title="撤销 Ctrl+Z" aria-label="撤销"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5 3 11l6 6M3 11h11q7 0 7 8"/></svg></button><button id="redo" title="重做 Ctrl+Y" aria-label="重做"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 6 6-6 6m6-6H10q-7 0-7 8"/></svg></button></div></div>
 <div id="work"><canvas id="canvas" aria-label="拼豆画板" aria-describedby="boardKeys" aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Enter I" tabindex="-1"></canvas><canvas id="overlay" aria-hidden="true"></canvas><button id="outside" hidden title="平移到提示位置，保持当前倍率"></button>
 <span id="boardKeys" hidden>单色、跟色或擦除时，方向键逐格移动，回车操作一颗。按 I 取色。</span></div>
@@ -63,7 +63,7 @@
 </div>
 <div id="fills"><button id="reviewHere" hidden></button><button id="bucket" title="点击色块，填满上下左右相连的同色格">区域填充</button><button id="spot" hidden aria-pressed="false" title="突出本色待拼格，切换到单色工具 (Q)">找本色</button><button id="fillColor" title="一次补齐本层选中的所有同色格">填满本色</button><button id="fillLayer" title="一次补齐当前图层，可撤销">填满本层</button></div></div>
 <div class="line heading">
- <b>本层色卡</b><small id="counts"></small>
+ <b id="paletteHeading">本层色卡</b><small id="counts"></small>
  <button id="findMistake" hidden></button>
  <button id="pendingOnly" title="只显示还没拼完的颜色" aria-pressed="false" aria-controls="colors">仅待拼<span id="pendingColors"></span></button>
 </div>
@@ -79,6 +79,20 @@
        data-brief="keep" lets an important tip survive a missed release.
        Add data-priority="high" to keep essential controls ahead of smaller tips.
        Use the same data-topic on tips that teach the same operation. -->
+  <article data-release="2026122503">
+   <time datetime="2026-12-25">2026 年 12 月 25 日 · 第 3 次</time>
+   <h3>体验改进</h3>
+   <ul>
+    <li data-brief data-topic="whale32"><b>蓝鲸小徽章按 01–12 顺着拼</b>
+     <p>32 × 32 版从左边鲸首起笔，按 <kbd>D</kbd> 先竖拼 10 颗。顺着鲸身拼到右侧尾鳍，最后填底。蓝图、色卡和导出图都按步骤编号，原色号可在导出图例里查到。已拼进度保留。</p>
+     <div class="printActions">
+      <button type="button" class="study" data-edition="deepseek-abyssal-light@1" data-size="32x32" hidden>拼蓝鲸小徽章</button>
+      <button type="button" class="seeSeries" aria-haspopup="dialog" hidden>看原画</button>
+     </div>
+     <p><a class="printPocket" href="图纸/DeepSeek-蓝鲸32-拼制步骤图.png" download>下载 32 × 32 步骤图和用量表</a></p>
+    </li>
+   </ul>
+  </article>
   <article data-release="2026122502">
    <time datetime="2026-12-25">2026 年 12 月 25 日 · 第 2 次</time>
    <h3>体验改进</h3>
@@ -1051,17 +1065,17 @@
  <p id="pictureStatus" role="status"></p>
  <div class="line"><button id="cancelPic" type="button">返回作品库</button><button class="primary" id="createArt" disabled>保存并开始</button></div>
 </form></dialog>
-<script src="程序/board.js?v=22"></script>
+<script src="程序/board.js?v=23"></script>
 <script src="程序/seaside.js?v=3"></script>
-<script src="程序/targets.js?v=22"></script>
+<script src="程序/targets.js?v=23"></script>
 <script src="程序/view.js?v=17"></script>
-<script src="程序/surface.js?v=13"></script>
-<script src="程序/paint.js?v=18"></script>
-<script src="程序/inspection.js?v=18"></script>
-<script src="程序/controls.js?v=21"></script>
-<script src="程序/keyboard.js?v=11"></script>
+<script src="程序/surface.js?v=14"></script>
+<script src="程序/paint.js?v=19"></script>
+<script src="程序/inspection.js?v=19"></script>
+<script src="程序/controls.js?v=22"></script>
+<script src="程序/keyboard.js?v=12"></script>
 <script src="程序/guide.js?v=10"></script>
-<script src="程序/output.js?v=11"></script>
+<script src="程序/output.js?v=12"></script>
 <script src="程序/library.js?v=19"></script>
 <script src="程序/pixel-art.js?v=1"></script>
 <script src="程序/picture.js?v=12"></script>

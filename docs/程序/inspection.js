@@ -118,7 +118,7 @@ function drawSampler(g,i){
  g.strokeStyle='#123f42';g.lineWidth=2;g.strokeRect(mid-1,mid-1,step+1,step+1)
  g.textAlign='center';g.textBaseline='middle'
  g.fillStyle='#153d3e';g.font='bold 16px Consolas,monospace'
- g.fillText(empty?'—':P[c][0],tx,step+6,66)
+ g.fillText(empty?'—':chartCode(c),tx,step+6,66)
  g.font='12px "Microsoft YaHei UI",sans-serif';g.fillStyle='#465e5d'
  g.fillText(empty?'本层空格':available?'余 '+fmt(counts[st][c])+' 颗':'本色已完成',tx,height/2,68)
  g.fillStyle=available?'#08665b':'#59706d';g.font='bold 12px "Microsoft YaHei UI",sans-serif'
@@ -489,7 +489,7 @@ function drawCloseup(preview){
   }else if(mode===2){
    // The detail window is still a chart. A completed cell keeps its
    // colour code and round marker even when the artwork uses pixels.
-   g.font='bold '+(P[c][0].length>2?19:23)+'px Consolas,monospace'
+   g.font='bold '+(chartCode(c).length>2?19:23)+'px Consolas,monospace'
    paintTile(g,tileAt(i,false),u,v,size,true)
   }else if(m[i]||wrong.has(i)){
    g.drawImage(beads[placedColor(i)],u,v,size,size)
@@ -498,8 +498,8 @@ function drawCloseup(preview){
    g.fillStyle=css[c];g.globalAlpha=muted?.22:1
    g.fillRect(u+1,v+1,size-2,size-2);g.globalAlpha=1
    g.fillStyle=muted?mutedInk:ink[c]
-   g.font='bold '+(P[c][0].length>2?19:23)+'px Consolas,monospace'
-   g.fillText(P[c][0],u+22,v+23,39)
+   g.font='bold '+(chartCode(c).length>2?19:23)+'px Consolas,monospace'
+   g.fillText(chartCode(c),u+22,v+23,39)
   }
   if(mode===2&&counts[st][sel])chartBorder(g,u,v,size,size,chartEdges(i))
   if(wrong.has(i))markMistake(g,u+2,v+2,size-4)
@@ -520,7 +520,7 @@ function drawCloseup(preview){
  const shown=mode===3&&wrong.has(center)?wrong.get(center):c
  const span=(hover<0||preview)&&target&&target[0]!==target[1]
  $('where').textContent=span?runPosition(target,false,' · '):(row+1)+' 行 · '+(column+1)+' 列'
- $('cellCode').textContent=empty?'':P[shown][0]
+ $('cellCode').textContent=empty?'':chartCode(shown)
  $('cellCode').style.cssText=empty?'':'background:'+css[shown]+';color:'+ink[shown]
  $('cellName').textContent=empty?'本层空格':P[shown][1]
  if(mode===2){
@@ -529,7 +529,7 @@ function drawCloseup(preview){
   return
  }
  $('cellState').textContent=empty?'无需拼豆':placed?'已拼':tool===3?'未拼':tool===0&&c!==sel?'其他颜色':span?'待拼 '+runCount(target)+' 颗':'待拼'
- if(wrong.has(center))$('cellState').textContent='图纸 '+P[c][0]
+ if(wrong.has(center))$('cellState').textContent='图纸 '+chartCode(c)
  if(preview){
   $('pickHint').textContent='预览·'+(previewReason(preview)||previewLabel())
   return

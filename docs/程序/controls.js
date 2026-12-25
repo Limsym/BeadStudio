@@ -64,11 +64,11 @@ function completeStroke(ids,action,anchor=tool===2?ids[0]:ids.at(-1),prior,brush
  if(anchor!=null)rememberColorPoint(anchor)
  const fixed=brush!==3&&entry.prior.some(c=>c!==255)
  let text=(fixed&&ids.length===1?'已改色':action)+' '+fmt(ids.length)+' 颗'
- if(missed&&guide)text=ids.length===1?'已放 '+P[before][0]+' · 图纸 '+P[d[ids[0]]][0]:text+' · 错色 '+fmt(missed)+' 颗'
+ if(missed&&guide)text=ids.length===1?'已放 '+chartCode(before)+' · 图纸 '+chartCode(d[ids[0]]):text+' · 错色 '+fmt(missed)+' 颗'
  else if(complete)text='本层完成 · '+text
  else if(before!==sel&&(tool===0||tool===2)){
   const name=seaStep()?.name||(tool===0&&recipe?recipe[recipeIndex()].name:'')
-  text+=' · 已换到 '+P[sel][0]+(name?' '+name:'')
+  text+=' · 已换到 '+chartCode(sel)+(name?' '+name:'')
  }
  else if(guide&&outsideTarget)text+=' · 画外 '+directionTo(outsideTarget)+' 按 N'
  else if(guide&&step)text+=' · '+step
@@ -101,7 +101,7 @@ function bulk(all){
  if(!stroke.ids.length)return
  setMode(3)
  if(tool>=3)tool=0
- completeStroke(stroke.ids,all?'补齐':'填入 '+P[sel][0]+' ×',null,stroke.prior)
+ completeStroke(stroke.ids,all?'补齐':'填入 '+chartCode(sel)+' ×',null,stroke.prior)
 }
 function rewind(src,dest){
  if(!src.length||op||touches.size||navigating!==null)return
@@ -349,7 +349,7 @@ function endStroke(e){
   // Free fills should continue from the actual contact, not that cache seed.
   completeStroke(a.ids,a.brush===3?'擦除':a.brush===2?'填入':'已拼',a.brush===2?a.i:a.ids.at(-1),a.prior,a.brush)
  }else if(a.i>=0&&o[a.i]!==st)boardNote('这里没有本层的格子')
- else if(guide&&a.i>=0&&a.brush===0&&wrong.has(a.i))boardNote('图纸 '+P[d[a.i]][0]+' · '+pickAction())
+ else if(guide&&a.i>=0&&a.brush===0&&wrong.has(a.i))boardNote('图纸 '+chartCode(d[a.i])+' · '+pickAction())
 }
 cvs.onpointerdown=beginStroke
 cvs.onpointermove=moveStroke
@@ -392,9 +392,9 @@ function sampleColor(i){
  if(mode<2||op||i<0)return
  if(o[i]!==st){boardNote('这里没有本层的格子');return}
  const c=d[i]
- if(!counts[st][c]){boardNote(P[c][0]+' 已完成');return}
+ if(!counts[st][c]){boardNote(chartCode(c)+' 已完成');return}
  chooseColor(c,i)
- boardNote('已选 '+P[c][0]+' '+P[c][1]+' · 余 '+fmt(counts[st][c])+' 颗')
+ boardNote('已选 '+chartCode(c)+' '+P[c][1]+' · 余 '+fmt(counts[st][c])+' 颗')
 }
 $('undo').onclick=()=>rewind(historyBack,forward)
 $('redo').onclick=()=>rewind(forward,historyBack)
@@ -428,7 +428,7 @@ $('findMistake').onclick=()=>{
  z=boundedZoom(Math.max(z,levelAt(24)))
  showTarget([i,i]);positionBoard()
  invalidatePaintedView();ui();rememberView()
- boardNote('已放 '+P[wrong.get(i)][0]+' · 点绿框改为 '+P[sel][0])
+ boardNote('已放 '+chartCode(wrong.get(i))+' · 点绿框改为 '+chartCode(sel))
 }
 $('prev').onclick=()=>stage(st-1)
 $('next').onclick=()=>stage(st+1)

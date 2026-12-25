@@ -60,7 +60,10 @@ const mintSteps=[
 function mintBoard(){return workID===mintID&&w===17&&h===14&&N===1&&P.map(c=>c[0]).join('')==='ABCDEFG'}
 // A small design may use only a subset of the large print's colours and
 // place a feature somewhere entirely different. Read each route in isolation.
-let recipe=null
+// Use step labels only for the current chart. Palette IDs and stored bead
+// indices are shared by all sizes, including older backups.
+let recipe=null,stepNumbers=null
+function chartCode(c){return stepNumbers?.[c]??P[c][0]}
 function boardRecipe(board){
  if(mintBoard())return mintSteps.map(([code,name,points])=>({
   color:P.findIndex(c=>c[0]===code),name,starts:points.map(([y,x])=>(y-1)*w+x-1)
@@ -295,6 +298,12 @@ function load(index,custom,keepHistory=false){
  for(let s=1;s<=N;s++)layers[s].forEach(c=>{if(c!==255){nums[s][c]++;steps[s]++}})
  seasidePlan=seasideBoard()?nums.map((_,s)=>s&&seasideGroups(s)):null
  recipe=boardRecipe(b)
+ stepNumbers=b.numberByRoute===true&&recipe
+  ?Object.fromEntries(recipe.map(({color},i)=>[color,String(i+1).padStart(2,'0')]))
+  :null
+ $('paletteHeading').textContent=stepNumbers?'按步骤拼':'本层色卡'
+ $('all').textContent=stepNumbers?'整幅步骤图':'整幅色号图'
+ $('colors').setAttribute('aria-label',stepNumbers?'按步骤排列的色卡':'本层色卡')
  total=steps.reduce((a,b)=>a+b)
  const trim=$('visibleOnly')
  trim.hidden=!seasidePlan
@@ -394,10 +403,11 @@ function updatePalette(){
    b.className='sw'
    b.dataset.color=c
    b.title='#'+P[c][2].toUpperCase()+' · 本层共 '+fmt(nums[st][c])+' 颗'
+   if(stepNumbers)b.title='色号 '+P[c][0]+' · '+b.title
    if(seasidePlan)b.title=seasidePlan[st].find(group=>group.colors.includes(c)).name+' · '+b.title
    if(recipe)b.title=recipe.find(step=>step.color===c).name+' · '+b.title
    const code=document.createElement('b'),name=document.createElement('span')
-   code.textContent=P[c][0];name.textContent=P[c][1];name.className='colorName'
+   code.textContent=chartCode(c);name.textContent=P[c][1];name.className='colorName'
    b.append(a,code,name,document.createElement('small'))
    b.onclick=()=>chooseColor(c)
    wrap.append(b)
@@ -417,7 +427,8 @@ function updatePalette(){
   b.dataset.remaining=remaining
   b.disabled=!remaining
   const amount=remaining?fmt(remaining)+' 颗':'已完成'
-  b.setAttribute('aria-label',P[c][0]+' '+P[c][1]+' '+amount)
+  const label=stepNumbers?'步骤 '+chartCode(c)+'，色号 '+P[c][0]+'，':chartCode(c)+' '
+  b.setAttribute('aria-label',label+P[c][1]+' '+amount)
   b.lastChild.textContent=(remaining?'':'✓ ')+amount
  }
  paletteStyle=pixel
@@ -461,7 +472,7 @@ function chooseColor(c,anchor){
  suggestTarget(point)
  rememberColorPoint(point)
  ui();rememberView()
- if(!focus&&z>1)boardNote(P[c][0]+' 在画面外，点「定位下一处」')
+ if(!focus&&z>1)boardNote(chartCode(c)+' 在画面外，点「定位下一处」')
 }
 function ui(){
  const done=filled.reduce((a,b)=>a+b,0),remaining=steps[st]-filled[st]
@@ -501,7 +512,7 @@ function ui(){
  const subject=step>=0?(step+1)+'/'+recipe.length+' · '+recipe[step].name:''
  $('number').textContent=step>=0?'推荐拼法 · 第 '+(step+1)+' / '+recipe.length+' 步':'第 '+pad(st)+' / '+pad(N)+' 层'
  $('title').textContent=step>=0?recipe[step].name:lessons[st][0]
- const color=P[sel][0]+' '+P[sel][1]
+ const color=chartCode(sel)+' '+P[sel][1]
  $('expand').hidden=mode!==3
  $('focusLayer').textContent=subject||pad(st)+' · '+lessons[st][0]
  if(sea){
@@ -529,7 +540,7 @@ function ui(){
  }
  $('hint').textContent=!remaining&&tool<=2?'本层完成 ✓':[color+' · 余 '+fmt(counts[st][sel]),'拖动自动匹配颜色','按住预览 · 移出取消','仅擦除本层','拖动画布'][tool]
  $('fillColor').hidden=$('fillLayer').hidden=!remaining
- $('fillColor').textContent='填满本色 '+P[sel][0]
+ $('fillColor').textContent='填满本色 '+chartCode(sel)
  $('counts').textContent=remaining?'还差 '+fmt(remaining)+' 颗':'本层完成 ✓'
  const find=$('findMistake')
  find.hidden=!wrong.size||mode<2
@@ -540,7 +551,7 @@ function ui(){
  updatePalette()
  status();draw()
 }
-function updateLesson(remaining=steps[st]-filled[st],color=P[sel][0]+' '+P[sel][1]){
+function updateLesson(remaining=steps[st]-filled[st],color=chartCode(sel)+' '+P[sel][1]){
  let lesson=lessons[st][1]
  if(coveredMarks&&st===1)lesson='先铺晚霞，再拼海面。站台和人物的位置留白，后面的图层会补齐。'
  if(mode===3&&focus&&tool<=2&&guide){
@@ -565,7 +576,7 @@ function updateLesson(remaining=steps[st]-filled[st],color=P[sel][0]+' '+P[sel][
   else lesson='第 '+y+' 行，第 '+x+(j===f?' 列。点绿框放一颗':' 至 '+(j%w+1)+' 列。沿绿框拖动，放 '+(j-f+1)+' 颗')+' '+color+'。'
  }
  if(showingMatches())lesson='亮框标出剩余的 '+fmt(counts[st][sel])+' 颗 '+color+'。'+(focus?'黄框是当前位置，按 N 找下一处。':'切换色卡可继续查找。')
- if(mode===3&&guide&&outsideTarget)lesson='第 '+(Math.floor(outsideTarget[0]/w)+1)+' 行的 '+P[sel][0]+' 在画面外。点「'+(tool===2?'定位下一块':'定位下一处')+'」或按 N 继续。'
+ if(mode===3&&guide&&outsideTarget)lesson='第 '+(Math.floor(outsideTarget[0]/w)+1)+' 行的 '+chartCode(sel)+' 在画面外。点「'+(tool===2?'定位下一块':'定位下一处')+'」或按 N 继续。'
  if(!remaining){
   const next=nextOpenLayer()
   lesson=next?'本层 '+fmt(steps[st])+' 颗已拼好。可先回看作品，或按 N '+(filled[next]?'继续':'开始')+'第 '+next+' 层「'+lessons[next][0]+'」。':
@@ -577,7 +588,7 @@ function updateLesson(remaining=steps[st]-filled[st],color=P[sel][0]+' '+P[sel][
 }
 function chartState(i){
  if(o[i]!==st)return solo?'本层空格':'下层参考'
- if(wrong.has(i))return '错放 '+P[wrong.get(i)][0]
+ if(wrong.has(i))return '错放 '+chartCode(wrong.get(i))
  return m[i]?'已拼':d[i]===sel?'本色待拼':'待拼'
 }
 // A tablet may switch between touch, a pen and a mouse without changing
@@ -593,7 +604,7 @@ function pickAction(){
 }
 function beadState(i){
  if(!guide||op?.pan||space||tool===4)return ''
- if(wrong.has(i))return '图纸 '+P[d[i]][0]
+ if(wrong.has(i))return '图纸 '+chartCode(d[i])
  if(m[i])return '已拼'
  if(tool===3)return '未拼'
  return tool===0&&d[i]!==sel?pickAction():'待拼'
@@ -601,7 +612,7 @@ function beadState(i){
 function status(pointerOnly=false){
  const compact=X<440
  const colorName=c=>{
-  const [code,name]=P[c]
+  const code=chartCode(c),name=P[c][1]
   // Leave room for the action next to the code on a two-line display.
   return compact&&(name.length>4||X<350&&code.length+name.length>4)?code:code+' '+name
  }
@@ -610,11 +621,12 @@ function status(pointerOnly=false){
  const isHover=hover>=0&&mode>=2&&(mode===2||m[hover]||wrong.has(hover)||guide)
  const target=mode===3&&tool<=2&&guide&&focus?focus:null
  const index=isHover?hover:target?.[0]
- let text=['作品参考','成品示范 · '+colorCount+' 色',solo?'仅本层 · 放大看色号':'本层蓝图 · 下层淡显',
-  steps[st]===filled[st]?'本层已完成 · '+fmt(steps[st])+' 颗':guide?(scaleAt()<10&&tool!==2?smallBoardHint():pixel?'实色为已拼 · 色号为提示':'方格为提示 · 圆豆已拼'):'已拼至本层 · 提示关闭'][mode]
+ const label=stepNumbers?'步骤号':'色号'
+ let text=['作品参考','成品示范 · '+colorCount+' 色',solo?'仅本层 · 放大看'+label:'本层蓝图 · 下层淡显',
+  steps[st]===filled[st]?'本层已完成 · '+fmt(steps[st])+' 颗':guide?(scaleAt()<10&&tool!==2?smallBoardHint():pixel?'实色为已拼 · '+label+'为提示':'方格为提示 · 圆豆已拼'):'已拼至本层 · 提示关闭'][mode]
  if(aiming()||isHover&&(mode===2||o[hover]!==st)){
   const coords=(1+Math.floor(hover/w))+' 行 · '+(1+hover%w)+' 列'
-  const name=o[hover]===st?(mode===2&&!compact?colorName(d[hover]):P[d[hover]][0])+' · ':''
+  const name=o[hover]===st?(mode===2&&!compact?colorName(d[hover]):chartCode(d[hover]))+' · ':''
   text=coords+(compact?'\n':'　')+name+(mode===2?chartState(hover):aimHint())
  }else if(index!=null){
   const row=1+Math.floor(index/w),col=1+index%w
@@ -624,12 +636,12 @@ function status(pointerOnly=false){
   const c=isHover&&mode===3&&wrong.has(index)?wrong.get(index):d[index]
   text=coords+(compact?'\n':'　')+marker+colorName(c)+(state?' · '+state:'')
  }else if(mode===2){
-  const key='绿边 '+P[sel][0]+(filled[st]?scale<9?' · 已拼淡显':' · 圆格已拼':'')
-  text=filled[st]===steps[st]?'本层已拼完 · 全部色号':key+(compact?'\n':' · ')+pickAction()+'开拼'
+  const key='绿边 '+chartCode(sel)+(filled[st]?scale<9?' · 已拼淡显':' · 圆格已拼':'')
+  text=filled[st]===steps[st]?'本层已拼完 · 全部'+label:key+(compact?'\n':' · ')+pickAction()+'开拼'
  }
  const area=activeRegion()
  if(area&&compact){
-  text=P[area.color][0]+' · '+fmt(area.ids.length)+' 颗\n'+(op?'松开填入':'填充预览')+(regionClipped(area)?' · 含画外':'')
+  text=chartCode(area.color)+' · '+fmt(area.ids.length)+' 颗\n'+(op?'松开填入':'填充预览')+(regionClipped(area)?' · 含画外':'')
  }else if(area)text=colorName(area.color)+' · '+(op?'松开填入 ':'将填 ')+regionCount(area)
  else if(op?.region)text='已移出范围 · 松开取消'
  if(op?.picking){
