@@ -1,9 +1,11 @@
 'use strict'
 const $=id=>document.getElementById(id)
-const ranges={all:[0,0,48],native:[0,0,48],face:[15,7,24],mouth:[22,22,16],pin:[17,39,16]}
+const ranges={all:[0,0,48],native:[0,0,48],face:[15,7,24],mouth:[22,22,16],pin:[17,39,16],jaw:[19,19,24]}
 const values={area:'all',medium:'flat'}
+const refining=!!$('family')
+if(refining)values.family='B'
 const bytes=encoded=>Uint8Array.from(atob(encoded),char=>char.charCodeAt(0))
-const label=item=>item.id==='O'?'原版':item.id
+const label=item=>item.caption||(item.id==='O'?'原版':item.id)
 const fileName=p=>p.id+'.bead.json'
 function element(tag,text,cls){
  const el=document.createElement(tag)
@@ -36,7 +38,20 @@ async function loadPiece(item){
  ctx.drawImage(raw,0,0)
  ctx.fillStyle='#dedbd1'
  grid.forEach((v,i)=>{if(!(half[i>>3]&(1<<(i&7))))ctx.fillRect(i%b.w,Math.floor(i/b.w),1,1)})
- return {...item,art,flat:raw,half:progress,beads:image}
+ return {...item,art,grid,flat:raw,half:progress,beads:image}
+}
+function markChanges(before,after){
+ const changed=before.grid.map((v,i)=>Number(v!==after.grid[i]))
+ for(const p of [before,after]){
+  const layer=element('canvas')
+  layer.width=48;layer.height=60
+  const ctx=layer.getContext('2d')
+  ctx.drawImage(p.flat,0,0)
+  ctx.fillStyle='rgba(250,247,239,0.78)'
+  changed.forEach((v,i)=>{if(!v)ctx.fillRect(i%48,Math.floor(i/48),1,1)})
+  p.delta=layer
+  p.count=changed.reduce((n,v)=>n+v,0)
+ }
 }
 function figure(p,large=false){
  const fig=element('figure'),caption=element('figcaption'),link=element('a','下载图纸')
@@ -51,10 +66,12 @@ function figure(p,large=false){
  canvas.setAttribute('role','img');canvas.setAttribute('aria-label',label(p)+' · 北境游侠')
  view.append(canvas)
  if(!large){
-  view.setAttribute('aria-label',p.id==='O'?'放大原版':'放大对比原版和 '+p.id)
+  const title=refining?values.family+' 组 · 改前与改后':p.id==='O'?'原版放大':'原版与 '+p.id+' 稿'
+  view.setAttribute('aria-label',refining?'放大'+label(p)+'并对照':p.id==='O'?'放大原版':'放大对比原版和 '+p.id)
   view.onclick=()=>{
-   $('pair').replaceChildren(...pieces.filter(t=>t.id==='O'||t===p).map(t=>figure(t,true)))
-   $('zoomTitle').textContent=p.id==='O'?'原版放大':'原版与 '+p.id+' 稿'
+   const pair=refining?visiblePieces():pieces.filter(t=>t.id==='O'||t===p)
+   $('pair').replaceChildren(...pair.map(t=>figure(t,true)))
+   $('zoomTitle').textContent=title
    $('zoom').showModal()
    $('zoom').scrollTop=0
   }
@@ -67,12 +84,18 @@ function figure(p,large=false){
  return fig
 }
 let pieces=[]
+function visiblePieces(){
+ return refining?pieces.filter(p=>p.id.startsWith(values.family)):pieces
+}
 function refresh(){
- $('panel').replaceChildren(...pieces.map(p=>figure(p)))
+ const visible=visiblePieces()
+ $('panel').replaceChildren(...visible.map(p=>figure(p)))
+ $('observations').replaceChildren(...visible.map(p=>p.observation))
  const tips=[]
  if(values.area==='native')tips.push('按 48 × 60 像素显示，浏览器缩放会影响实际大小。')
  if(values.medium==='half')tips.push('按推荐路线拼至第 1,440 颗，灰色表示尚未放豆的位置。')
- tips.push('点图放大，点 A、B 或 C 可与原版对照。')
+ if(values.medium==='delta')tips.push('仅保留改动的 '+visible[0].count+' 格原色，其余格子已淡化。')
+ tips.push(refining?'左为改前，右为改后。点图放大对照。':'点图放大，点 A、B 或 C 可与原版对照。')
  $('tip').textContent=tips.join('')
 }
 function voting(key){
@@ -110,8 +133,11 @@ function voting(key){
  $('export').onclick=download
 }
 async function start(){
- const data=await readJSON('session.json')
+ const data=await readJSON(refining?'refine.json':'session.json')
  pieces=await Promise.all(data.pieces.map(loadPiece))
+ if(refining){
+  for(const id of ['B','A'])markChanges(pieces.find(p=>p.id===id),pieces.find(p=>p.id===id+'2'))
+ }
  for(const group of Object.keys(values)){
   const buttons=$(group).querySelectorAll('button')
   for(const b of buttons){
@@ -127,7 +153,7 @@ async function start(){
   const article=element('article')
   article.append(element('h3',p.id==='O'?p.style:p.id+' · '+p.style),
    element('p',p.art.palette.length+' 色 · '+p.actions.toLocaleString('zh-CN')+' 笔 · '+p.singles+' 笔单颗','numbers'),element('p',p.note))
-  $('observations').append(article)
+  p.observation=article
  }
  $('close').onclick=()=>$('zoom').close()
  voting('beadstudio/review/'+data.edition)

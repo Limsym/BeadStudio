@@ -33,6 +33,10 @@ button[aria-pressed=true],#copy{background:var(--green);color:#fff}
 canvas{width:100%;display:block;image-rendering:pixelated}
 .native canvas{width:48px;height:60px}
 .bead canvas{image-rendering:auto}
+.refine main{width:min(910px,94%)}
+.refine #family{width:fit-content;margin-top:18px}
+.refine #panel,.refine #observations{grid-template-columns:repeat(2,minmax(0,1fr))}
+.refine .toolbar{margin-top:12px}
 figcaption{padding-top:9px;font-size:17px;font-weight:bold;gap:4px}
 figcaption a{font-weight:400;font-size:14px;color:var(--mute)}
 #tip{margin-top:12px;min-height:24px}
@@ -62,6 +66,9 @@ dialog::backdrop{background:#081713da}
  figcaption,figcaption a{font-size:14px}
  #pair{grid-template-columns:1fr}
  #observations{grid-template-columns:1fr;gap:14px}
+ .refine #observations{grid-template-columns:1fr}
+ .refine #family{width:100%}
+ .refine figcaption{align-items:start;flex-direction:column}
  dialog{padding:12px}
 }
 @media(max-width:360px){main{width:95%}figcaption a{font-size:12px}}

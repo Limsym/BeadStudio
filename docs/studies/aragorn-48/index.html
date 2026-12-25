@@ -3,48 +3,47 @@
 <head>
  <meta charset="utf-8">
  <meta name="viewport" content="width=device-width, initial-scale=1">
- <title>北境游侠 · 48 × 60 四稿评审 | BeadStudio</title>
+ <title>北境游侠 · 48 × 60 下颌复评 | BeadStudio</title>
  <link rel="stylesheet" href="../review.css">
  <script defer src="../review.js"></script>
 </head>
-<body>
+<body class="refine">
 <main>
- <header><a href="../../">拼豆工坊</a><span>创作手记　 /　习作 01</span></header>
+ <header><a href="../../">拼豆工坊</a><span>创作手记　 /　第二轮</span></header>
  <div class="heading"><h1>阿拉贡 · 北境游侠</h1><p>48 × 60 格　 /　 每幅 2,880 颗</p></div>
- <p class="lead">先看第一眼落在哪里。再看眉眼、嘴角和剑光，哪幅最像你心中的游侠？</p>
+ <p class="lead">同一张脸，只收了下颌的亮边。请先看全图里的神情，再看下唇和胡须的衔接。</p>
+ <div id="family" role="group" aria-label="查看哪组修改"><button data-view="B" aria-pressed="true">B · 主稿</button><button data-view="A">A · 写实参考</button></div>
  <div class="toolbar">
   <div role="group" aria-label="查看范围" id="area">
-   <button data-view="all" aria-pressed="true">全图</button><button data-view="native">原格</button><button data-view="face">眉眼</button><button data-view="mouth">口鼻</button><button data-view="pin">叶扣</button>
+   <button data-view="all" aria-pressed="true">全图</button><button data-view="native">原格</button><button data-view="face">眉眼</button><button data-view="jaw">下颌</button>
   </div>
   <div role="group" aria-label="查看方式" id="medium">
-   <button data-view="flat" aria-pressed="true">方块</button><button data-view="beads">圆豆</button><button data-view="half">拼到一半</button>
+   <button data-view="flat" aria-pressed="true">方块</button><button data-view="beads">圆豆</button><button data-view="delta">改动格</button><button data-view="half">拼到一半</button>
   </div>
  </div>
- <div id="panel" aria-label="四稿并排"><p role="status">正在读取四张图纸…</p></div>
+ <div id="panel" aria-label="改前改后并排"><p role="status">正在读取图纸…</p></div>
  <p id="tip" class="muted" aria-live="polite"></p>
  <details id="notes">
-  <summary>看看四稿的取舍与试拼记录</summary>
+  <summary>查看改动与试拼记录</summary>
   <div id="observations"></div>
   <p class="muted">笔数来自空白板、1 倍视野、单色推荐路线，按一次 D 拼完一段绿框算一笔。单颗笔数指其中只放一颗的操作。两项都不代表作品好坏或实际耗时。</p>
  </details>
  <section id="ballot">
-  <div class="heading"><h2>你的判断</h2><small id="saved" role="status">评语只保存在此浏览器，不会自动发送。</small></div>
+  <div class="heading"><h2>主稿复评</h2><small id="saved" role="status">评语只保存在此浏览器，不会自动发送。</small></div>
   <form>
    <fieldset id="choices">
-    <legend>这轮想保留哪一稿？</legend>
-    <label><input type="radio" name="pick" value="O">原版</label>
-    <label><input type="radio" name="pick" value="A">A</label>
-    <label><input type="radio" name="pick" value="B">B</label>
-    <label><input type="radio" name="pick" value="C">C</label>
+    <legend>主稿的下颌，哪一版更自然？</legend>
+    <label><input type="radio" name="pick" value="B">B · 改前</label>
+    <label><input type="radio" name="pick" value="B2">B2 · 改后</label>
     <label><input type="radio" name="pick" value="另试">都再试试</label>
     <label><input type="radio" name="pick" value="暂不定稿" checked>暂不定稿</label>
    </fieldset>
    <label for="feedback">哪些地方值得保留，哪里还想改？</label>
-   <textarea id="feedback" rows="3" placeholder="可以把不同稿的优点拼起来，也可以说说哪些地方让你看岔了。"></textarea>
+   <textarea id="feedback" rows="3" placeholder="下巴还显得前突吗？神态有没有变？也可以顺带评价 A 组。"></textarea>
    <div class="actions"><button type="button" id="copy">复制评语</button><button type="button" id="export">保存评审记录</button><span id="message" role="status"></span></div>
   </form>
  </section>
- <footer>想亲手试拼？下载任一稿，在<a href="../../" target="_blank" rel="noopener">拼豆工坊</a>中选择「作品库 → 导入作品包」。四张试稿各存一份进度，不影响正式版。<br><a href="https://github.com/Limsym/BeadStudio/blob/main/PIXEL-ART.md">阅读创作手记</a>　·　<a href="../../#lotr-01">回到正式版</a></footer>
+ <footer>想亲手试拼？下载任一稿，在<a href="../../" target="_blank" rel="noopener">拼豆工坊</a>中选择「作品库 → 导入作品包」。四张试稿各存一份进度，不影响正式版。<br><a href="https://github.com/Limsym/BeadStudio/blob/main/PIXEL-ART.md">阅读创作手记</a>　·　<a href="v1.html">回看首轮</a>　·　<a href="../../#lotr-01">回到正式版</a></footer>
 </main>
 <dialog id="zoom" aria-labelledby="zoomTitle">
  <div class="heading"><h2 id="zoomTitle">放大对照</h2><button id="close">关闭</button></div>

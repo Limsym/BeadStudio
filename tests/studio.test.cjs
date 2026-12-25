@@ -122,9 +122,16 @@ const middleEarth=require('../docs/catalog.json').filter(file=>file.startsWith('
 const chartOnly=file=>({...JSON.parse(gunzipSync(Buffer.from(preview[file],'base64'))),reference:'data:image/png;base64,AA=='})
 const ranger=chartOnly(middleEarth[0])
 const autumn=chartOnly(middleEarth[1])
-test('the 48 × 60 study reproduces four independent routes, halfway views and counts',()=>{
+const jawStudy=require('../docs/studies/aragorn-48/refine.json')
+test('the 48 × 60 study reproduces independent routes, halfway views and counts',()=>{
  const session=require('../docs/studies/aragorn-48/session.json')
  assert.deepEqual(session.pieces.map(p=>p.id),['O','A','B','C'])
+ assert.deepEqual(jawStudy.pieces.map(p=>p.id),['B','B2','A','A2'])
+ const all=[...session.pieces,...jawStudy.pieces.filter(p=>p.id.endsWith('2'))]
+ for(const p of jawStudy.pieces.filter(p=>!p.id.endsWith('2'))){
+  const original=session.pieces.find(v=>v.id===p.id)
+  for(const key of ['first','actions','singles','half'])assert.equal(p[key],original[key])
+ }
  const ids=new Set()
  const run=studio()
  run('loading=false;pixel=true;ui=updateWorkbench')
@@ -154,7 +161,7 @@ test('the 48 × 60 study reproduces four independent routes, halfway views and c
   if(!m.every(Boolean)||!valid(snapshot()))throw Error('Incomplete trial')
   return {first,actions,singles,half:encode(half),colors:colors.join()}
  }`)
- for(const p of session.pieces){
+ for(const p of all){
   const art=require('../docs/studies/aragorn-48/'+p.id+'.bead.json')
   assert.ok(!ids.has(art.id)&&art.id!==ranger.id)
   assert.equal(art.boards.length,1)
@@ -164,8 +171,25 @@ test('the 48 × 60 study reproduces four independent routes, halfway views and c
   assert.equal(result.colors,art.boards[0].route.map(r=>r[0]).join())
  }
 })
+test('portrait trials only change the chin, keeping the eyes, mouth line, palette and colour order',()=>{
+ for(const [id,num] of [['B',23],['A',40]]){
+  const before=require('../docs/studies/aragorn-48/'+id+'.bead.json')
+  const after=require('../docs/studies/aragorn-48/'+id+'2.bead.json')
+  assert.deepEqual(before.palette,after.palette)
+  const [b,a]=[before,after].map(art=>art.boards[0])
+  assert.deepEqual(b.route.map(r=>r[0]),a.route.map(r=>r[0]))
+  const original=Buffer.from(b.layers[0],'base64'),revised=Buffer.from(a.layers[0],'base64')
+  let changed=0
+  revised.forEach((v,i)=>{
+   if(v===original[i])return
+   changed++
+   assert.ok(i%48>=24&&i%48<=37&&Math.floor(i/48)>=32&&Math.floor(i/48)<=40)
+  })
+  assert.equal(changed,num)
+ }
+})
 test('portrait trials keep step numbers, material keys and saved boards in agreement',()=>{
- for(const id of 'OABC'){
+ for(const id of [...'OABC','B2','A2']){
   const art=require('../docs/studies/aragorn-48/'+id+'.bead.json')
   const board=art.boards[0],palette=art.palette
   const run=studio()

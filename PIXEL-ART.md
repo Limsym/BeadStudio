@@ -2,7 +2,7 @@
 
 **BeadStudio 创作手记 01**　·　2026-12-25　·　讨论整理与第一次试画
 
-[看阿拉贡四稿](https://limsym.github.io/BeadStudio/studies/aragorn-48/)　·　[读试拼记录](作品设计/案例研究/002-北境游侠.md)　·　[取用下一幅的工作页](studies/REVIEW.md)
+[看阿拉贡四稿](https://limsym.github.io/BeadStudio/studies/aragorn-48/v1.html)　·　[读试拼记录](作品设计/案例研究/002-北境游侠.md)　·　[取用下一幅的工作页](studies/REVIEW.md)
 
 > 比起“像素艺术”我们还差着什么
 
@@ -83,9 +83,13 @@
 
 我们当时看好 **B · 经典 RPG 肖像**，理由是清楚的轮廓和有性格的眉眼，可能刚好够 48 × 60 用。这句话写在试画之前。现在把它和另外两种可能摆在一起，让画来推翻或支持它。
 
-[![北境游侠四稿，左起为修过唇线的原版、写实像素、经典 RPG 肖像、极简图形](studies/aragorn-48.png)](https://limsym.github.io/BeadStudio/studies/aragorn-48/)
+[![北境游侠四稿，左起为修过唇线的原版、写实像素、经典 RPG 肖像、极简图形](studies/aragorn-48.png)](https://limsym.github.io/BeadStudio/studies/aragorn-48/v1.html)
 
-同样的 2,880 颗，A 留给侧光下的脸，B 留给眉眼和披风，C 留给落日中一笔能认出的侧影。**本轮待评，原版保留。** [打开四稿对照](https://limsym.github.io/BeadStudio/studies/aragorn-48/)可以先看画，再展开数据。[试拼记录](作品设计/案例研究/002-北境游侠.md)保留各稿的代价和悬念。
+同样的 2,880 颗，A 留给侧光下的脸，B 留给眉眼和披风，C 留给落日中一笔能认出的侧影。**首轮选 B，原版保留。** [打开四稿对照](https://limsym.github.io/BeadStudio/studies/aragorn-48/v1.html)可以先看画，再展开数据。[试拼记录](作品设计/案例研究/002-北境游侠.md)保留各稿的代价和悬念。
+
+### 评完再看
+
+A 最还原，B 最让人想拼，C 笔数最少却最先被舍弃。选中了 B 的神态，仍要把下巴收回去一点。选中方向、画完这张脸、找出顺手的走法，可以在不同的日子完成。[看第二轮的 23 格修改](https://limsym.github.io/BeadStudio/studies/aragorn-48/)。
 
 ## 留给下一次动笔
 
