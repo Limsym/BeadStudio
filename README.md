@@ -28,7 +28,7 @@
 
 | 序号 | 作品与原画 | 主图 | 其他尺寸 | 拼制 |
 | --- | --- | --- | --- | --- |
-| 01 | [阿拉贡 · 北境游侠](artwork/指环王-01-阿拉贡-原画.png) | [160 × 200 · 43 色](artwork/指环王-01-阿拉贡-精绘.png) | 小像 16 × 16 · 7 色<br>[插画 48 × 60 · 13 色](artwork/指环王-01-阿拉贡.png) | [打开作品](https://limsym.github.io/BeadStudio/#lotr-01) · [作品包](docs/作品/指环王-01-阿拉贡.bead.json) |
+| 01 | [阿拉贡 · 北境游侠](artwork/指环王-01-阿拉贡-原画.png) | [160 × 200 · 43 色](artwork/指环王-01-阿拉贡-精绘.png) | [小像 16 × 16 · 11 色](artwork/指环王-01-阿拉贡-小像.png)<br>[插画 48 × 60 · 22 色](artwork/指环王-01-阿拉贡.png) | [打开作品](https://limsym.github.io/BeadStudio/#lotr-01) · [作品包](docs/作品/指环王-01-阿拉贡.bead.json) |
 | 02 | [瑞文戴尔 · 秋水长歌](artwork/指环王-02-瑞文戴尔-原画.png) | [48 × 60 · 15 色](artwork/指环王-02-瑞文戴尔.png) | 小景 16 × 16 · 8 色<br>精细 160 × 200 · 32 色 | [打开作品](https://limsym.github.io/BeadStudio/#lotr-02) · [作品包](docs/作品/指环王-02-瑞文戴尔.bead.json) |
 | 03 | [甘道夫 · 灰袍星火](artwork/指环王-03-甘道夫-原画.png) | [96 × 120 · 24 色](artwork/指环王-03-甘道夫-原画.png) | 小像 16 × 16 · 8 色<br>[插画 48 × 60 · 16 色](artwork/指环王-03-甘道夫.png) | [打开作品](https://limsym.github.io/BeadStudio/#lotr-03) · [作品包](docs/作品/指环王-03-甘道夫.bead.json) |
 | 04 | [夏尔 · 袋底洞的早晨](artwork/指环王-04-夏尔-原画.png) | [96 × 120 · 36 色](artwork/指环王-04-夏尔.png) | 轻量全景 48 × 60 · 36 色 | [打开作品](https://limsym.github.io/BeadStudio/#lotr-04) · [作品包](docs/作品/指环王-04-夏尔.bead.json) |

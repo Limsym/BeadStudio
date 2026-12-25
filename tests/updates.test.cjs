@@ -73,16 +73,15 @@ function articleTree(start){
     const keep=attrs.startsWith('="keep"')
     const topic=attrs.match(/data-topic="([^"]+)"/)?.[1]
     const priority=attrs.match(/data-priority="([^"]+)"/)?.[1]
-    const study=body.match(/data-study="([^"]+)"/)?.[1]
-    const edition=body.match(/data-edition="([^"]+)"/)?.[1]
-    const size=body.match(/data-size="([^"]+)"/)?.[1]
-    const studyButton=()=>{
-     if(!study&&!edition)return null
+    const studyButtons=()=>{
      const more=body.includes('class="seeSeries"')?{hidden:true,setAttribute(){},replaceChildren(icon,label){this.icon=icon;this.label=label}}:null
-     return {dataset:{study,edition,size},hidden:true,closest:()=>article,parentElement:{querySelector:q=>q==='.seeSeries'?more:null},more}
+     return Array.from(body.matchAll(/<button [^>]*data-(study|edition)="([^"]+)"[^>]*>/g),([tag,field,id])=>{
+      const size=tag.match(/data-size="([^"]+)"/)?.[1]
+      return {dataset:{[field]:id,size},hidden:true,closest:()=>article,parentElement:{querySelector:q=>q==='.seeSeries'?more:null},more}
+     })
     }
-    items.push({keep,study:studyButton(),dataset:{brief:keep?'keep':'',topic,priority},parentElement,closest:()=>article,
-     cloneNode:()=>({body,study:studyButton(),practice:body.includes('id="tryPractice"')?{}:null,fish:body.includes('id="tryFish"')?{}:null,
+    items.push({keep,buttons:studyButtons(),dataset:{brief:keep?'keep':'',topic,priority},parentElement,closest:()=>article,
+     cloneNode:()=>({body,buttons:studyButtons(),practice:body.includes('id="tryPractice"')?{}:null,fish:body.includes('id="tryFish"')?{}:null,
       mint:body.includes('id="tryMint"')?{querySelector:()=>({})}:null})})
    }
   }
@@ -113,7 +112,7 @@ function launch({release=current,local=storage(),session=storage(),ready=true,ha
   if(selector==='article+article li[data-brief="keep"]')return articles.slice(1).flatMap(a=>a.items.filter(i=>i.keep))
   if(selector==='button[data-study]'||selector==='button[data-edition]'){
    const field=selector==='button[data-study]'?'study':'edition'
-   return list.children.flatMap(a=>a.items||a.children.flatMap(g=>g.children||[])).map(i=>i.study).filter(b=>b?.dataset[field])
+   return list.children.flatMap(a=>a.items||a.children.flatMap(g=>g.children||[])).flatMap(i=>i.buttons||[]).filter(b=>b.dataset[field])
   }
   return []
  }
@@ -496,7 +495,7 @@ test('missed artwork opens just the available new works, without selecting or ma
  const articles=articleTree('2026122016'),local=storage()
  local.setItem(key,'2026122013')
  const {context,nodes,document,popup}=launch({articles,local,ready:false})
- const ids=articles.flatMap(a=>a.items.map(i=>i.study?.dataset.study).filter(Boolean))
+ const ids=articles.flatMap(a=>a.items.flatMap(i=>i.buttons).map(b=>b.dataset.study).filter(Boolean))
  assert.equal(ids.length,4)
  const opened=[]
  context.openShelf=(...args)=>opened.push(args)
@@ -528,7 +527,7 @@ test('missed artwork opens just the available new works, without selecting or ma
 test('the size-search release lists all unread designs once without displacing the main controls',()=>{
  const articles=articleTree('2026122037')
  const {context,nodes,document,popup,window}=launch({articles,ready:false})
- const ids=articles.flatMap(a=>a.items.map(i=>i.study?.dataset.study).filter(Boolean))
+ const ids=articles.flatMap(a=>a.items.flatMap(i=>i.buttons).map(b=>b.dataset.study).filter(Boolean))
  context.chartThumbnail=(a,b)=>b.name
  context.studyBoard=a=>a?.boards[0]
  context.studyButton=()=>{}
@@ -542,7 +541,7 @@ test('the size-search release lists all unread designs once without displacing t
  assert.ok(file.startsWith('图纸/'))
  assert.equal(fs.readFileSync(path.join(__dirname,'../docs',file)).subarray(0,5).toString('ascii'),'%PDF-')
  assert.ok(html.includes('id="shelfPrint" href="'+file+'" download hidden'))
- assert.equal(items.filter(i=>i.study).length,1)
+ assert.equal(items.filter(i=>i.buttons.length).length,1)
  assert.ok(items.some(i=>i.body.includes('长行和长列')))
  const link=digest.children.find(c=>c.className==='recentArt')
  assert.deepEqual(link.children,[...ids.slice(0,3),'查看本次新增的 '+ids.length+' 幅'])
@@ -618,6 +617,26 @@ test('the portrait notice opens Frodo’s full chart, independently of the range
  assert.equal(editions.length,2)
  assert.deepEqual(editions[0].onclick(),['lotr-23-frodo','160x200'])
  assert.deepEqual(editions[1].onclick(),['lotr-01-aragorn','160x200'])
+ assert.equal(nodes.releaseList.querySelectorAll('button[data-study]').length,0)
+})
+
+test('the two redrawn ranger charts open separately and share a link to the painting',()=>{
+ const articles=articleTree('2026122501'),local=storage()
+ local.setItem(key,'2026122301')
+ const {context,nodes,document}=launch({articles,local,ready:false})
+ const hero=require('../docs/作品/指环王-01-阿拉贡.bead.json')
+ context.catalog.set(hero.id+'@'+hero.revision,hero)
+ context.sizeID=b=>b.w+'x'+b.h
+ context.studyButton=(button,art,board)=>button.onclick=()=>board
+ context.viewPrint=art=>art
+ context.ready=true;context.ART={};document.other=false;document.fire('close')
+ const editions=nodes.releaseList.querySelectorAll('button[data-edition]')
+ assert.equal(editions.length,2)
+ const [small,medium]=editions
+ assert.equal(small.onclick(),hero.boards[1])
+ assert.equal(medium.onclick(),hero.boards[0])
+ assert.equal(small.more,medium.more)
+ assert.equal(medium.more.onclick(),hero)
  assert.equal(nodes.releaseList.querySelectorAll('button[data-study]').length,0)
 })
 

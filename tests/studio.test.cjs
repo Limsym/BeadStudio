@@ -161,7 +161,7 @@ test('every Middle-earth illustration offers the smallest available guided chart
   }
  }
 })
-test('the new portrait, original illustration and pocket study restore their own frames',()=>{
+test('each of the three ranger charts restores its own frame',()=>{
  const run=studio()
  run(`
   loading=false;pixel=true;ui=updateWorkbench
@@ -170,12 +170,12 @@ test('the new portrait, original illustration and pocket study restore their own
   function chooseSize(i){$('library').click();$('catalog').children[1].children[i].click();paint()}
   chooseSize(1)
  `)
- assert.ok(run('!$("shelf").open&&key==="16x16"&&total===256&&z===1&&guide&&recipe.length===7'))
- assert.ok(run('inRun(focus,51)&&$("title").textContent==="长发与轮廓"'))
+ assert.ok(run('!$("shelf").open&&key==="16x16"&&total===256&&z===1&&guide&&recipe.length===11'))
+ assert.ok(run('focus.join()==="14,254"&&$("title").textContent==="竖拼银剑"'))
  run('placeTarget();paint();locate();paint();const studyMark=pack(),studyFrame=focus.join();chooseSize(2)')
- assert.ok(run('key==="48x60"&&filled[1]===0&&recipe.length===13&&inRun(focus,2119)&&z===1'))
+ assert.ok(run('key==="48x60"&&filled[1]===0&&recipe.length===22&&inRun(focus,44)&&z===1'))
  run('placeTarget();paint();const printMark=pack(),printFrame=focus.join();chooseSize(1)')
- assert.ok(run('pack()===studyMark&&focus.join()===studyFrame&&recipe.length===7'))
+ assert.ok(run('pack()===studyMark&&focus.join()===studyFrame&&recipe.length===11'))
  run('chooseSize(0)')
  assert.ok(run('key==="160x200"&&total===32000&&recipe.length===43&&z===1&&verticalRun(focus)&&runCount(focus)===75'))
  run('const blade=focus.join();locate();paint()')
@@ -183,7 +183,7 @@ test('the new portrait, original illustration and pocket study restore their own
  run('previousSpot();paint();placeTarget();paint();const fineMark=pack(),fineFrame=focus.join()')
  assert.ok(run('filled[1]===75&&m[35*w+144]&&m[109*w+144]'))
  run('chooseSize(2)')
- assert.ok(run('pack()===printMark&&focus.join()===printFrame&&recipe.length===13'))
+ assert.ok(run('pack()===printMark&&focus.join()===printFrame&&recipe.length===22'))
  run('chooseSize(0)')
  assert.ok(run('pack()===fineMark&&focus.join()===fineFrame&&recipe.length===43'))
  run('selectWork(prior)')
@@ -440,15 +440,15 @@ test('a square study shows its portrait reference uncropped and without distorti
  `)
  assert.ok(run('Math.abs(rect[2]/rect[3]-1122/1402)<1e-9&&Math.abs(rect[3]-h*scale)<1e-9&&rect[0]>L'))
 })
-test('a finger can finish the illustrated cloak at full view without a tap-to-zoom detour',()=>{
+test('a finger can finish the illustrated sword at full view without a tap-to-zoom detour',()=>{
  const run=studio()
  run(`loading=false;pixel=true;ui=updateWorkbench;boardInput='touch'
   const hero=${JSON.stringify(ranger)}
   openGuided(hero,hero.boards[0]);paint()
  `)
- assert.ok(run('scale<10&&$("lesson").textContent.includes("点「拼 13 颗」")'))
+ assert.ok(run('scale<10&&$("lesson").textContent.includes("点「拼 60 颗」")'))
  run('$("place").click();paint()')
- assert.ok(run('z===1&&filled[1]===13'))
+ assert.ok(run('z===1&&filled[1]===60&&m[44]&&m[59*w+44]'))
  run('boardInput="mouse";updateLesson()')
  assert.doesNotMatch(run('$("lesson").textContent'),/轻点画面/)
 })
@@ -513,8 +513,13 @@ test('the Rivendell waterfall takes two full drops and the ranger’s blade stay
  assert.ok(run('P[sel][0]==="F"&&focus.join()==="99,147"&&tour.next.join()==="100,148"'))
  run('locate();paint();previousSpot();paint();placeTarget();paint()')
  assert.ok(run('focus.join()==="100,148"&&m[99]&&m[147]&&!m[100]&&!m[148]'))
- run('openGuided(hero,studyBoard(hero));paint();for(let i=0;i<4;i++){bulk(false);paint()}')
- assert.ok(run('P[sel][0]==="H"&&verticalRun(focus)&&runCount(focus)===11'))
+ for(const i of [0,1]){
+  run('openGuided(hero,hero.boards['+i+']);paint()')
+  assert.ok(run('P[sel][0]==="01"&&verticalRun(focus)&&runCount(focus)===h&&focus[0]>w*.85'))
+  const column=run('focus[0]')
+  run('placeTarget();paint()')
+  assert.ok(run('filled[1]===h&&z===1&&historyBack.at(-1).ids.every(i=>i%w==='+column+')'))
+ }
 })
 test('both versions of Éowyn start on the long gold edge of the nose guard',()=>{
  const run=studio(),art=chartOnly(middleEarth.find(f=>f.includes('指环王-15-')))
@@ -4492,7 +4497,8 @@ test('older backups restore the two original sizes without changing the new char
  run(`
   loading=false;pixel=true;ui=updateWorkbench
   const hero=catalog.get('lotr-01-aragorn@1')
-  const old={...hero,defaultSize:0,boards:hero.boards.slice(0,2),palette:hero.palette.slice(0,13)}
+  const legacyCharts=hero.boards.slice(0,2).map(({w,h,name,retouchedFrom})=>({w,h,name,layers:[retouchedFrom]}))
+  const old={...hero,defaultSize:0,boards:legacyCharts,palette:hero.palette.slice(0,13),lessons:[['游侠','从披风起笔','D']]}
   openGuided(old,old.boards[1]);paint();placeTarget();paint()
   const earlier=pack(),backup=JSON.stringify(portableData(old))
   placeTarget();paint()
@@ -4607,7 +4613,7 @@ test('a single-layer retouch accepts only the recorded earlier grid and keeps ev
  assert.ok(run('portableData(ART).art.boards[2].layers[0]===fine.layers[0]'))
 })
 
-test('landscape and whale retouches restore only the recorded chart, including placed and off-colour beads',()=>{
+test('ranger, landscape and whale retouches restore only the recorded chart, including placed and off-colour beads',()=>{
  const run=restoreForm()
  const check=run(`(art,prior,i,cell,c)=>{
   const project=identity(art),size=sizeID(prior.boards[i]),bits=new Uint8Array(prior.boards[i].w*prior.boards[i].h)
@@ -4621,8 +4627,8 @@ test('landscape and whale retouches restore only the recorded chart, including p
   load(i,plan.entry.boards[size])
   return wrong.get(cell)===c&&m[cell+1]&&pack()===saved.placed&&valid(snapshot())
  }`)
- const landscapes=['02','04','06','08','10','12','14','16','18','20','22','24']
- const files=landscapes.map(n=>middleEarth.find(f=>f.includes('指环王-'+n+'-')))
+ const works=['01','02','04','06','08','10','12','14','16','18','20','22','24']
+ const files=works.map(n=>middleEarth.find(f=>f.includes('指环王-'+n+'-')))
  for(const file of [...files,abyssalFile]){
   const art=chartOnly(file),prior=structuredClone(art)
   const changed=[]
