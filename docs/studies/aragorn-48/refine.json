@@ -1,0 +1,45 @@
+{
+  "edition": "ranger48-v2",
+  "pieces": [
+    {
+      "id": "B",
+      "style": "经典 RPG 肖像",
+      "note": "首轮选中的主稿。注意下唇右端和胡尖相连的两颗亮色。",
+      "first": 16,
+      "actions": 1069,
+      "singles": 461,
+      "half": "AAAAAIBOAAAAAIBOAAAAH4BOAADwf4hOAAC+4YFKAICf/YBKAOBHe4dOAODjZ4dOAPD+UI5OIHB4fpxOUDg8/5hOILw+/rBOAL6v/7lKANLf//tOADvP//dOgNnv//dOiPz3/89MwPbz/89OYBv7/59OMIb+359KWM5+fT5H+Mf+/++/XGP+/X9HQOP/3/9KpOP//+9O8OD//+/OKOD//+/MFNjpO8/O/u5OcYbO//cPrInO1/Md/pnO0JENMLlO/Foh/PNO/kyF/vBGe04T/NlELy8X+P9Et6f/QPbE3jf+D//A/xP8/53M/wn484LMfgHw74DMPwDAb4DMPwCYJ4BMBwA85oFOAQD80YFSAIDpGYF9BwDIh4FSAQAXQ4BOAMBh8oBKQHDA2oFOAB7wz4JOwADwv4VOcgP4/4NODwP4RodPhwH8dI9PwQFkeJ5P4AFiML5P/AFwALxP/wDwALxO/wD4APhO",
+      "caption": "B · 改前"
+    },
+    {
+      "id": "B2",
+      "caption": "B2 · 改后",
+      "style": "经典 RPG 肖像",
+      "note": "改动 23 格。缩短下唇右侧的亮边，收回胡尖的暖色。保留眼神、唇缝和剑光。",
+      "first": 16,
+      "actions": 1067,
+      "singles": 460,
+      "half": "AAAAAIBOAAAAAIBOAAAAH4BOAADwf4hOAAC+4YFKAICfAYBKAOBHG4ROAODjAYBOAPB+EIBOIHAYfIxOUDgE/5BOILwO/qBOAL6v/6lKANLf/8tOADvP/9dOgNnv/+dOiPz3/89MwPbz/89OYDv7/59OMJ7+359KWM5+fT5H+Mf+/++/XGP+/X9HwOP/3/9K5OP//+9O8OD//+/OKOD//+/MFNj/O8/O+u5+cYbO8fe/r4nO1/Od/5nO0JENP7lO/Foh/vFO/kwFftBGe04T/shELy8X/OxEt6f/EPfE3jf+x//A/xP8/53M/wn4/4LMfgHw/4DMPwDAf4DMPwCYP4BMBwA85oFOAQD80YFSAIDpGYF9BwDIh4FSAQAXQ4BOAMBh8oBKQHDA+oFOAB7w/4JOwADw/4VOcgP4/4NODwP4xodPhwH89I9PwQFk+J9P4AFisL9P/AFwEL9P/wDwIL9O/wD4IP5O"
+    },
+    {
+      "id": "A",
+      "style": "写实像素",
+      "note": "首轮写实稿。下巴的橙色反光聚成了一个圆点。",
+      "first": 14,
+      "actions": 1302,
+      "singles": 696,
+      "half": "AADgEABCAABw+QFCAABw5w9CAADOrw9CAAAT+x9CAID9/x9SAODc/h1CAHDv/z5CAPi2fyxCAHzLf39CAF70H3xCAPb8B3hSAJn+AzhSAO79A/BSgP/+D3A4gP/+B7D/wP/+D7A4wO/+D6BSwHb/D79SYH//ny9CwO8/vsxCwPf/e8VC8P///+BC4P///eFC8P/9/+FC+P/8//MCuHv9//ECyPz8v3kC6P///3sC+P3+/38SfP79/38CvP///38Cnv/7/3UC/v/3f/QC//8H/78Cv/8P/r8CnP8f/HcS9+N/fDsCf8D/+AkCH4D/+QECAQD+/wACAAAY+gBCAABwfABCAADgPwBCAADGTwBCAOCxEwBCAPhAQABSwAeIsABCyAAc4QFCJOAn+QNCEPhA+QdCCD6g/AdigB8w/g9iwA/4/h9i4AN4/B9i8AF8iB9i/AH8sD9i/wD++H9ifwD+cX9ifwD/8f8i",
+      "caption": "A · 改前"
+    },
+    {
+      "id": "A2",
+      "caption": "A2 · 改后",
+      "style": "写实像素",
+      "note": "改动 40 格。拆掉下巴中央的圆形高光，收短胡须受光的部分。保留原来的侧光。",
+      "first": 14,
+      "actions": 1292,
+      "singles": 686,
+      "half": "AADgEABCAABw+QFCAABw5w9CAADOrw9CAAAT+x9CAID9/x9SAODc/h1CAHDv/z5CAPi3fyxCAPzLf39CAH70H3xCAPb8B3hSAJn+AzhSAO79A/BSgP/+D3A4gP/+B7D/wP/+D7A4wO/+D6BSwHb/D79SYH//ny9CwO8/vsxCwPf/e8VC8P///+BC4P///eFC8P/9/+FC+P/8//MCuHv9//ECyPz8v3kC6P///3sC+P3+/38SfP79/38CvP///38Cnv/7/3cC/v/3f/YC//8H/7cCv/8P/rcCnP8f/HMS9+N//DkCf8D/+AwCH4D/MQICAQD+PwACAAAY+gBCAABwfABCAADgPwBCAADGTwBCAOCxEwBCAPhAQABSwAeIsABCyAAc4QFCJOAn+QNCEPhA+QdCCD6g/AdigB8w/g9iwA/4/h9i4AN4/B9i8AF82B9i/AH88D9i/wD++H9ifwD+cX9ifwD/8f8i"
+    }
+  ]
+}

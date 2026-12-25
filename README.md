@@ -22,7 +22,7 @@
 
 [多出来的格子，值得画什么？](PIXEL-ART.md) 从《薄荷糖》和三幅小像谈起，记录同一人物在不同尺寸下的取舍。可以拿[这张工作页](studies/REVIEW.md)试画下一幅。
 
-第一轮试画是[阿拉贡《北境游侠》四稿对照](https://limsym.github.io/BeadStudio/studies/aragorn-48/)。四幅都是 48 × 60 格，可以对照原格、圆豆和拼到一半的样子。[试拼记录](作品设计/案例研究/002-北境游侠.md)保留了每稿的画法与疑问。试稿可以单独导入，正式图纸和进度保持原样。
+第一轮试画是[阿拉贡《北境游侠》四稿对照](https://limsym.github.io/BeadStudio/studies/aragorn-48/v1.html)。首轮选中 B，现可[对照下颌改前与改后](https://limsym.github.io/BeadStudio/studies/aragorn-48/)。四幅都是 48 × 60 格，可以对照原格、圆豆和拼到一半的样子。[试拼记录](作品设计/案例研究/002-北境游侠.md)保留了每稿的画法与疑问。试稿可以单独导入，正式图纸和进度保持原样。
 
 ## 指环王 · 中洲行旅
 
