@@ -6691,6 +6691,10 @@ test('whale numbers match the colour list, preview and printable key without ren
  assert.equal(run('$("colors").children.map(b=>b.children[1].textContent).join()'),'01,02,03,04,05,06,07,08,09,10,11,12')
  assert.ok(run('$("hint").textContent.startsWith("01 深靛")&&$("colors").firstChild.title.includes("色号 06")'))
  assert.equal(run('$("all").textContent'),'整幅步骤图')
+ run('$("colors").children[2].click();paint()')
+ assert.match(run('$("focusLayer").title'),/推荐还差第 1 步 01 深靛/)
+ assert.match(run('$("lesson").textContent'),/点色卡 01 深靛/)
+ run('$("colors").children[0].click();paint()')
  const labels=run(`(()=>{
   const create=document.createElement,labels=[]
   document.createElement=name=>{

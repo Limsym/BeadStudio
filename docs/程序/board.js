@@ -765,7 +765,7 @@ function ui(){
    else delete text.dataset.subject
   }else if(recipe){
    const text=e.querySelector('div')
-   if(ahead&&s===st)text.dataset.subject='推荐还差第 '+(plan.next+1)+' 步 '+P[recipe[plan.next].color][0]+' '+P[recipe[plan.next].color][1]
+   if(ahead&&s===st)text.dataset.subject='推荐还差第 '+(plan.next+1)+' 步 '+chartCode(recipe[plan.next].color)+' '+P[recipe[plan.next].color][1]
    else delete text.dataset.subject
   }
   e.querySelector('small').textContent=fmt(filled[s])+' / '+fmt(steps[s])
@@ -793,7 +793,7 @@ function ui(){
   layer.querySelector('i').hidden=step>=0
  }
  $('focusLayer').title='第 '+st+' 层 · '+fmt(filled[st])+' / '+fmt(steps[st])+' 颗'+
-  (ahead?' · 推荐还差第 '+(plan.next+1)+' 步 '+P[recipe[plan.next].color][0]+' '+P[recipe[plan.next].color][1]:'')
+  (ahead?' · 推荐还差第 '+(plan.next+1)+' 步 '+chartCode(recipe[plan.next].color)+' '+P[recipe[plan.next].color][1]:'')
  $('focusColor').textContent=remaining?color+' · 余 '+fmt(counts[st][sel]):'本层完成 ✓'
  $('focusColor').style.setProperty('--swatch',css[sel])
  updateLesson(remaining,color)
