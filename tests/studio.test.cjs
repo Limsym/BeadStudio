@@ -5106,6 +5106,70 @@ test('retouched landscape gallery images use the same grid as the published char
 })
 
 const abyssalFile='作品/DeepSeek-向深处见微光.bead.json'
+test('the 32-cell whale starts at the head, stays near the last stroke on colour changes and fills the background last',()=>{
+ const run=studio(1,true)
+ run('a=>{loading=false;pixel=true;ui=updateWorkbench;openGuided(a,a.boards.find(b=>b.w===32));paint()}')(chartOnly(abyssalFile))
+ assert.ok(run('key==="32x32"&&focus.join()==="353,641"&&runCount(focus)===10'))
+ const summary=run(`(()=>{
+  const centre=([i,j])=>[(i%w+j%w)/2,(Math.floor(i/w)+Math.floor(j/w))/2]
+  const changes=[],codes=[]
+  let last=null,strokes=0,whale=0
+  while(filled[1]<total&&strokes++<total){
+   if(z!==1||!focus)throw Error('Missing full-view guide')
+   const point=centre(focus)
+   if(counts[1][sel]===nums[1][sel]){
+    if(last)changes.push(Math.hypot(point[0]-last[0],point[1]-last[1]))
+    if(P[sel][0]==='C')whale=filled[1]
+    codes.push(chartCode(sel)+'='+P[sel][0])
+   }
+   last=point
+   const next=tour.only?null:tour.next.join(),n=filled[1]+runCount(focus)
+   placeTarget();paint()
+   if(filled[1]!==n||next&&next!==focus?.join())throw Error('Preview or bead count changed')
+  }
+  return {codes:codes.join(),strokes,whale,max:Math.max(...changes),done:m.every(Boolean)&&valid(snapshot())}
+ })()`)
+ assert.equal(summary.codes,'01=06,02=07,03=08,04=09,05=10,06=11,07=12,08=13,09=14,10=15,11=16,12=C')
+ assert.equal(summary.whale,377)
+ assert.ok(summary.done&&summary.strokes<=197&&summary.max<=5)
+})
+test('whale numbers match the colour list, preview and printable key without renumbering the shared palette',()=>{
+ const run=studio(),art=chartOnly(abyssalFile),palette=structuredClone(art.palette)
+ const board=art.boards.find(b=>b.w===32)
+ run('a=>{loading=false;pixel=true;ui=updateWorkbench;selectWork(a,"32x32");locate();paint()}')(art)
+ assert.equal(run('$("colors").children.map(b=>b.children[1].textContent).join()'),'01,02,03,04,05,06,07,08,09,10,11,12')
+ assert.ok(run('$("hint").textContent.startsWith("01 深靛")&&$("colors").firstChild.title.includes("色号 06")'))
+ assert.equal(run('$("all").textContent'),'整幅步骤图')
+ const labels=run(`(()=>{
+  const create=document.createElement,labels=[]
+  document.createElement=name=>{
+   const node=create(name)
+   if(name==='canvas')node.getContext('2d').fillText=(t,x,y,limit)=>labels.push({t,y,limit})
+   return node
+  }
+  chart(0)
+  document.createElement=create
+  return labels
+ })()`)
+ const byCode=new Map(board.route.map(([code],i)=>[code,String(i+1).padStart(2,'0')]))
+ const grid=Array.from(Buffer.from(board.layers[0],'base64'),i=>byCode.get(palette[i][0]))
+ assert.deepEqual(Array.from(labels).filter(v=>v.limit===22).map(v=>v.t),grid)
+ const legend=Array.from(labels).filter(v=>v.y>32*26+222+55).map(v=>v.t)
+ assert.deepEqual(legend,board.route.flatMap(([code])=>{
+  const number=byCode.get(code),name=palette.find(c=>c[0]===code)[1]
+  return [number,name+' · 色号 '+code,'× '+grid.filter(c=>c===number).length]
+ }))
+ for(const [i,other] of art.boards.entries()){
+  if(other===board)continue
+  run('load('+i+');paint()')
+  assert.ok(run('!stepNumbers&&P.every(([code],c)=>chartCode(c)===code)'))
+  assert.equal(run('$("all").textContent'),'整幅色号图')
+ }
+ assert.deepEqual(art.palette,palette)
+ board.route.pop()
+ run('load('+art.boards.indexOf(board)+');paint()')
+ assert.ok(run('!recipe&&!stepNumbers&&P.every(([code],c)=>chartCode(c)===code)'))
+})
 test('Abyssal Light is a native, palette-exact DeepSeek bead work with synchronized artwork and preview',()=>{
  const rawBytes=fs.readFileSync(path.join(__dirname,'../docs/',abyssalFile))
  assert.ok(rawBytes.length<16000000)

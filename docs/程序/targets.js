@@ -573,7 +573,7 @@ function updateStart(remaining,color){
  if(!place.hidden){
   const count=focus?runCount(focus):0
   place.textContent=count?'拼 '+count+' 颗':'拼这段'
-  place.title=count?'拼好'+(spotlight?'黄框':'绿框')+'中的 '+count+' 颗 '+P[sel][0]+' (D)':'按 N 定位后再拼这段'
+  place.title=count?'拼好'+(spotlight?'黄框':'绿框')+'中的 '+count+' 颗 '+chartCode(sel)+' (D)':'按 N 定位后再拼这段'
   place.setAttribute('aria-label',place.title)
  }
  if(!remaining){
@@ -590,7 +590,7 @@ function updateStart(remaining,color){
   const label=plan?.only?'定位此处':plan?.wrap?'回到首处':tool===2?'定位下一块':place.hidden?'定位下一处':'下一处'
   const stop=plan?.next||(outsideTarget&&closestTarget(scaleAt(locateScale())))
   // Leave the arrow visible on narrow toolbars, even with three-letter codes.
-  const code=!place.hidden&&plan?.wrap?'':' '+P[sel][0]
+  const code=!place.hidden&&plan?.wrap?'':' '+chartCode(sel)
   text.textContent=label+code
   direction.textContent=plan?.arrow||(stop?directionTo(stop):'◎')
   const target=stop?'第 '+(Math.floor(stop[0]/w)+1)+' 行，第 '+(stop[0]%w+1)+' 列':
