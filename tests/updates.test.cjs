@@ -434,6 +434,12 @@ test('Seaside explains the optional projection and how to follow the guide in fu
  assert.match(help,/横排.*竖排.*全图 1×.*<kbd>D<\/kbd>.*<kbd>N<\/kbd>/)
 })
 
+test('the Seaside concise follow-up explains blanks, hidden colours and restored progress',()=>{
+ const help=releases.find(([,id])=>id==='2026122405')[2]
+ assert.match(help,/留白[\s\S]*第几层[\s\S]*手机[\s\S]*蓝图/)
+ assert.match(help,/颜色或绿框位置被后层盖住[\s\S]*改选[\s\S]*进度和错色仍保留/)
+})
+
 test('the five-minute pattern can start from the summary or the log once the artwork is available',async()=>{
  const articles=articleTree('2026122011')
  for(const hash of ['','#updates']){

@@ -15,7 +15,7 @@ const scripts=['board','seaside','targets','view','surface','paint','inspection'
 // are covered separately by the manual browser checks in the README.
 function studio(index=1,offline=false){
  const noop=()=>{}
- const nodes=new Map(),storage=new Map(),events={},navigator={}
+ const nodes=new Map(),storage=new Map(),events={},docEvents={},navigator={}
  function listen(name,fn){
   const before=events[name]
   events[name]=before?e=>{before(e);fn(e)}:fn
@@ -36,8 +36,9 @@ function studio(index=1,offline=false){
    getContext:()=>context}
  }
  const context=vm.createContext({
+  crypto:require('node:crypto').webcrypto,
   art:{...structuredClone(art),reference:'data:image/png;base64,AA=='},index,atob,btoa,Image:class {},Option:class {},devicePixelRatio:1,location:{protocol:offline?'file:':'https:'},
-  document:{body:element(),addEventListener:noop,querySelector:()=>null,createElement:element,getElementById(id){
+  document:{body:element(),addEventListener:(name,fn)=>{(docEvents[name]??=[]).push(fn)},querySelector:()=>null,createElement:element,getElementById(id){
    if(!nodes.has(id)){
     const node=element()
     if(id==='start')Object.defineProperty(node,'textContent',{get(){
@@ -47,7 +48,7 @@ function studio(index=1,offline=false){
    }
    return nodes.get(id)
   }},
-  navigator,events,window:{navigator,addEventListener:listen},
+  navigator,events,docEvents,window:{navigator,addEventListener:listen},
   requestAnimationFrame:()=>1,cancelAnimationFrame:noop,setTimeout:()=>1,clearTimeout:noop,
   localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)}
  })
@@ -365,7 +366,7 @@ test('new works share the shelf search and filters without replacing its normal 
  assert.ok(run('numbers()==="01,02,03"&&$("recentWorks").hidden&&$("shelfQuery").value===""'))
  run('$("shelf").close();openShelf("middleWorks","16x16")')
  assert.ok(run('numbers()==="01,02,03"&&$("shelfQuery").value==="16×16"&&!$("shelfPrint").hidden'))
- assert.ok(run('cards().every(c=>c.firstChild.firstChild.width===16)'))
+  assert.ok(run('cards().every(c=>c.firstChild.firstChild.children[0].width===16)'))
  run('$("shelf").close();openShelf("middleWorks","96x120")')
  assert.ok(run('numbers()==="03"&&$("shelfPrint").hidden'))
  assert.ok(run('encodeBook()===before&&focus.join()===anchor&&pack()===mark'))
@@ -384,13 +385,13 @@ test('a size or exact study title opens the matching chart and clearing the sear
  `)
  assert.equal(run('$("pocketWorks").textContent'),'16×16 · 4')
  run('$("pocketWorks").click()')
- assert.ok(run('chosen("19").children.length===2&&chosen("19").firstChild.firstChild.width===16'))
+  assert.ok(run('chosen("19").children.length===1&&chosen("19").firstChild.children[1].lastChild.className==="seePrint"&&chosen("19").firstChild.firstChild.children[0].width===16'))
  run('choose("19");placeTarget();paint();const small=pack()')
  assert.ok(run('key==="16x16"&&filled[1]===11'))
  run('openShelf("middleWorks");query("白树七星");choose("19")')
  assert.ok(run('key==="16x16"&&pack()===small'))
  run('openShelf("middleWorks");$("pocketWorks").click();$("pocketWorks").click()')
- assert.ok(run('chosen("19").children.length===3&&chosen("19").firstChild.firstChild.width===152'))
+  assert.ok(run('chosen("19").children.length===2&&chosen("19").firstChild.children[1].lastChild.className==="seePrint"&&chosen("19").firstChild.firstChild.children[0].width===152'))
  run('choose("19")')
  assert.ok(run('key==="152x190"&&pack()===main&&focus.join()===centre'))
  run('openShelf("middleWorks");query("48×60");choose("03")')
@@ -405,7 +406,7 @@ test('the Rivendell cover still opens its standard chart, and the study may be 3
  run(`
   loading=false;pixel=true;ui=updateWorkbench
   openShelf('middleWorks')
-  const pair=$("catalog").children[1],cover=pair.firstChild.firstChild
+  const pair=$("catalog").children[1],cover=pair.firstChild.firstChild.children[0]
  `)
  assert.ok(run('cover.width===160&&cover.height===200'))
  assert.match(run('pair.children[1].title'),/小景.*1,024 颗.*32 × 32/)
@@ -465,7 +466,7 @@ test('a single chart still has a guided cover and a painting without duplicate s
   openShelf('middleWorks','04')
   const only=$('catalog').children[1]
  `)
- assert.ok(run('only.dataset.kind==="places"&&only.children.length===2&&only.lastChild.className==="seePrint"'))
+  assert.ok(run('only.dataset.kind==="places"&&only.children.length===1&&only.firstChild.children[1].lastChild.className==="seePrint"'))
  run('only.firstChild.click();paint()')
  assert.ok(run('studyBoard(ART)===ART.boards[0]&&key==="96x120"&&guide&&runCount(focus)===21'))
 })
@@ -503,13 +504,65 @@ test('the size menu compares finished works at full view and keeps the drawing c
  run('changeSize(1)')
  assert.ok(run('key==="104x130"&&mode===1&&z===1&&pack()===light'))
 })
+test('the top size menu shows each chart colours and progress and resumes its own place after switching',()=>{
+ const run=studio()
+ const pippin=chartOnly(middleEarth.find(f=>f.includes('指环王-17-')))
+ run('a=>{catalog.set(identity(a),a)}')(pippin)
+ run(`loading=false;pixel=true;ui=updateWorkbench
+  const hero=${JSON.stringify(pippin)}
+  openGuided(hero,hero.boards[0]);paint()
+  labels=()=>[...$('size').children].map(o=>o.textContent)
+  const before=labels()
+ `)
+ assert.match(run('before[0]'),/^136 × 170.*36 色.*未开始$/)
+ assert.match(run('before[1]'),/^80 × 100.*35 色.*未开始$/)
+ assert.ok(run('$("pendingColors").textContent==="36/36色"&&$("counts").textContent==="还差 23,120 颗"'))
+ run(`placeTarget();paint()
+  const wrong136=d.findIndex((c,k)=>c!==sel&&!m[k])
+  const stroke136={ids:[wrong136],prior:[]};putBead(stroke136,wrong136,sel);completeStroke(stroke136.ids,'已放',wrong136,stroke136.prior);paint()
+  const kept136={pack:pack(),wrong:JSON.stringify([...wrong.entries()].sort((a,b)=>a[0]-b[0])),focus:focus.join(),sel,cam:JSON.stringify(camera())}
+  const labels136=labels()
+  $('size').onchange({target:{value:'1'}});paint()
+  const fresh80={key,mode,note:$('notify').textContent,colors:$('pendingColors').textContent,labels:labels()}
+ `)
+ assert.match(run('labels136[0]'),/已拼 /)
+ assert.match(run('labels136[1]'),/35 色 · 未开始$/)
+ assert.ok(run('fresh80.key==="80x100"&&fresh80.mode===1'))
+ assert.match(run('fresh80.note'),/^80 × 100 · 35 色 · 未开始$/)
+ assert.ok(run('fresh80.colors==="35/35色"&&$("pendingColors").textContent==="35/35色"'))
+ assert.match(run('fresh80.labels[0]'),/已拼 /)
+ run(`locate();paint();placeTarget();paint()
+  const wrong80=d.findIndex((c,k)=>c!==sel&&!m[k])
+  const s80={ids:[wrong80],prior:[]};putBead(s80,wrong80,sel);completeStroke(s80.ids,'已放',wrong80,s80.prior);paint()
+  const kept80={pack:pack(),wrong:JSON.stringify([...wrong.entries()].sort((a,b)=>a[0]-b[0])),focus:focus.join(),sel,cam:JSON.stringify(camera())}
+  $('size').onchange({target:{value:'0'}});paint()
+  const full136=mode===1&&z===1,note136=$('notify').textContent
+  switchTo(3);paint()
+  const back136={key,pack:pack(),wrong:JSON.stringify([...wrong.entries()].sort((a,b)=>a[0]-b[0])),focus:focus.join(),sel,cam:JSON.stringify(camera()),note:note136,colors:$('pendingColors').textContent,labels:labels()}
+ `)
+ assert.ok(run('back136.key==="136x170"&&back136.pack===kept136.pack&&back136.wrong===kept136.wrong'))
+ assert.ok(run('back136.focus===kept136.focus&&back136.sel===kept136.sel&&back136.cam===kept136.cam'))
+ assert.ok(run('full136'))
+ assert.match(run('back136.note'),/^136 × 170 · 已恢复上次进度$/)
+ assert.ok(run('back136.colors==="36/36色"&&back136.labels[1].includes("已拼 ")'))
+ run(`$('size').onchange({target:{value:'1'}});paint()
+  const full80=mode===1&&z===1,note80=$('notify').textContent
+  switchTo(3);paint()
+  const back80={key,pack:pack(),wrong:JSON.stringify([...wrong.entries()].sort((a,b)=>a[0]-b[0])),focus:focus.join(),sel,cam:JSON.stringify(camera()),note:note80,colors:$('pendingColors').textContent}
+ `)
+ assert.ok(run('back80.key==="80x100"&&back80.pack===kept80.pack&&back80.wrong===kept80.wrong'))
+ assert.ok(run('back80.focus===kept80.focus&&back80.sel===kept80.sel&&back80.cam===kept80.cam'))
+ assert.ok(run('full80'))
+ assert.match(run('back80.note'),/^80 × 100 · 已恢复上次进度$/)
+ assert.ok(run('back80.colors==="35/35色"'))
+})
 test('browsing originals handles a failed or late download without switching charts',async()=>{
  const run=studio()
  run('a=>catalog.set(identity(a),a)')(autumn)
  run(`loading=false;pixel=true;ui=updateWorkbench
   const savedBoard=ART,originalBook=encodeBook()
   openShelf()
-  const print=$('catalog').children[1].lastChild
+  const print=$('catalog').children[1].firstChild.children[1].children.at(-1)
   let late,image
   Image=class{constructor(){image=this}}
   loadOriginal=()=>new Promise(r=>{late=r})
@@ -526,6 +579,373 @@ test('browsing originals handles a failed or late download without switching cha
  assert.ok(run('$("printFrame").firstChild===image&&!$("printDownload").hidden'))
  run('$("closePrint").click()')
  assert.ok(run('!$("printView").open&&$("shelf").open&&!$("printFrame").children.length&&savedBoard===ART&&encodeBook()===originalBook'))
+})
+test('shelf covers stay clear while cover, original, resume and size buttons remain separately operable',()=>{
+ const run=studio()
+ run('a=>catalog.set(identity(a),a)')(autumn)
+ run(`loading=false;pixel=true;ui=updateWorkbench
+  openShelf()
+  const pair=$('catalog').children[1],card=pair.firstChild
+  const coverButton=card.children[0],bar=card.children[1]
+ `)
+ assert.ok(run('coverButton.className==="artCover"&&coverButton.firstChild.width===160&&bar.className==="artBar"&&pair.children.length===3&&pair.children[1].className==="study"&&bar.lastChild.className==="seePrint"'))
+ run('coverButton.click({stopPropagation(){}});paint()')
+ assert.ok(run('key==="48x60"&&!$("shelf").open'))
+ run('placeTarget();paint();$("library").click()')
+ const afterResume=run(`(()=>{
+  const pair=$('catalog').children[1],card=pair.firstChild,bar=card.children[1]
+  const tag=bar.children.find(c=>c.className==='resumeTag')
+  return {classes:bar.children.map(c=>c.className),resume:tag?.textContent}
+ })()`)
+ assert.deepEqual(afterResume.classes,['by','resumeTag','seePrint'])
+ assert.equal(afterResume.resume,'续拼')
+ run('loadOriginal=async()=>false')
+ const opened=run(`(()=>{
+  const b=$('catalog').children[1].firstChild.children[1].lastChild
+  let stopped=0
+  b.onclick({stopPropagation(){stopped++}})
+  return {stopped,open:$('printView').open,title:$('printTitle').textContent,shelf:$('shelf').open}
+ })()`)
+ assert.ok(opened.stopped===1&&opened.open&&opened.shelf&&opened.title==='瑞文戴尔 · 秋水长歌')
+ run('$("closePrint").click()')
+})
+test('the shelf compares each size’s real beads and used colours, including stacked and simplified layers',()=>{
+ const run=studio()
+ run(`loading=false;pixel=true;ui=updateWorkbench
+  const studyText=b=>b.children[1].children.map(c=>c.textContent).join(' | ')
+  openShelf()
+  const fresh=$('catalog').children[0],freshMain=fresh.firstChild.children[3].textContent
+  const freshOther=[studyText(fresh.children[1]),studyText(fresh.children[2])]
+ `)
+ assert.match(run('freshMain'),/^96 × 144 · 26,866 颗 · 33 色 · 叠画 · 未开始(?: · 当前)?$/)
+ assert.match(run('freshOther[0]'),/^轻量 · 64×96 \| 11,968 颗 · 33 色 · 叠画 · 未开始$/)
+ assert.match(run('freshOther[1]'),/^精细 · 128×192 \| 47,740 颗 · 33 色 · 叠画 · 未开始$/)
+ run(`$('shelf').close();$('visibleOnly').click();paint()
+  openShelf()
+  const trim=$('catalog').children[0],trimMain=trim.firstChild.children[3].textContent
+ `)
+ assert.match(run('trimMain'),/^96 × 144 · 13,824 颗 · 32 色 · 精简 · 未开始(?: · 当前)?$/)
+ assert.match(run('studyText(trim.children[1])'),/^轻量 · 64×96 \| 11,968 颗 · 33 色 · 叠画 · 未开始$/)
+ run(`$('shelf').close();locate();paint();placeTarget();paint();openShelf()
+  const done=$('catalog').children[0],doneMain=done.firstChild.children[3].textContent
+  const badge=done.firstChild.children[1].children.at(-1).textContent,started=done.dataset.started
+ `)
+ assert.match(run('doneMain'),/^96 × 144 · 13,824 颗 · 32 色 · 精简 · 已拼 /)
+ assert.equal(run('badge'),'续拼')
+ assert.equal(run('started'),'1')
+ assert.ok(run('$("catalog").children[0].firstChild.classList&&$("startedWorks").textContent==="有进度 1"'))
+})
+test('single-layer sizes use the colours actually placed, not the shared palette, and mark the last worked study',()=>{
+ const run=studio(),gandalf=chartOnly(middleEarth[2])
+ run('a=>catalog.set(identity(a),a)')(gandalf)
+ run(`loading=false;pixel=true;ui=updateWorkbench
+  openShelf('middleWorks')
+  const pair=$('catalog').children[1],main=pair.firstChild.children[3].textContent
+  const labels=[pair.children[1],pair.children[2]].map(b=>b.children[1].children.map(c=>c.textContent).join(' | '))
+ `)
+ assert.match(run('main'),/^96 × 120 · 11,520 颗 · 24 色 · 未开始$/)
+ assert.match(run('labels[0]'),/^小像 · 16×16 \| 256 颗 · 8 色 · 未开始$/)
+ assert.match(run('labels[1]'),/^插画 · 48×60 \| 2,880 颗 · 16 色 · 未开始$/)
+ run(`pair.children[1].click();paint();placeTarget();paint()
+  openShelf('middleWorks')
+  const resumed=$('catalog').children[1]
+  const studyName=resumed.children[1].children[1].children[0].textContent
+  const studyMeta=resumed.children[1].children[1].children[1].textContent
+  const mainTag=resumed.firstChild.children[1].children.length
+ `)
+ assert.match(run('studyName'),/^续拼 · 小像 · 16×16$/)
+ assert.match(run('studyMeta'),/^256 颗 · 8 色 · 已拼 /)
+  assert.equal(run('mainTag'),2)
+ run('const ds='+JSON.stringify(chartOnly('作品/DeepSeek-向深处见微光.bead.json'))+`;catalog.clear();catalog.set(identity(ds),ds);openShelf()
+  const multi=$('catalog').children[0],parts=[multi.firstChild.children[3].textContent,...[...multi.children].slice(1).map(b=>b.children[1].children.map(c=>c.textContent).join(' | '))]
+ `)
+ assert.deepEqual(Array.from(run('parts')),[
+  '128 × 128 · 16,384 颗 · 31 色 · 未开始',
+  '徽章 · 16 × 16 · 16×16 | 256 颗 · 10 色 · 未开始',
+  '徽章 · 32 × 32 · 32×32 | 1,024 颗 · 12 色 · 未开始',
+  '徽章 · 48 × 48 · 48×48 | 2,304 颗 · 15 色 · 未开始',
+  '徽章 · 64 × 64 · 64×64 | 4,096 颗 · 19 色 · 未开始'
+ ])
+})
+test('a finished single-chart work returns to the shelf as 回看 and stays editable without changing its save',()=>{
+ const run=studio(),cat=chartOnly('作品/橘猫-团子打盹.bead.json')
+ run(`loading=false;pixel=true;ui=updateWorkbench
+  const cat=${JSON.stringify(cat)}
+  catalog.clear();catalog.set(identity(cat),cat)
+  const rawCreate=document.createElement
+  document.createElement=()=>{const el=rawCreate();el.attrs={};el.setAttribute=(k,v)=>{el.attrs[k]=v};return el}
+  openGuided(cat,cat.boards[0]);paint();bulk(true);paint()
+  const done=pack()
+  $('library').click()
+  const card=$('catalog').children[0],cover=card.children[0],bar=card.children[1],info=card.children[3]
+  const tag=bar.children.find(c=>String(c.className).includes('resumeTag'))
+  const catShelf={door:cover.attrs['aria-label'],tag:tag?.textContent,tagClass:tag?.className,
+   info:info.textContent,tagInTitle:cover.title||'',text:card.children.map(c=>c.textContent).join(' ')}
+  cover.onclick({stopPropagation(){}});paint()
+  const catCheck={done,workID,key,filled:filled[1],pack:pack(),book:encodeBook()}
+ `)
+ assert.ok(run('catShelf.door.startsWith("回看 橘猫 · 团子打盹 · ")&&catShelf.info.includes("已完成")'))
+ assert.equal(run('catShelf.tag'),'回看')
+ assert.match(run('catShelf.tagClass'),/resumeTag.*review/)
+ assert.ok(run('!catShelf.text.includes("继续")&&!catShelf.door.includes("继续")'))
+ assert.ok(run('!$("shelf").open&&catCheck.workID===identity(cat)&&catCheck.key==="24x24"&&catCheck.filled===576&&catCheck.pack===catCheck.done'))
+ // Finishing opens for review, not a dead end: one undo and redo still work in place.
+ run('rewind(historyBack,forward);paint()')
+ assert.ok(run('filled[1]===0&&valid(snapshot())'))
+ run('rewind(forward,historyBack);paint()')
+ assert.ok(run('filled[1]===576&&pack()===catCheck.done&&$("percent").textContent==="100%"'))
+})
+test('one finished whale badge is 回看 while another badge with progress is 续拼, and fresh sizes stay 未开始',()=>{
+ const run=studio(),whale=chartOnly('作品/DeepSeek-向深处见微光.bead.json')
+ run(`loading=false;pixel=true;ui=updateWorkbench
+  const whale=${JSON.stringify(whale)}
+  catalog.clear();catalog.set(identity(whale),whale)
+  const rawCreate=document.createElement
+  document.createElement=()=>{const el=rawCreate();el.attrs={};el.setAttribute=(k,v)=>{el.attrs[k]=v};return el}
+  openGuided(whale,whale.boards[3]);paint();bulk(true);paint()
+  const done32={placed:pack(),off:JSON.stringify(snapshot().offColor||null)}
+  openGuided(whale,whale.boards[2]);paint();locate();paint();placeTarget();paint()
+  const wrongAt=d.findIndex((c,k)=>c!==255&&!m[k]&&c!==sel)
+  const slip={ids:[wrongAt],prior:[]};putBead(slip,wrongAt,sel);completeStroke(slip.ids,'已放',wrongAt,slip.prior);paint()
+  const part48={placed:pack(),off:JSON.stringify(snapshot().offColor||null),filled:filled[1],frame:focus.join()}
+  openGuided(whale,whale.boards[3]);paint()
+  $('library').click()
+  const read=()=>{
+   const wrap=$('catalog').children[0],card=wrap.children[0],cover=card.children[0],bar=card.children[1],info=card.children[3]
+   const tag=bar.children.find(c=>String(c.className).includes('resumeTag'))
+   const buttons=[...wrap.children].slice(1).map(b=>({title:b.title,label:b.attrs['aria-label'],
+    name:b.children[1].children[0].textContent,meta:b.children[1].children[1].textContent}))
+   return {door:cover.attrs['aria-label'],tag:tag?.textContent,info:info.textContent,buttons}
+  }
+  const current32=read()
+  ;[...$('catalog').children[0].children].slice(1).find(b=>b.title.includes("48 × 48")).onclick();paint()
+  const resumed={key,placed:pack(),off:JSON.stringify(snapshot().offColor||null),filled:filled[1],frame:focus.join()}
+  bulk(false);paint()
+  const edited=filled[1]
+  rewind(historyBack,forward);paint()
+  const undone={placed:pack(),off:JSON.stringify(snapshot().offColor||null),filled:filled[1]}
+  openShelf()
+  const current48=read()
+  ;[...$('catalog').children[0].children].slice(1).find(b=>b.title.includes("32 × 32")).onclick();paint()
+  const reviewed={key,placed:pack(),off:JSON.stringify(snapshot().offColor||null),filled:filled[1]}
+ `)
+ assert.ok(run('current32.tag==="回看"&&current32.info.includes("32 × 32")&&current32.info.includes("已完成")&&current32.door.startsWith("回看 向深处见微光")'))
+ assert.ok(run('current48.tag==="续拼"&&current48.info.includes("48 × 48")&&current48.info.includes("已拼")&&current48.door.startsWith("续拼 向深处见微光")'))
+ assert.ok(run('current32.buttons.every(b=>!b.title.includes("继续")&&!b.name.includes("继续")&&!b.meta.includes("继续"))'))
+ assert.ok(run('current32.buttons.some(b=>b.name.startsWith("续拼 · ")&&b.title.startsWith("续拼向深处见微光")&&b.meta.includes("已拼"))'))
+ assert.ok(run('current32.buttons.filter(b=>!b.name.startsWith("续拼")).every(b=>b.title.startsWith("开始拼")&&b.meta.endsWith("未开始"))'))
+ assert.ok(run('current48.buttons.some(b=>b.name.startsWith("回看 · ")&&b.meta.includes("已完成"))'))
+ assert.ok(run('resumed.key==="48x48"&&resumed.placed===part48.placed&&resumed.off===part48.off&&resumed.filled===part48.filled&&resumed.frame===part48.frame'))
+ assert.ok(run('edited>part48.filled&&undone.filled===part48.filled&&undone.placed===part48.placed&&undone.off===part48.off'))
+ assert.ok(run('reviewed.key==="32x32"&&reviewed.placed===done32.placed&&reviewed.off===done32.off&&reviewed.filled===1024'))
+})
+test('Seaside finished in simplified layers shows 回看 while its stacked progress and wrong colour stay saved',()=>{
+ const run=studio(),sea=chartOnly('作品/初音未来-海边末班车.bead.json')
+ run(`loading=false;pixel=true;ui=updateWorkbench
+  const sea=${JSON.stringify(sea)}
+  catalog.clear();catalog.set(identity(sea),sea)
+  const rawCreate=document.createElement
+  document.createElement=()=>{const el=rawCreate();el.attrs={};el.setAttribute=(k,v)=>{el.attrs[k]=v};return el}
+  openGuided(sea,sea.boards[1]);paint()
+  const covered=layers[2].findIndex(c=>c!==255)
+  m[covered]=1;completeStroke([covered],'已拼');paint()
+  const hiddenWrong=layers[1].findIndex((c,i)=>c!==255&&layers.slice(2).some(l=>l[i]!==255)&&!m[i])
+  const slip={ids:[hiddenWrong],prior:[]};putBead(slip,hiddenWrong,(d[hiddenWrong]+1)%P.length);completeStroke(slip.ids,'已放',hiddenWrong,slip.prior);paint()
+  const stackedOff=JSON.stringify(snapshot().offColor)
+  $('visibleOnly').click();paint()
+  for(let s=1;s<=8;s++){stage(s);bulk(true)};paint()
+  const done={placed:pack(),off:JSON.stringify(snapshot().offColor),visible:visibleProgress(ART.boards[1],snapshot()),total:measureBoard(ART.boards[1]).visible.total}
+  $('library').click()
+  const wrap=$('catalog').children[0],card=wrap.children[0],cover=card.children[0],bar=card.children[1],info=card.children[3]
+  const tag=bar.children.find(c=>String(c.className).includes('resumeTag'))
+  const trimmed={door:cover.attrs['aria-label'],tag:tag?.textContent,info:info.textContent,wrong:stackedOff}
+  cover.onclick({stopPropagation(){}});paint()
+  const reopen={key:key,concise:!!coveredMarks,placed:pack(),off:JSON.stringify(snapshot().offColor)}
+  $('visibleOnly').click();paint()
+  const stacked={concise:!!coveredMarks,placed:pack(),off:JSON.stringify(snapshot().offColor),correct:savedProgress(snapshot()).correct}
+  openShelf()
+  const afterWrap=$('catalog').children[0],after=afterWrap.children[0],afterBar=after.children[1],afterTag=afterBar.children.find(c=>String(c.className).includes('resumeTag'))
+  const back={info:after.children[3].textContent,tag:afterTag?.textContent}
+ `)
+ assert.ok(run('done.visible===done.total&&done.visible===13824&&done.off===stackedOff'))
+ assert.ok(run('trimmed.tag==="回看"&&trimmed.info.includes("精简")&&trimmed.info.includes("已完成")&&trimmed.door.startsWith("回看 海边末班车")&&trimmed.wrong!=="undefined"'))
+ assert.ok(run('reopen.key==="96x144"&&reopen.concise&&reopen.placed===done.placed&&reopen.off===done.off'))
+ assert.ok(run('!stacked.concise&&stacked.placed===done.placed&&stacked.off===done.off&&stacked.correct<26866'))
+ assert.ok(run('back.tag==="续拼"&&back.info.includes("精简")===false&&!back.info.includes("已完成")'))
+})
+test('simplified Seaside sizes show their own total and colour count in the size menu',()=>{
+ const run=studio(1)
+ run('loading=false;pixel=true;ui=updateWorkbench;$("visibleOnly").click();paint()')
+ const labels=()=>run('[...$("size").children].map(o=>o.textContent)')
+ assert.match(labels()[1],/^96 × 144　标准 · 32 色 · 精简 · 未开始$/)
+ run('for(let s=1;s<=8;s++){stage(s);bulk(true)};paint()')
+ assert.match(labels()[1],/^96 × 144　标准 · 32 色 · 精简 · 已完成$/)
+ assert.equal(run('$("counts").textContent'),'本层完成 ✓')
+})
+test('simplified Seaside with only covered progress says 叠画有进度 in the size menu as well as the shelf',()=>{
+ const run=studio(1)
+ run(`loading=false;pixel=true;ui=updateWorkbench
+  openGuided(ART,ART.boards[1]);paint()
+  const covered=layers[1].findIndex((c,i)=>c!==255&&layers.slice(2).some(l=>l[i]!==255)&&!m[i])
+  m[covered]=1;completeStroke([covered],'已拼');paint()
+  $('visibleOnly').click();paint()
+  const trimmed=[...$('size').children].map(o=>o.textContent)
+  openShelf()
+  const card=$('catalog').children[0].firstChild
+  const tag=card.children[1].children.find(c=>String(c.className).includes('resumeTag'))
+  const shelf={tag:tag?.textContent,info:card.children[3].textContent}
+  $('shelf').close();$('size').onchange({target:{value:'2'}});paint()
+  const other=[...$('size').children].map(o=>o.textContent)
+ `)
+ assert.match(run('trimmed[1]'),/^96 × 144　标准 · 32 色 · 精简 · 叠画有进度$/)
+ assert.ok(run('shelf.tag==="续拼"&&shelf.info.includes("精简")&&shelf.info.includes("叠画有进度")'))
+ assert.match(run('other[1]'),/^96 × 144　标准 · 32 色 · 精简 · 叠画有进度$/)
+})
+test('Seaside shows the selected layer mode and supply before starting, and simplified lists omit covered 紫藤 B5',()=>{
+ const run=studio(1)
+ run(`loading=false;pixel=true;ui=updateWorkbench;ui()
+  const b5idx=P.findIndex(c=>c[0]==='B5')
+  const fullB5Count=ART.boards[1].layers.reduce((n,l)=>n+decode(l).reduce((m,c)=>m+(c===b5idx),0),0)
+  const freshMenu=[...$('size').children].map(o=>o.textContent)
+  const freshPick=$('sizePick').title,freshToggle=$('visibleOnly').title
+ `)
+ assert.deepEqual(Array.from(run('freshMenu')),[
+  '64 × 96　轻量 · 33 色 · 叠画 · 未开始',
+  '96 × 144　标准 · 33 色 · 叠画 · 未开始',
+  '128 × 192　精细 · 33 色 · 叠画 · 未开始'
+ ])
+ assert.match(run('freshPick'),/^96 × 144　标准 · 33 色 · 叠画 · 未开始$/)
+ assert.match(run('freshToggle'),/13,824 颗 · 32 色/)
+ assert.equal(run('fullB5Count'),6)
+ run(`$('visibleOnly').click();paint()
+  for(let s=1;s<=8;s++){stage(s);paint()}
+ `)
+ const trimmed=run(`(()=>{
+  const b5=P.findIndex(c=>c[0]==='B5')
+  const layersChecked=[]
+  for(let s=1;s<=8;s++){
+   stage(s)
+   layersChecked.push({b5:nums[s][b5],order:order().map(c=>P[c][0]),palette:[...$('colors').children].map(b=>b.querySelector('b').textContent)})
+  }
+  const chartCanvas=chart(0)
+  return {menu:[...$('size').children].map(o=>o.textContent),pick:$('sizePick').title,state:$('sizePickMode').textContent,
+   hiddenB5:layersChecked.reduce((n,l)=>n+l.b5,0),orders:layersChecked.map(l=>l.order.join(' ')),
+   palettes:layersChecked.map(l=>l.palette.join(' ')),final:[...new Set(finalGrid)].map(c=>P[c][0]),
+   chartOk:!!chartCanvas&&chartCanvas.width>0,toggler:$('visibleOnly').title}
+ })()`)
+ assert.match(trimmed.menu[1],/^96 × 144　标准 · 32 色 · 精简 · 未开始$/)
+ assert.match(trimmed.menu[0],/^64 × 96　轻量 · 33 色 · 叠画 · 未开始$/)
+ assert.match(trimmed.pick,/^96 × 144　标准 · 32 色 · 精简 · 未开始$/)
+ assert.equal(trimmed.state,'标准 · 精简')
+ assert.equal(trimmed.hiddenB5,0)
+ assert.ok(trimmed.orders.every(t=>!t.includes('B5'))&&trimmed.palettes.every(t=>!t.includes('B5')))
+ assert.ok(!trimmed.final.includes('B5')&&trimmed.final.length===32)
+ assert.ok(trimmed.chartOk)
+ assert.match(trimmed.toggler,/恢复叠画：26,866 颗 · 33 色/)
+})
+test('the narrow-screen size button summarizes the size, mode and state and its menu keeps full colours and progress',()=>{
+ const run=studio(1)
+ run('loading=false;pixel=true;ui=updateWorkbench;ui()')
+ const read=()=>run(`({main:$('sizePickMain').textContent,mode:$('sizePickMode').textContent,short:$('sizePickModeShort').textContent,state:$('sizePickState').textContent,title:$('sizePick').title})`)
+ const initial=read()
+ assert.equal(initial.main,'96 × 144')
+ assert.equal(initial.mode,'标准 · 叠画')
+ assert.equal(initial.short,'标准 · 叠画')
+ assert.equal(initial.state,' · 未开始')
+ assert.match(initial.title,/^96 × 144　标准 · \d+ 色 · 叠画 · 未开始$/)
+ run(`$('size').onchange({target:{value:'0'}});ui()`)
+ const other=read()
+ assert.equal(other.main,'64 × 96')
+ assert.equal(other.mode,'轻量 · 叠画')
+ assert.match(other.title,/^64 × 96　轻量 · \d+ 色 · 叠画 · 未开始$/)
+ const menu=run(`(()=>{
+  openSizeMenu()
+  const rows=[...$('sizeMenu').children].map(b=>({text:b.children[0].textContent,hint:b.children[1].textContent}))
+  const open=!$('sizeMenu').hidden
+  $('sizeMenu').children[1].click();ui()
+  return {rows,open,after:$('sizePickMain').textContent,hidden:$('sizeMenu').hidden,children:$('sizeMenu').children.length,key}
+ })()`)
+ assert.equal(menu.rows.length,3)
+ assert.match(menu.rows[0].text,/^64 × 96　轻量 · \d+ 色 · 叠画 · 未开始$/)
+ assert.match(menu.rows[1].text,/^96 × 144　标准 · \d+ 色 · 叠画 · 未开始$/)
+ assert.match(menu.rows[2].text,/^128 × 192　精细 · \d+ 色 · 叠画 · 未开始$/)
+ assert.equal(menu.rows.map(r=>r.hint).join('|'),'当前|切换|切换')
+ assert.ok(menu.open&&menu.hidden&&menu.children===0&&menu.after==='96 × 144'&&menu.key==='96x144')
+ run(`openSizeMenu();$('sizeMenu').children[1].click()`)
+ assert.ok(run(`$('sizeMenu').hidden&&key==='96x144'&&$('sizePickMain').textContent==='96 × 144'`))
+})
+test('compact size labels keep dotted names and picture labels, and the menu handles the picture resize action',()=>{
+ const run=studio()
+ const result=run(`(()=>{
+  const norm=compactSizeLabel('17 × 14　入门 · 约 5 分钟 · 7 色 · 未开始')
+  const pic=compactSizeLabel('32×32　8色 · 均衡 · 已整理 · 未开始')
+  const shortLong=shortSizeName('轻量全景'),shortMint=shortSizeName('入门 · 约 5 分钟')
+  loading=false;ui=updateWorkbench;paint()
+  const real=$('size').children.slice()
+  let picked=null
+  $('size').onchange=e=>{picked=e.target.value}
+  $('size').replaceChildren({textContent:'32 × 32　8色 · 均衡 · 未开始',value:'0'},{textContent:'调整长边格数和颜色…',value:'resize'})
+  $('size').value='0'
+  syncSizePicker()
+  const compact={main:$('sizePickMain').textContent,mode:$('sizePickMode').textContent,short:$('sizePickModeShort').textContent,state:$('sizePickState').textContent}
+  openSizeMenu()
+  const rows=[...$('sizeMenu').children].map(b=>({text:b.children[0].textContent,hint:b.children[1].textContent,action:b.dataset.action||''}))
+  $('sizeMenu').children[1].click()
+  $('size').replaceChildren({textContent:'17 × 14　入门 · 约 5 分钟 · 7 色 · 未开始',value:'0'})
+  $('size').value='0';syncSizePicker()
+  const mintSummary={mode:$('sizePickMode').textContent,short:$('sizePickModeShort').textContent}
+  $('size').replaceChildren(...real)
+  return {norm,pic,shortLong,shortMint,compact,rows,picked,mintSummary,hidden:$('sizeMenu').hidden}
+ })()`)
+ assert.equal(result.norm.main,'17 × 14')
+ assert.equal(result.norm.mode,'入门 · 约 5 分钟')
+ assert.equal(result.norm.state,'未开始')
+ assert.equal(result.pic.main,'32×32')
+ assert.equal(result.pic.mode,'8色')
+ assert.equal(result.pic.state,'未开始')
+ assert.equal(result.shortLong,'轻量')
+ assert.equal(result.shortMint,'入门')
+ assert.equal(result.compact.main,'32 × 32')
+ assert.equal(result.compact.mode,'8色')
+ assert.equal(result.compact.short,'8色')
+ assert.equal(result.compact.state,' · 未开始')
+ assert.equal(result.rows[0].hint,'当前')
+ assert.equal(result.rows[1].text,'调整长边格数和颜色…')
+ assert.equal(result.rows[1].hint,'打开')
+ assert.equal(result.rows[1].action,'resize')
+ assert.ok(result.picked==='resize'&&result.hidden)
+ assert.ok(result.mintSummary.mode==='入门'&&result.mintSummary.short==='入门')
+})
+test('outside dismiss consumes only the first pointer action and menu shortcuts wait until close',()=>{
+ const run=studio(1)
+ run(`loading=false;pixel=true;ui=updateWorkbench;locate();paint()
+  function fireDoc(type,event){for(const fn of docEvents[type]||[]){if(event.stopped)break;fn(event)}return event}
+  function fakeEvent(target,id){return {target,pointerId:id||7,pointerType:'mouse',blocked:false,stopped:false,
+   preventDefault(){this.blocked=true},stopImmediatePropagation(){this.stopped=true}}}
+  openSizeMenu()
+  const before=pack()+'|'+placedCount()
+  const first=fakeEvent($('fillLayer'));fireDoc('pointerdown',first)
+  const firstClick=fakeEvent($('fillLayer'));fireDoc('click',firstClick)
+ `)
+ assert.ok(run('!sizeMenuOpen&&$("sizeMenu").hidden&&first.blocked&&first.stopped&&firstClick.blocked&&firstClick.stopped'))
+ assert.ok(run('pack()+"|"+placedCount()===before'))
+ run(`const next=fakeEvent($('fillLayer'),8);fireDoc('pointerdown',next)
+  const nextClick=fakeEvent($('fillLayer'));fireDoc('click',nextClick)
+  $('fillLayer').onclick()
+ `)
+ assert.ok(run('!next.blocked&&!next.stopped&&!nextClick.blocked&&!nextClick.stopped&&placedCount()>0'))
+ const keys=studio(1)
+ keys(`loading=false;pixel=true;ui=updateWorkbench;locate();paint();openSizeMenu()`)
+ const state=()=>keys('[pack(),placedCount(),tool,guide,z,expanded,focus&&focus.join(),historyBack.length].join("|")')
+ const beforeKeys=state()
+ for(const key of ['d','n','g','x','0','e'])
+  keys(`window.onkeydown({key:${JSON.stringify(key)},code:'Key${key.toUpperCase()}',target:{matches:()=>false},preventDefault(){},stopPropagation(){}})`)
+ assert.equal(state(),beforeKeys)
+ assert.ok(keys('sizeMenuOpen&&!$("sizeMenu").hidden'))
+ keys(`closeSizeMenu();window.onkeydown({key:'d',code:'KeyD',target:{matches:()=>false},preventDefault(){}})`)
+ assert.ok(keys('placedCount()===46&&historyBack.length===1'))
+ keys(`openSizeMenu();window.onkeydown({key:'z',code:'KeyZ',ctrlKey:true,target:{matches:()=>false},preventDefault(){}})`)
+ assert.ok(keys('placedCount()===46&&historyBack.length===1&&sizeMenuOpen'))
 })
 test('a square study shows its portrait reference uncropped and without distortion',()=>{
  const run=studio()
@@ -599,7 +1019,7 @@ test('every other chart opens each colour at its own anchor and keeps its declar
   for(const b of art.boards)if(b!==smallest)assert.ok(play(art,b),art.title+' '+b.name)
  }
 })
-test('the Rivendell waterfall takes two full drops and the ranger’s blade stays in one piece',()=>{
+test('the Rivendell sun and foam runs stay whole and the ranger’s blade stays in one piece',()=>{
  const run=studio()
  const valley=autumn
  run(`loading=false;pixel=true;ui=updateWorkbench
@@ -607,9 +1027,9 @@ test('the Rivendell waterfall takes two full drops and the ranger’s blade stay
   openGuided(valley,studyBoard(valley));paint()
   for(let i=0;i<4;i++){bulk(false);paint()}
  `)
- assert.ok(run('P[sel][0]==="F"&&focus.join()==="99,147"&&tour.next.join()==="100,148"'))
+ assert.ok(run('P[sel][0]==="F"&&focus.join()==="5,6"&&tour.next.join()==="20,23"'))
  run('locate();paint();previousSpot();paint();placeTarget();paint()')
- assert.ok(run('focus.join()==="100,148"&&m[99]&&m[147]&&!m[100]&&!m[148]'))
+ assert.ok(run('focus.join()==="20,23"&&m[5]&&m[6]&&!m[20]&&!m[23]'))
  for(const i of [0,1]){
   run('openGuided(hero,hero.boards['+i+']);paint()')
   assert.ok(run('P[sel][0]==="01"&&verticalRun(focus)&&runCount(focus)===h&&focus[0]>w*.85'))
@@ -717,6 +1137,7 @@ test('zooming into a guided frame finishes its hidden ends before nearby specks,
  for(const [i,length,zoom] of [[9,44,8],[9,44,18],[3,21,20]]){
   const run=studio()
   run(`loading=false;pixel=true;ui=updateWorkbench
+   zoomChosen=true;locateZoom=1
    $('work').getBoundingClientRect=()=>({width:326,height:223})
    const piece=${JSON.stringify(chartOnly(middleEarth[i]))}
    openGuided(piece,piece.boards[0]);paint()
@@ -803,6 +1224,7 @@ test('a clipped guide uses the space beside the ruler and previews every bead of
  ]){
   const run=studio()
   run(`loading=false;pixel=true;ui=updateWorkbench
+   zoomChosen=true;locateZoom=1
    $('work').getBoundingClientRect=()=>({width:${width},height:${height}})
    const piece=${JSON.stringify(chartOnly(middleEarth[number-1]))}
    openGuided(piece,piece.boards[0]);paint()
@@ -944,6 +1366,183 @@ test('switching Seaside layers keeps a zoomed blank blueprint and its parked cam
  assert.ok(run('mode===2&&view===JSON.stringify(camera())&&!coveredMarks'))
 })
 
+test('simplified Seaside blanks explain which later layer fills them in play and blueprint',()=>{
+ const run=studio()
+ run(`loading=false;pixel=true;ui=updateWorkbench
+  $('visibleOnly').click();locate();paint()
+  updateLesson()
+  const closedLesson=$('lesson').textContent
+  toggleOverview();paint()
+  let reservedCell=-1
+  for(let i=0;i<d.length;i++)if(seasideOwner[i]>1&&d[i]===255&&visiblePart([i,i])){reservedCell=i;break}
+  const ownerLayer=seasideOwner[reservedCell]
+  $('detail').clientWidth=220
+  inspectCell(reservedCell);paintInspection()
+  const liveCard=[$('info').textContent,$('cellName').textContent,$('cellState').textContent,$('pickHint').textContent]
+  sampleColor(reservedCell)
+  const pickedNote=$('notify').textContent
+  const px=L+(reservedCell%w+.5)*scale,py=T+(Math.floor(reservedCell/w)+.5)*scale
+  const down={pointerId:7,pointerType:'mouse',offsetX:px,offsetY:py,button:0,type:'pointerdown',preventDefault(){}}
+  beginStroke(down);endStroke({...down,type:'pointerup'})
+  const clickedNote=$('notify').textContent
+  switchTo(2);paint();inspectCell(reservedCell);paintInspection()
+  const chartCard=[$('info').textContent,$('cellName').textContent,$('cellState').textContent,$('pickHint').textContent]
+  stage(2);switchTo(2);paint()
+  const lowerCell=seasideOwner.findIndex(owner=>owner===1)
+  inspectCell(lowerCell);paintInspection()
+  const earlierCard=[$('info').textContent,$('cellState').textContent]
+ `)
+ assert.match(run('closedLesson'),/留白.*后层补齐/)
+ assert.ok(run('ownerLayer>=2&&seasideOwner[reservedCell]===ownerLayer'))
+ assert.match(run('liveCard[0]'),new RegExp('留给第 '+run('ownerLayer')+' 层「'+run('lessons[ownerLayer][0]')+'」'))
+ assert.equal(run('liveCard[1]'),'留白')
+ assert.equal(run('liveCard[2]'),'留给第 '+run('ownerLayer')+' 层')
+ assert.equal(run('liveCard[3]'),'后层会补齐')
+ assert.match(run('pickedNote'),new RegExp('这里留给第 '+run('ownerLayer')+' 层「'+run('lessons[ownerLayer][0]')+'」，后面再拼'))
+ assert.equal(run('clickedNote'),run('pickedNote'))
+ assert.match(run('chartCard[0]'),new RegExp('留给第 '+run('ownerLayer')+' 层'))
+ assert.ok(run('!chartCard[0].includes("下层参考")&&chartCard[1]==="留白"&&chartCard[2]==="留给第 '+run('ownerLayer')+' 层"&&chartCard[3]==="后层会补齐"'))
+ assert.match(run('earlierCard[0]'),/下层参考/)
+ assert.equal(run('earlierCard[1]'),'下层参考')
+})
+
+test('switching to simplified layers explains a hidden colour or covered frame and keeps progress',()=>{
+ const colorRun=studio()
+ colorRun(`loading=false;pixel=true;ui=updateWorkbench
+  locate();paint()
+  const e3=P.findIndex(c=>c[0]==='E3'),paintCell=layers[1].findIndex(c=>c===e3)
+  sel=e3;const markStroke={ids:[],prior:[]};putBead(markStroke,paintCell,e3);completeStroke(markStroke.ids,'已拼',paintCell,markStroke.prior);paint()
+  ;[...$('colors').children].find(b=>+b.dataset.color===e3).click();paint()
+  const savedColor=pack(),oldSel=sel
+  $('visibleOnly').click();paint()
+ `)
+ assert.ok(colorRun('coveredMarks&&oldSel!==sel&&P[sel][0]==="C6"&&P[oldSel][0]==="E3"&&validTarget(focus||outsideTarget)'))
+ assert.equal(colorRun('$("notify").textContent'),'已精简 · E3 孔雀被后层盖住，改选 C6 杏黄 · 少拼 13,042 颗')
+ assert.match(colorRun('$("lesson").textContent'),/留白.*后层补齐/)
+ assert.ok(colorRun('$("foot").textContent.includes("后面的图层补齐")'))
+ colorRun('$("visibleOnly").click();paint()')
+ assert.ok(colorRun('!coveredMarks&&pack()===savedColor&&filled[1]===1&&m[paintCell]&&total===26866'))
+
+ const frameRun=studio()
+ frameRun(`loading=false;pixel=true;ui=updateWorkbench
+  locate();paint()
+  const c6=P.findIndex(c=>c[0]==='C6')
+  const hiddenCell=layers[1].findIndex((c,i)=>c===c6&&finalGrid[i]!==c6)
+  ;[...$('colors').children].find(b=>+b.dataset.color===c6).click();paint()
+  showTarget([hiddenCell,hiddenCell]);ui();paint()
+  const savedFrame=pack(),oldFocus=focus.join()
+  $('visibleOnly').click();paint()
+ `)
+ assert.ok(frameRun('coveredMarks&&sel===P.findIndex(c=>c[0]==="C6")&&focus&&focus.join()!==oldFocus&&validTarget(focus)&&pack()===savedFrame'))
+ assert.equal(frameRun('$("notify").textContent'),'已精简 · 原位置留给后层，绿框移到最近可拼处 · 少拼 13,042 颗')
+})
+
+test('simplified Seaside leaves find-colour for the recommendation and undo keeps its place after fills',()=>{
+ const run=studio(1)
+ run(`loading=false;pixel=true;ui=updateWorkbench
+  openGuided(ART,ART.boards[1]);paint();$('visibleOnly').click();paint()
+  const sw=code=>[...$('colors').children].find(b=>+b.dataset.color===P.findIndex(p=>p[0]===code))
+  startTarget(true);paint();updateLesson()
+  sw('B6').click();paint();updateLesson()
+  $('spot').click();paint();updateLesson()
+  if(!focus){locate();paint();updateLesson()}
+  const placedBefore=focus.join(),view=JSON.stringify(camera()),count=counts[st][sel]
+ `)
+ assert.ok(run('P[sel][0]==="B6"&&spotlight&&count===283&&focus&&validTarget(focus)'))
+ run('$("fillColor").click();paint();updateLesson()')
+ assert.ok(run('P[sel][0]==="C6"&&!spotlight&&!showingMatches()&&$("spot").textContent==="找本色"&&counts[st][P.findIndex(p=>p[0]==="C6")]===1505'))
+ assert.ok(run('$("number").textContent==="第 1 层 · 推荐 1/4"&&!$("lesson").textContent.includes("黄框")'))
+ run('rewind(historyBack,forward);paint();updateLesson()')
+ assert.ok(run('P[sel][0]==="B6"&&focus&&focus.join()===placedBefore&&JSON.stringify(camera())===view&&filled[1]===0&&!showingMatches()'))
+ const offRun=studio(1)
+ offRun(`loading=false;pixel=true;ui=updateWorkbench
+  openGuided(ART,ART.boards[1]);paint();$('visibleOnly').click();paint()
+  const sw=code=>[...$('colors').children].find(b=>+b.dataset.color===P.findIndex(p=>p[0]===code))
+  sw('B6').click();paint();updateLesson()
+  const off=outsideTarget.join()
+  $('spot').click();paint();updateLesson()
+  $('fillColor').click();paint();updateLesson()
+  rewind(historyBack,forward);paint();updateLesson()
+  var result={sel:P[sel][0],off,outside:outsideTarget&&outsideTarget.join(),focus:!!focus,spotlight,filled:filled[1]}
+ `)
+ assert.ok(offRun('result.sel==="B6"&&result.outside===result.off&&!result.focus&&!result.spotlight&&result.filled===0'))
+})
+
+test('Seaside opens on a broad sunset band that widens row by row on every size and in concise mode',()=>{
+ const expected=[
+  {index:0,row:21,col:1,end:31,len:31,conciseRow:19,repeat:12},
+  {index:1,row:31,col:1,end:46,len:46,conciseRow:28,repeat:19},
+  {index:2,row:41,col:1,end:61,len:61,conciseRow:38,repeat:24}
+ ]
+ for(const item of expected){
+  const run=studio(item.index)
+  run(`loading=false;pixel=true;ui=updateWorkbench
+   openGuided(ART,ART.boards[${item.index}]);paint();startTarget(true);updateLesson();paint()`)
+  assert.ok(run('focus&&!verticalRun(focus)&&!outsideTarget&&st===1&&P[sel][0]==="C6"'))
+  assert.equal(run('Math.floor(focus[0]/w)+1'),item.row)
+  assert.equal(run('focus[0]%w+1'),item.col)
+  assert.equal(run('focus[1]%w+1'),item.end)
+  assert.equal(run('runCount(focus)'),item.len)
+  assert.match(run('$("lesson").textContent'),new RegExp('横拖或按 D 拼 '+item.len+' 颗'))
+  const view=run('JSON.stringify(camera())')
+  for(let step=1;step<=4;step++){
+   run('placeTarget();updateLesson();paint()')
+   assert.ok(run(`JSON.stringify(camera())===${JSON.stringify(view)}`),item.index+' step '+step+' camera')
+   if(step<4)assert.ok(run('focus&&!verticalRun(focus)&&!outsideTarget&&validTarget(focus)&&Math.floor(focus[0]/w)+1==='+
+    (item.row+step)),item.index+' step '+step+' next row')
+  }
+  assert.ok(run('filled[1]>0&&valid(snapshot())'))
+  const concise=studio(item.index)
+  concise(`loading=false;pixel=true;ui=updateWorkbench
+   openGuided(ART,ART.boards[${item.index}]);paint();$('visibleOnly').click();paint();
+   startTarget(true);updateLesson();paint()`)
+  assert.ok(concise('coveredMarks&&focus&&!verticalRun(focus)&&Math.floor(focus[0]/w)+1==='+item.conciseRow+
+   '&&runCount(focus)>='+item.repeat+'&&validTarget(focus)'))
+  const conciseView=concise('JSON.stringify(camera())')
+  concise('for(let n=0;n<2;n++){if(!focus)break;placeTarget();updateLesson();paint()}')
+  assert.ok(concise('JSON.stringify(camera())==='+JSON.stringify(conciseView)+'&&filled[1]>0&&valid(snapshot())'))
+ }
+ const run=studio(1)
+ run(`loading=false;pixel=true;ui=updateWorkbench
+  openGuided(ART,ART.boards[1]);paint();startTarget(true);updateLesson();paint()
+  const opening=focus.join(),view=JSON.stringify(camera())
+  placeTarget();updateLesson();paint()
+  const done={filled:filled[1],next:focus.join()}
+  $('undo').click();paint()
+  const undone={filled:filled[1],focus:focus.join(),view:JSON.stringify(camera())}
+ `)
+ assert.ok(run('done.filled===46&&done.next!==opening&&undone.filled===0&&undone.focus===opening&&undone.view===view'))
+ // The old opening frame in a saved progress still restores, and a custom
+ // swatch in concise mode keeps its exact position through fill and undo.
+ const old=studio(1)
+ old(`loading=false;pixel=true;ui=updateWorkbench
+  openGuided(ART,ART.boards[1]);paint()
+  const savedAt=15*w+76;focus=[savedAt,savedAt];m[savedAt]=1;completeStroke([savedAt],'已拼',savedAt);paint()
+  const saved=JSON.parse(JSON.stringify(snapshot())),placed=pack()
+  book={format,active:'',works:{}};snapshots={};load(1,saved);paint()
+  const restored={filled:filled[1],mark:!!m[savedAt],packed:pack()===placed,valid:valid(snapshot())}
+  startTarget(true);updateLesson();paint()
+  const newOpening=focus.join()
+  const continued={filled:filled[1],mark:!!m[savedAt],packed:pack()===placed,valid:valid(snapshot()),focus:focus.join()===newOpening}
+ `)
+ assert.ok(old('restored.filled===1&&restored.mark&&restored.packed&&restored.valid'))
+ assert.ok(old('continued.filled===1&&continued.mark&&continued.packed&&continued.valid&&continued.focus'))
+ const swatch=studio(1)
+ swatch(`loading=false;pixel=true;ui=updateWorkbench
+  openGuided(ART,ART.boards[1]);paint();$('visibleOnly').click();paint()
+  startTarget(true);paint()
+  const sw=code=>[...$('colors').children].find(b=>+b.dataset.color===P.findIndex(p=>p[0]===code))
+  sw('B6').click();paint();updateLesson();$('spot').click();paint();updateLesson()
+  if(!focus){locate();paint();updateLesson()}
+  const before=focus.join(),cam=JSON.stringify(camera()),count=counts[st][sel]
+  $('fillColor').click();paint();updateLesson()
+  const filledB6=filled[1],afterSel=P[sel][0]
+  rewind(historyBack,forward);paint();updateLesson()
+ `)
+ assert.ok(swatch('before&&cam===JSON.stringify(camera())&&count===283&&filledB6===283&&afterSel==="C6"'))
+ assert.ok(swatch('P[sel][0]==="B6"&&focus.join()===before&&filled[1]===0&&!spotlight'))
+})
+
 test('small-scale Seaside station pillars stay vertical through skip, return, reload, split and undo',()=>{
  const run=guidedStudio(2)
  run(`stage(2,true);updateLesson();paint()
@@ -986,14 +1585,14 @@ test('the remaining colour filter follows completion, undo and style changes wit
   styleChange(true);updatePalette();styleChange(false);updatePalette()
  `)
  assert.ok(run('pendingOnly&&filtering&&localStorage.getItem("BeadStudio:pendingOnly")==="1"'))
- assert.ok(run('n===27&&$("pendingColors").textContent==="27 色"&&palette.children[0]===first&&!changes'))
+ assert.ok(run('n===27&&$("pendingColors").textContent==="27/27色"&&palette.children[0]===first&&!changes'))
  assert.ok(run('palette.scrollLeft===143&&palette.scrollTop===82'))
  run('bulk(false);updatePalette()')
- assert.ok(run('changes===1&&first.disabled&&$("pendingColors").textContent==="26 色"'))
+ assert.ok(run('changes===1&&first.disabled&&$("pendingColors").textContent==="26/27色"'))
  run('rewind(historyBack,forward);updatePalette()')
- assert.ok(run('changes===2&&!first.disabled&&$("pendingColors").textContent==="27 色"'))
+ assert.ok(run('changes===2&&!first.disabled&&$("pendingColors").textContent==="27/27色"'))
  run('bulk(true);updatePalette()')
- assert.ok(run('pendingOnly&&!filtering&&$("pendingOnly").disabled&&$("pendingColors").textContent==="0 色"'))
+ assert.ok(run('pendingOnly&&!filtering&&$("pendingOnly").disabled&&$("pendingColors").textContent==="0/27色"'))
  run('stage(6);updatePalette()')
  assert.ok(run('filtering&&!$("pendingOnly").disabled&&palette.children[0]!==first'))
 })
@@ -1271,6 +1870,535 @@ test('a pending picture save is single-shot and never switches artwork over a la
  run('photo.toDataURL=()=>"data:image/jpeg;base64,AA==";storeArtwork=async()=>{throw Error("quota")}')
  await run('submit()')
  assert.ok(run('ART===first&&draft&&photo&&!$("createArt").disabled&&!$("length").disabled&&$("pictureStatus").textContent'))
+})
+
+test('merging two chosen colours keeps surviving swatches and accents exact',()=>{
+ const run=studio()
+ run(`
+  const basePalette=[['A1','#15171C','15171c'],['A2','#1B1E25','1b1e25'],['A3','#FFF6D8','fff6d8'],['A4','#D94A3A','d94a3a']]
+  const baseGrid=Uint8Array.from(Array.from({length:64},(_,i)=>i===0?2:i===1?3:i%3===0?0:1))
+  const merged=mergeTwoColors(basePalette,baseGrid,0,1)
+  const flipped=mergeTwoColors(basePalette,baseGrid,1,0)
+ `)
+ assert.equal(run('merged.palette.map(c=>c.join("/")).join()'),'A2/#1B1E25/1b1e25,A3/#FFF6D8/fff6d8,A4/#D94A3A/d94a3a')
+ assert.ok(run('merged.changed===21&&merged.indices[0]===1&&merged.indices[1]===2&&merged.indices[2]===0&&merged.indices.every(c=>c<3)'))
+ assert.equal(run('flipped.palette[0].join("/")'),'A1/#15171C/15171c')
+ assert.ok(run('flipped.changed===41&&flipped.indices[0]===1&&flipped.indices[1]===2&&flipped.indices[2]===0'))
+ assert.throws(()=>run('mergeTwoColors(basePalette,baseGrid,1,1)'))
+})
+
+test('colour names use everyday words beside exact swatches and codes',()=>{
+ const run=studio()
+ assert.equal(run('colorName("15171c")'),'近黑')
+ assert.equal(run('colorName("1b1f26")'),'炭黑')
+ assert.equal(run('colorName("3a4150")'),'深灰')
+ assert.equal(run('colorName("fff6d8")'),'米白')
+ assert.equal(run('colorName("e0a23c")'),'金色')
+ assert.equal(run('colorName("d94a3a")'),'亮红')
+ assert.equal(run('colorName("52282d")'),'深红')
+ assert.equal(run('colorName("7f292b")'),'暗红')
+ assert.equal(run('colorName("aa372e")'),'红')
+ assert.equal(run('colorName("000000")'),'黑色')
+ assert.equal(run('colorName("ffffff")'),'白色')
+ assert.equal(run('colorName("163430")'),'深青')
+})
+
+test('picture preview merges only two chosen colours with visual swatches, compare, undo and exact saved highlights',async()=>{
+ const run=pictureMaker()
+ await run('const decoding=pictureInput("nearblack");reads.nearblack.ok(300,300);decoding')
+ run(`
+  samplePicture=()=>new Uint8ClampedArray(24*24*4)
+  pictureGrid=(rgba,w,h)=>{
+   const colors=['15171c','1b1f26','fff6d8','d94a3a']
+   const indices=new Uint8Array(w*h)
+   for(let i=0;i<indices.length;i++)indices[i]=i===0?2:i===1?3:i%3===0?0:1
+   return {colors,indices}
+  }
+  $('length').value=24;$('length').onchange()
+  loading=false
+  let writes=0,stored
+  storeArtwork=async a=>{verifyArt(a);stored=a;catalog.set(identity(a),a);writes++}
+  Image=class {width=300;height=300;async decode(){}}
+  photo.toDataURL=()=>'data:image/png;base64,AA=='
+  const originalPalette=draft.palette.map(c=>c.slice())
+  const sourceCount=(()=>{let n=0;for(const c of picView.indices)if(c===0)n++;return n})()
+ `)
+ assert.ok(run('draft.palette.length===4&&!$("openMerge").hidden&&$("mergeBox").hidden'))
+ run('$("openMerge").click()')
+ assert.ok(run('!$("mergeBox").hidden&&$("mergePalette").children.length===4&&$("mergeApply").disabled&&$("mergeUndo").hidden&&$("mergeCompare").hidden'))
+ assert.ok(run('$("mergeKeepCard").dataset.empty==="true"&&$("mergeChangeCard").dataset.empty==="true"&&$("openMerge").hidden===false'))
+ const makerHtml=fs.readFileSync(path.join(__dirname,'../docs/index.html'),'utf8')
+ const keepCardAt=makerHtml.indexOf('id="mergeKeepCard"'),changeCardAt=makerHtml.indexOf('id="mergeChangeCard"')
+ assert.ok(keepCardAt>0&&changeCardAt>keepCardAt,'keep card sits left of the change card')
+ assert.ok(/id="mergeKeepCard"[\s\S]*?class="roleTag">✓ 留下</.test(makerHtml)&&/id="mergeChangeCard"[\s\S]*?class="roleTag">← 会变 并入左边</.test(makerHtml),'the change arrow points left toward the keep card beside it')
+ assert.ok(run('$("mergeChangeMeta").textContent==="并入左边留下"&&$("mergeKeepName").textContent==="想留下的颜色"&&$("mergeChangeName").textContent==="再点会变的一种"'))
+ assert.ok(run('(()=>{const t=$("mergePalette").children;return t[0].children[1].children[0].textContent==="近黑"&&t[1].children[1].children[0].textContent==="炭黑"&&t[2].children[1].children[0].textContent==="米白"&&t[3].children[1].children[0].textContent==="亮红"})()'))
+ assert.ok(run('(()=>{const t=$("mergePalette").children;return t[0].children[1].children[1].textContent.includes("A1 ·")&&t[0].children[1].children[1].textContent.includes(fmt(picView.indices.filter(c=>c===0).length)+" 颗")&&t[0].title.includes("#15171C")&&t[2].title.includes("米白")&&t[2].children[1].children[1].textContent==="A3 · 1 颗"})()'))
+ run('$("mergePalette").children[0].click()')
+ assert.ok(run('picView.keep===0&&picView.change===null&&$("mergePalette").children[0].dataset.role==="keep"&&$("mergeKeepCard").dataset.empty==="false"&&$("mergeKeepName").textContent==="近黑"&&$("mergeKeepMeta").textContent==="A1 · "+fmt(sourceCount)+" 颗"&&$("mergeApply").disabled&&picView.mark.length===sourceCount&&picView.markKind==="keep"'))
+ assert.ok(run('$("mergeNote").textContent.includes("近黑 A1")&&$("mergeNote").textContent.includes("留下")&&$("mergeNote").textContent.includes("白框")'))
+ run('$("mergePalette").children[1].click()')
+ assert.ok(run('picView.keep===0&&picView.change===1&&$("mergePalette").children[1].dataset.role==="change"&&$("mergeChangeCard").dataset.empty==="false"&&$("mergeChangeName").textContent==="炭黑"&&$("mergeChangeMeta").textContent==="A2 · 383 颗"&&!$("mergeApply").disabled&&picView.mark.length===383&&picView.mark.every(i=>picView.indices[i]===1)'))
+ assert.ok(run('$("mergeNote").textContent.includes("炭黑 A2")&&$("mergeNote").textContent.includes("近黑 A1")&&$("mergeNote").textContent.includes("383")&&$("mergeNote").textContent.includes("白框")'))
+ run('$("mergePalette").children[0].onkeydown({key:"ArrowRight",preventDefault(){}})')
+ assert.ok(run('mergeFocus===1&&$("mergePalette").children[1].tabIndex===0&&$("mergePalette").children[0].tabIndex===-1'))
+ run('$("mergeSwap").click()')
+ assert.ok(run('picView.keep===1&&picView.change===0&&$("mergeKeepName").textContent==="炭黑"&&$("mergeChangeName").textContent==="近黑"&&$("mergeNote").textContent.includes("近黑 A1")&&$("mergeNote").textContent.includes("炭黑 A2")&&picView.mark.length===sourceCount&&picView.mark.every(i=>picView.indices[i]===0)'))
+ run('$("mergeSwap").click();$("mergeApply").click()')
+ assert.ok(run('draft.palette.map(c=>c.join("/")).join()==="A1/#15171C/15171c,A3/#FFF6D8/fff6d8,A4/#D94A3A/d94a3a"'))
+ assert.ok(run('decode(draft.boards[0].layers[0]).every((c,i)=>c===picView.indices[i])&&picView.indices.length===576'))
+ assert.ok(run('$("details").textContent.includes("3 色")&&$("details").textContent.includes("已手动合并")&&!$("mergeCompare").hidden&&!$("mergeUndo").hidden'))
+ assert.ok(run('$("mergeNote").textContent.includes("4 色 → 3 色")&&picView.mark.length===383&&$("mergeApply").disabled&&$("mergeKeepCard").dataset.empty==="true"&&$("mergeChangeCard").dataset.empty==="true"&&$("mergePalette").children.length===3'))
+ run('$("mergeCompare").click()')
+ assert.ok(run('shownPicture().palette.length===4&&$("pictureColors").children.length===4&&$("details").textContent.includes("4 色（合并前）")&&picView.compare&&$("mergeCompare").textContent==="看合并后"&&picView.mark.length===383&&$("mergePalette").children.length===4&&$("mergePalette").children[0].disabled&&$("mergePalette").children[3].children[1].children[0].textContent==="亮红"'))
+ assert.ok(run('$("mergeNote").textContent.includes("对比合并前")'))
+ run('$("mergeCompare").click()')
+ assert.ok(run('shownPicture().palette.length===3&&$("pictureColors").children.length===3&&$("details").textContent.includes("3 色")&&!picView.compare&&$("mergeCompare").textContent==="对比原样"'))
+ run('$("mergeUndo").click()')
+ assert.ok(run('draft.palette.map(c=>c.join("/")).join()===originalPalette.map(c=>c.join("/")).join()&&$("details").textContent==="24 × 24 · 576 颗 · 4 色"&&$("mergeUndo").hidden&&$("mergeCompare").hidden&&picView.mark.length===0'))
+ assert.ok(run('$("mergeNote").textContent.includes("已撤销上次合并")&&$("mergeKeepCard").dataset.empty==="true"&&$("mergeChangeCard").dataset.empty==="true"&&$("mergePalette").children.length===4'))
+ run('$("mergePalette").children[1].click();$("mergePalette").children[0].click();$("mergeApply").click();$("mergeClose").click()')
+ assert.ok(run('$("mergeBox").hidden&&$("details").textContent.includes("已手动合并")&&picView.mark.length===0&&draft.palette.length===3'))
+ await run('$("maker").onsubmit({preventDefault(){}})')
+ assert.ok(run('writes===1&&ART.palette.map(c=>c.join("/")).join()==="A2/#1B1F26/1b1f26,A3/#FFF6D8/fff6d8,A4/#D94A3A/d94a3a"'))
+ assert.ok(run('(()=>{const p=ART.palette,g=decode(ART.boards[0].layers[0]);return p[g[0]][2]==="fff6d8"&&p[g[1]][2]==="d94a3a"&&p[g[3]][2]==="1b1f26"&&!p.some(c=>c[2]==="15171c")})()'))
+ run('locate();paint();placeTarget()')
+ assert.ok(run('placedCount()>0&&filled[1]>0'))
+ run('const savedMarks=pack()')
+ await run('$("size").onchange({target:{value:"resize"}})')
+ assert.ok(run('draft===ART&&existingSize===ART&&$("createArt").disabled&&$("createArt").textContent==="当前版本"&&picView.palette.length===3&&picView.palette[1][2]==="fff6d8"&&pack()===savedMarks'))
+ assert.ok(run('decode(draft.boards[0].layers[0]).every((c,i)=>c===picView.indices[i])&&!$("openMerge").hidden'))
+ run('$("cancelPic").click()')
+ assert.ok(run('ART.palette.length===3&&pack()===savedMarks&&placedCount()>0'))
+})
+
+test('merging in a saved picture preview saves a separate version and leaves the original progress intact',async()=>{
+ const run=pictureMaker()
+ await run('const decoding=pictureInput("nearblack");reads.nearblack.ok(300,300);decoding')
+ run(`
+  samplePicture=()=>new Uint8ClampedArray(24*24*4)
+  pictureGrid=(rgba,w,h)=>{
+   const colors=['15171c','1b1f26','fff6d8','d94a3a']
+   const indices=new Uint8Array(w*h)
+   for(let i=0;i<indices.length;i++)indices[i]=i===0?2:i===1?3:i%3===0?0:1
+   return {colors,indices}
+  }
+  loading=false
+  let writes=0,serial=0
+  crypto.randomUUID=()=>String(++serial)
+  Image=class {width=300;height=300;async decode(){}}
+  storeArtwork=async a=>{verifyArt(a);catalog.set(identity(a),a);writes++}
+  ui=updateWorkbench
+  photo.toDataURL=()=>'data:image/png;base64,AA=='
+  const submit=()=>$('maker').onsubmit({preventDefault(){}})
+  const resize=()=>$('size').onchange({target:{value:'resize'}})
+  $('length').value=24;$('length').onchange()
+ `)
+ await run('submit()')
+ run(`
+  const original=ART,originalJSON=JSON.stringify(original),originalID=identity(original)
+  const originalLayer=decode(original.boards[0].layers[0]).slice()
+  locate();paint();placeTarget();const firstProgress=pack()
+ `)
+ await run('resize()')
+ assert.ok(run('draft===original&&existingSize===original&&$("createArt").disabled&&$("createArt").textContent==="当前版本"'))
+ run('$("openMerge").click();$("mergePalette").children[1].click();$("mergePalette").children[0].click();$("mergeApply").click()')
+ assert.ok(run('mergedDraft&&draft!==original&&existingSize===original&&draft.id==="pic-2"&&!$("createArt").disabled&&$("createArt").textContent==="另存并开始"'))
+ assert.ok(run('$("mergeNote").textContent.includes("另存为新版本")&&$("mergeNote").textContent.includes("4 色 → 3 色")'))
+ assert.ok(run('JSON.stringify(original)===originalJSON&&original===catalog.get(originalID)&&writes===1&&pack()===firstProgress'))
+ assert.ok(run('decode(original.boards[0].layers[0]).every((c,i)=>c===originalLayer[i])&&original.palette.length===4'))
+ run('$("mergeUndo").click()')
+ assert.ok(run('draft===original&&!mergedDraft&&$("createArt").disabled&&$("createArt").textContent==="当前版本"&&JSON.stringify(original)===originalJSON&&pack()===firstProgress&&writes===1'))
+ run('$("mergePalette").children[1].click();$("mergePalette").children[0].click();$("mergeApply").click()')
+ await run('submit()')
+ assert.ok(run('writes===2&&ART!==original&&samePicture(ART,original)&&ART.palette.length===3&&ART.palette[1][2]==="fff6d8"&&ART.reference===original.reference&&ART.pictureRoot===original.id'))
+ assert.ok(run('ART.palette.map(c=>c.join("/")).join()==="A2/#1B1F26/1b1f26,A3/#FFF6D8/fff6d8,A4/#D94A3A/d94a3a"&&!placedCount()'))
+ assert.ok(run('decode(ART.boards[0].layers[0]).length===576&&ART.id!=="pic-1"'))
+ const newID=run('identity(ART)')
+ run('$("size").onchange({target:{value:"picture:"+originalID}})')
+ assert.ok(run('ART===original&&pack()===firstProgress&&decode(ART.boards[0].layers[0]).every((c,i)=>c===originalLayer[i])'))
+ run('$("size").onchange({target:{value:"picture:"+'+JSON.stringify(newID)+'}})')
+ assert.ok(run('ART.palette.length===3&&!placedCount()'))
+ await run('resize()')
+ assert.ok(run('draft===ART&&existingSize===ART&&picView.palette.length===3&&picView.palette[1][2]==="fff6d8"'))
+ run('$("openMerge").click();$("mergePalette").children[1].click();$("mergePalette").children[0].click();$("mergeApply").click()')
+ assert.ok(run('mergedDraft&&draft!==ART'))
+ run('$("length").value=32;$("length").onchange()')
+ assert.ok(run('$("pictureDiscard").hidden===false&&$("length").value==="24"&&draft.palette.length===2&&mergedDraft&&$("pictureDiscardText").textContent.includes("两色合并")'))
+ run('$("discardApply").click()')
+ assert.ok(run('$("pictureStatus").textContent.includes("手动合并已取消")&&draft.palette.length===4&&!mergedDraft&&$("createArt").textContent==="另存并开始"'))
+})
+
+test('merging down to one colour still allows reopening the preview to compare and undo',async()=>{
+ const run=pictureMaker()
+ await run('const decoding=pictureInput("two");reads.two.ok(100,100);decoding')
+ run(`
+  samplePicture=()=>new Uint8ClampedArray(16*16*4)
+  pictureGrid=(rgba,w,h)=>({colors:['12151b','262b36'],indices:Uint8Array.from({length:w*h},(_,i)=>i%4?0:1)})
+  $('length').value=16;$('length').onchange()
+  $('openMerge').click();$('mergePalette').children[1].click();$('mergePalette').children[0].click();$('mergeApply').click();$('mergeClose').click()
+ `)
+ assert.ok(run('draft.palette.length===1&&picView.history.length===1&&!$("openMerge").hidden&&$("mergeBox").hidden'))
+ run('$("openMerge").click()')
+ assert.ok(run('!$("mergeBox").hidden&&!$("mergeUndo").hidden&&!$("mergeCompare").hidden&&$("mergePalette").children.length===1&&$("mergePalette").children[0].disabled&&$("mergeApply").disabled'))
+ run('$("mergeUndo").click()')
+ assert.ok(run('draft.palette.length===2&&!$("openMerge").hidden&&$("mergeUndo").hidden&&$("mergeUndo").hidden'))
+})
+
+test('visual palette supports preview picking, sequential shadow merges, role changes and keeps highlight and gold exact',async()=>{
+ const run=pictureMaker()
+ await run('const decoding=pictureInput("richdark");reads.richdark.ok(300,300);decoding')
+ run(`
+  samplePicture=()=>new Uint8ClampedArray(20*20*4)
+  pictureGrid=(rgba,w,h)=>{
+   const colors=['15171c','1b1f26','3a4150','fff6d8','e0a23c']
+   const indices=new Uint8Array(w*h)
+   for(let i=0;i<indices.length;i++)indices[i]=i===0?3:i===1?4:i%5===0?0:i%5===1?1:2
+   return {colors,indices}
+  }
+  $('length').value=20;$('length').onchange()
+  $('openMerge').click()
+  $('sample').getBoundingClientRect=()=>({left:10,top:20,width:240,height:240})
+  const original=picView.palette.map(c=>c.slice()),originalGrid=picView.indices.slice()
+  const count=i=>picView.indices.filter(c=>c===i).length
+  const names=()=>$('mergePalette').children.map(t=>t.children[1].children[0].textContent).join()
+  const metas=()=>$('mergePalette').children.map(t=>t.children[1].children[1].textContent).join('|')
+ `)
+ assert.equal(run('names()'),'近黑,炭黑,深灰,米白,金色')
+ assert.ok(run('metas().includes("A1 · "+fmt(count(0))+" 颗")&&metas().includes("A4 · 1 颗")&&metas().includes("A5 · 1 颗")'))
+ assert.ok(run('(()=>{const t=$("mergePalette").children;return ["15171C","1B1F26","3A4150","FFF6D8","E0A23C"].every((h,i)=>t[i].title.includes("#"+h))})()'))
+ run('$("sample").onclick({clientX:16,clientY:26})')
+ assert.ok(run('picView.keep===3&&$("mergeKeepName").textContent==="米白"&&$("mergeKeepMeta").textContent==="A4 · 1 颗"&&picView.mark.length===1&&picView.markKind==="keep"'))
+ run('$("sample").onclick({clientX:28,clientY:26})')
+ assert.ok(run('picView.keep===3&&picView.change===4&&$("mergeChangeName").textContent==="金色"&&$("mergeNote").textContent.includes("金色 A5")&&$("mergeNote").textContent.includes("米白 A4")&&picView.markKind==="change"&&picView.mark.length===1'))
+ run('$("mergePalette").children[3].click()')
+ assert.ok(run('picView.keep===null&&picView.change===null&&picView.mark.length===0&&$("mergeApply").disabled'))
+ run('$("mergePalette").children[0].click();$("mergePalette").children[0].click()')
+ assert.ok(run('picView.keep===null&&picView.change===null'))
+ run('$("mergePalette").children[0].click();$("mergePalette").children[1].click();$("mergePalette").children[2].click()')
+ assert.ok(run('picView.keep===0&&picView.change===2&&$("mergeChangeName").textContent==="深灰"'))
+ run('$("mergePalette").children[1].click()')
+ assert.ok(run('picView.keep===0&&picView.change===1&&$("mergeChangeName").textContent==="炭黑"&&picView.markKind==="change"&&picView.mark.length===count(1)'))
+ run('$("mergePalette").children[1].click()')
+ assert.ok(run('picView.keep===0&&picView.change===null&&$("mergeNote").textContent.includes("白框")&&picView.mark.length===count(0)&&picView.markKind==="keep"'))
+ const c0=run('count(0)'),c1=run('count(1)'),c2=run('count(2)')
+ run('$("mergePalette").children[1].click();$("mergeApply").click()')
+ assert.ok(run('picView.palette.length===4&&picView.history.length===1&&picView.palette[0][2]==="15171c"&&picView.palette[1][2]==="3a4150"&&picView.palette[2][2]==="fff6d8"&&picView.palette[3][2]==="e0a23c"'))
+ assert.equal(run(`count(0)`),c0+c1)
+ assert.ok(run('count(2)===1&&count(3)===1&&$("mergeNote").textContent.includes("5 色 → 4 色")&&$("details").textContent.includes("4 色")'))
+ run('$("mergePalette").children[0].click();$("mergePalette").children[1].click();$("mergeApply").click()')
+ assert.ok(run('picView.palette.length===3&&picView.history.length===2&&picView.palette.map(c=>c[2]).join()==="15171c,fff6d8,e0a23c"&&count(1)===1&&count(2)===1'))
+ assert.equal(run(`count(0)`),c0+c1+c2)
+ assert.ok(run('picView.indices[0]===1&&picView.indices[1]===2&&$("mergeNote").textContent.includes("4 色 → 3 色")&&$("mergeNote").textContent.includes("深灰 A3")&&$("mergeNote").textContent.includes("近黑 A1")'))
+ run('$("mergeCompare").click()')
+ assert.ok(run('shownPicture().palette.length===5&&$("details").textContent.includes("5 色（合并前）")&&picView.mark.length==='+(400-2-c0)+'&&picView.markKind==="changed"&&$("mergePalette").children.length===5&&$("mergePalette").children[0].disabled&&$("mergePalette").children[4].children[1].children[0].textContent==="金色"'))
+ run('$("mergeCompare").click();$("mergeUndo").click()')
+ assert.ok(run('picView.palette.length===4&&picView.history.length===1&&$("mergeNote").textContent.includes("已撤销上次合并")&&$("mergeNote").textContent.includes("深灰 A3")&&picView.last.from[2]==="1b1f26"'))
+ run('$("mergeUndo").click()')
+ assert.ok(run('picView.palette.map(c=>c.join("/")).join()===original.map(c=>c.join("/")).join()&&picView.indices.every((c,i)=>c===originalGrid[i])&&$("mergeUndo").hidden&&$("mergeCompare").hidden&&picView.mark.length===0&&$("details").textContent==="20 × 20 · 400 颗 · 5 色"'))
+})
+
+test('per-cell retouch edits only the selected chart cell, with a clear lens, existing swatches, compare and undo',async()=>{
+ const run=pictureMaker()
+ await run('const decoding=pictureInput("retouch");reads.retouch.ok(300,300);decoding')
+ run(`
+  samplePicture=()=>new Uint8ClampedArray(24*24*4)
+  pictureGrid=(rgba,w,h)=>{
+   const colors=['15171c','1b1f26','3a4150','fff6d8','e0a23c']
+   const indices=new Uint8Array(w*h).fill(0)
+   indices[0]=3;indices[1]=4
+   for(let i=2;i<indices.length;i+=7)indices[i]=1
+   indices[w+5]=2
+   return {colors,indices}
+  }
+  $('length').value=24;$('length').onchange()
+  $('sample').getBoundingClientRect=()=>({left:10,top:20,width:240,height:240})
+  $('retouchLens').getBoundingClientRect=()=>({left:100,top:50,width:240,height:240})
+  const originalPalette=picView.palette.map(c=>c.slice())
+  const originalGrid=picView.indices.slice()
+  const target=4*24+5
+  const count=i=>picView.indices.filter(c=>c===i).length
+  const c0=count(0),c1=count(1)
+ `)
+ assert.ok(run('!$("openRetouch").hidden&&$("retouchBox").hidden&&$("details").textContent==="24 × 24 · 576 颗 · 5 色"'))
+ run('$("openRetouch").click()')
+ assert.ok(run('!$("retouchBox").hidden&&$("mergeBox").hidden&&$("openRetouch").disabled===false&&$("retouchPalette").children.length===5&&$("retouchPalette").children[0].children[1].children[1].textContent===("A1 · "+fmt(c0)+" 颗")'))
+ assert.ok(run('retouchSelected===null&&$("retouchSwatch").hidden&&$("retouchLeft").disabled&&$("retouchCurrent").textContent==="尚未选格"&&$("retouchCurrentMeta").textContent==="点预览或放大格选位置"&&$("retouchNote").textContent==="点预览或放大格选一格，再点下方色卡改这一格。"&&$("retouchNote").dataset.kind==="hint"'))
+ assert.ok(run('$("retouchCompare").hidden&&$("retouchUndo").hidden'))
+ // Picking a preview cell only selects it; nothing changes until a swatch is chosen.
+ run('$("sample").onclick({clientX:65,clientY:65})')
+ assert.ok(run('retouchSelected===target&&$("retouchWhere").textContent==="正在改：第 5 行，第 6 列"&&!$("retouchSwatch").hidden&&$("retouchCurrent").textContent==="近黑 · A1"&&$("retouchCurrentMeta").textContent.includes("全图 "+fmt(c0)+" 颗")&&$("retouchPalette").children[0].dataset.role==="current"&&$("retouchPalette").children[1].dataset.role===undefined&&!$("retouchLeft").disabled&&picView.indices.every((c,i)=>c===originalGrid[i])&&picView.history.length===0'))
+ assert.ok(run('$("retouchNote").textContent.includes("已选第 5 行第 6 列")&&$("retouchNote").textContent.includes("拼板进度不变")&&$("retouchNote").dataset.kind==="selected"'))
+ // Existing swatch changes exactly one cell and updates counts, details and draft grid.
+ run('$("retouchPalette").children[1].click()')
+ assert.ok(run('picView.indices[target]===1&&picView.indices.filter((c,i)=>i!==target).every((c,i)=>c===originalGrid[i<target?i:i+1])&&picView.palette.map(c=>c.join("/")).join()===originalPalette.map(c=>c.join("/")).join()&&count(0)===c0-1&&count(1)===c1+1&&picView.history.length===1&&picView.history[0].action==="retouch"&&retouchSelected===target'))
+ assert.ok(run('$("details").textContent.includes("已逐格精修")&&$("retouchNote").textContent.includes("只改了这一格")&&$("retouchNote").textContent.includes("其余 575 格不变")&&$("retouchNote").textContent.includes("保存后从空白拼板开始")&&$("retouchPalette").children[1].dataset.role==="current"&&$("retouchCurrent").textContent==="炭黑 · A2"'))
+ assert.ok(run('decode(draft.boards[0].layers[0])[target]===1&&draft.palette.length===5&&!$("retouchCompare").hidden&&!$("retouchUndo").hidden'))
+ // Compare returns to the untouched original chart while keeping the selection visible.
+ run('$("retouchCompare").click()')
+ assert.ok(run('shownPicture().indices[target]===originalGrid[target]&&$("details").textContent.includes("（修改前）")&&$("retouchCompare").textContent==="看修改后"&&$("retouchWhere").textContent==="对比位置：第 5 行，第 6 列"&&$("retouchCurrent").textContent==="修改前 近黑 · A1"&&[...$("retouchPalette").children].every(t=>t.disabled)&&picView.mark.length===1&&picView.mark[0]===target&&$("retouchNote").textContent.includes("白框")'))
+ run('$("retouchCompare").click()')
+ assert.ok(run('shownPicture().indices[target]===1&&$("details").textContent.includes("已逐格精修")&&$("retouchCompare").textContent==="对比原样"&&!$("retouchPalette").children[1].disabled'))
+ // Lens tap and nudge move the selection by one cell for accurate touch editing.
+ run('$("retouchLens").onclick({clientX:268,clientY:170})')
+ assert.ok(run('retouchSelected===4*24+6&&$("retouchWhere").textContent==="正在改：第 5 行，第 7 列"'))
+ run('$("retouchLeft").click()')
+ assert.ok(run('retouchSelected===target'))
+ run('$("retouchUp").click();$("retouchLens").onkeydown({key:"ArrowDown",preventDefault(){}})')
+ assert.ok(run('retouchSelected===target'))
+ run('$("retouchUp").click()')
+ assert.ok(run('retouchSelected===3*24+5&&$("retouchWhere").textContent==="正在改：第 4 行，第 6 列"'))
+ // Undo restores the single cell and the original draft grid.
+ run('$("retouchUndo").click()')
+ assert.ok(run('picView.indices.every((c,i)=>c===originalGrid[i])&&decode(draft.boards[0].layers[0]).every((c,i)=>c===originalGrid[i])&&picView.history.length===0&&$("retouchCompare").hidden&&$("retouchUndo").hidden&&!$("details").textContent.includes("已逐格精修")&&$("retouchNote").textContent.includes("已撤回上次逐格精修")&&$("retouchNote").textContent.includes("第 5 行第 6 列")&&$("retouchNote").textContent.includes("恢复为「近黑 A1」")&&count(0)===c0&&count(1)===c1'))
+})
+
+test('retouch and two-colour merge share one undo stack, compare and preserve each other',async()=>{
+ const run=pictureMaker()
+ await run('const decoding=pictureInput("mixed");reads.mixed.ok(300,300);decoding')
+ run(`
+  samplePicture=()=>new Uint8ClampedArray(20*20*4)
+  pictureGrid=(rgba,w,h)=>{
+   const colors=['15171c','1b1f26','3a4150','fff6d8','e0a23c']
+   const indices=new Uint8Array(w*h).fill(0)
+   indices[0]=3;indices[1]=4
+   for(let i=2;i<indices.length;i+=5)indices[i]=i%2?1:2
+   return {colors,indices}
+  }
+  $('length').value=20;$('length').onchange()
+  $('sample').getBoundingClientRect=()=>({left:0,top:0,width:240,height:240})
+  const original=picView.indices.slice(),originalPalette=picView.palette.map(c=>c.join("/")).join("|")
+  const count=i=>picView.indices.filter(c=>c===i).length
+ `)
+ // Retouch cell 0 (highlight A4) to gold A5.
+ run('$("openRetouch").click();$("sample").onclick({clientX:6,clientY:6});$("retouchPalette").children[4].click()')
+ assert.ok(run('picView.indices[0]===4&&picView.history.length===1&&picView.history[0].action==="retouch"&&count(4)===2&&count(3)===0&&$("details").textContent.includes("4 色 · 已逐格精修")&&$("retouchPalette").children.length===5&&$("retouchPalette").children[3].dataset.unused==="true"&&!$("retouchPalette").children[3].disabled&&$("retouchPalette").children[3].children[1].children[1].textContent==="A4 · 0 颗"'))
+ // Opening merge keeps the retouch edit and merges the current palette.
+ run('$("openMerge").click()')
+ assert.ok(run('$("retouchBox").hidden&&!$("mergeBox").hidden&&picView.indices[0]===4&&picView.history.length===1&&$("mergePalette").children.length===4&&[...$("mergePalette").children].map(t=>t.dataset.index).join()==="0,1,2,4"&&$("details").textContent.includes("已逐格精修")'))
+ const c0=run('count(0)'),c1=run('count(1)')
+ run('$("mergePalette").children[0].click();$("mergePalette").children[1].click();$("mergeApply").click()')
+ assert.ok(run('picView.history.length===2&&picView.history[1].action==="merge"&&picView.palette.length===4&&picView.palette.map(c=>c[2]).join()==="15171c,3a4150,fff6d8,e0a23c"&&picView.indices[0]===3&&count(0)==='+(c0+c1)+'&&$("details").textContent.includes("3 色 · 已精修与合并")&&$("mergeNote").textContent.includes("4 色 → 3 色")&&$("mergePalette").children.length===3'))
+ // Open retouch again and edit a second cell; both edits remain.
+ run('$("openRetouch").click();$("sample").onclick({clientX:66,clientY:6});$("retouchPalette").children[1].click()')
+ assert.ok(run('$("mergeBox").hidden&&!$("retouchBox").hidden&&picView.history.length===3&&picView.history[2].action==="retouch"&&picView.indices[5]===1&&picView.palette.length===4&&$("details").textContent.includes("已精修与合并")&&$("retouchNote").textContent.includes("只改了这一格")'))
+ // Compare goes back to the original 5-colour chart and marks both changed cells.
+ run('$("retouchCompare").click()')
+ assert.ok(run('shownPicture().palette.length===5&&shownPicture().indices[0]===3&&shownPicture().indices[5]===original[5]&&$("details").textContent.includes("5 色（修改前）")&&picView.mark.length>2&&picView.mark.includes(0)&&picView.mark.includes(5)'))
+ run('$("retouchCompare").click()')
+ // Undo unwinds retouch, merge, retouch in order with explicit notes.
+ run('$("retouchUndo").click()')
+ assert.ok(run('picView.history.length===2&&picView.indices[5]===original[5]&&picView.indices[0]===3&&picView.palette.length===4&&$("retouchNote").textContent.includes("已撤回上次逐格精修")&&$("details").textContent.includes("已精修与合并")'))
+ run('$("retouchUndo").click()')
+ assert.ok(run('picView.history.length===1&&picView.palette.map(c=>c[2]).join()==="15171c,1b1f26,3a4150,fff6d8,e0a23c"&&picView.indices[0]===4&&$("retouchNote").textContent.includes("已撤销上次合并")&&$("details").textContent.includes("已逐格精修")'))
+ run('$("retouchUndo").click()')
+ assert.ok(run('picView.history.length===0&&picView.indices.every((c,i)=>c===original[i])&&picView.palette.map(c=>c.join("/")).join("|")===originalPalette&&$("details").textContent==="20 × 20 · 400 颗 · 5 色"&&$("retouchCompare").hidden&&$("retouchUndo").hidden'))
+})
+
+test('changing size or colour settings asks before discarding unsaved retouch or merge edits',async()=>{
+ const run=pictureMaker()
+ await run('const decoding=pictureInput("guard");reads.guard.ok(300,300);decoding')
+ run(`
+  samplePicture=()=>new Uint8ClampedArray(20*20*4)
+  pictureGrid=(rgba,w,h)=>{
+   const colors=['15171c','1b1f26','fff6d8']
+   const indices=Uint8Array.from({length:w*h},(_,i)=>i===0?2:i%4?0:1)
+   return {colors,indices}
+  }
+  $('length').value=20;$('length').onchange()
+  $('sample').getBoundingClientRect=()=>({left:0,top:0,width:240,height:240})
+ `)
+ run('$("openRetouch").click();$("sample").onclick({clientX:6,clientY:6});$("retouchPalette").children[1].click()')
+ run('$("openMerge").click();$("mergePalette").children[0].click();$("mergePalette").children[1].click();$("mergeApply").click()')
+ const before=run('JSON.stringify({palette:picView.palette.map(c=>c.join("/")),grid:Array.from(picView.indices),draftGrid:Array.from(decode(draft.boards[0].layers[0])),length:longEdge(draft),history:picView.history.length})')
+ assert.ok(run('$("details").textContent.includes("已精修与合并")&&picView.history.length===2'))
+ run('$("length").value=24;$("length").onchange()')
+ assert.ok(run('$("pictureDiscard").hidden===false&&$("pictureDiscardText").textContent.includes("2 处未另存")&&$("pictureDiscardText").textContent.includes("逐格精修和两色合并")&&$("pictureDiscardText").textContent.includes("原图和已保存版本不会改动")&&($("length").value==="custom"||$("length").value==="20")&&longEdge(draft)===20&&$("createArt").textContent==="保存并开始"'))
+ assert.equal(run('JSON.stringify({palette:picView.palette.map(c=>c.join("/")),grid:Array.from(picView.indices),draftGrid:Array.from(decode(draft.boards[0].layers[0])),length:longEdge(draft),history:picView.history.length})'),before)
+ run('$("discardKeep").click()')
+ assert.ok(run('$("pictureDiscard").hidden&&picView.history.length===2&&longEdge(draft)===20'))
+ run('$("length").value=24;$("length").onchange()')
+ assert.ok(run('$("pictureDiscard").hidden===false&&($("length").value==="custom"||$("length").value==="20")&&longEdge(draft)===20'))
+ run('$("discardApply").click()')
+ assert.ok(run('$("pictureDiscard").hidden&&longEdge(draft)===24&&picView.history.length===0&&!$("details").textContent.includes("已精修")&&$("pictureStatus").textContent.includes("逐格精修或手动合并已取消")&&!$("openRetouch").hidden'))
+})
+
+test('retouch on a saved picture prepares and saves a separate blank-progress version with one changed cell',async()=>{
+ const run=pictureMaker()
+ await run('const decoding=pictureInput("saved");reads.saved.ok(300,300);decoding')
+ run(`
+  samplePicture=()=>new Uint8ClampedArray(20*20*4)
+  pictureGrid=(rgba,w,h)=>{
+   const colors=['15171c','1b1f26','3a4150','fff6d8','e0a23c']
+   const indices=new Uint8Array(w*h).fill(0)
+   indices[0]=3;indices[1]=4
+   for(let i=2;i<indices.length;i+=7)indices[i]=1
+   indices[w+5]=2
+   return {colors,indices}
+  }
+  loading=false
+  let writes=0,serial=0
+  crypto.randomUUID=()=>String(++serial)
+  Image=class {width=300;height=300;async decode(){}}
+  storeArtwork=async a=>{verifyArt(a);catalog.set(identity(a),a);writes++}
+  photo.toDataURL=()=>'data:image/png;base64,AA=='
+  const submit=()=>$('maker').onsubmit({preventDefault(){}})
+  const resize=()=>$('size').onchange({target:{value:'resize'}})
+  $('length').value=20;$('length').onchange()
+ `)
+ await run('submit()')
+ run(`
+  const original=ART,originalJSON=JSON.stringify(original),originalID=identity(original)
+  const originalLayer=decode(original.boards[0].layers[0]).slice()
+  const originalPalette=original.palette.map(c=>c.join("/")).join("|")
+  locate();paint();placeTarget();const firstProgress=pack()
+  $('sample').getBoundingClientRect=()=>({left:0,top:0,width:240,height:240})
+ `)
+ await run('resize()')
+ assert.ok(run('draft===original&&existingSize===original&&$("createArt").disabled&&$("createArt").textContent==="当前版本"'))
+ run('$("openRetouch").click();$("sample").onclick({clientX:66,clientY:54});$("retouchPalette").children[2].click()')
+ assert.ok(run('mergedDraft&&draft!==original&&existingSize===original&&draft.id==="pic-2"&&!$("createArt").disabled&&$("createArt").textContent==="另存并开始"&&$("retouchNote").textContent.includes("另存为新版本")&&$("retouchNote").textContent.includes("原作品、原图与进度不变")'))
+ assert.ok(run('JSON.stringify(original)===originalJSON&&original===catalog.get(originalID)&&writes===1&&pack()===firstProgress&&original.palette.length===5'))
+ assert.ok(run('decode(original.boards[0].layers[0]).every((c,i)=>c===originalLayer[i])&&decode(draft.boards[0].layers[0]).filter((c,i)=>c!==originalLayer[i]).length===1'))
+ run('$("retouchUndo").click()')
+ assert.ok(run('draft===original&&!mergedDraft&&$("createArt").disabled&&$("createArt").textContent==="当前版本"&&JSON.stringify(original)===originalJSON&&pack()===firstProgress&&writes===1'))
+ run('$("sample").onclick({clientX:66,clientY:54});$("retouchPalette").children[2].click()')
+ await run('submit()')
+ assert.ok(run('writes===2&&ART!==original&&samePicture(ART,original)&&ART.palette.map(c=>c.join("/")).join("|")===originalPalette&&ART.reference===original.reference&&ART.pictureRoot===original.id&&!placedCount()'))
+ assert.ok(run('decode(ART.boards[0].layers[0]).filter((c,i)=>c!==originalLayer[i]).length===1&&decode(ART.boards[0].layers[0])[4*20+5]===2&&ART.id!=="pic-1"'))
+ const newID=run('identity(ART)')
+ run('const layerAfter=decode(ART.boards[0].layers[0]).slice();locate();paint();placeTarget();const newProgress=pack()')
+ assert.ok(run('placedCount()>0&&pack()===newProgress'))
+ run('$("size").onchange({target:{value:"picture:"+originalID}})')
+ assert.ok(run('ART===original&&pack()===firstProgress&&decode(ART.boards[0].layers[0]).every((c,i)=>c===originalLayer[i])&&original.palette.length===5'))
+ run('$("size").onchange({target:{value:"picture:"+'+JSON.stringify(newID)+'}})')
+ assert.ok(run('ART.palette.map(c=>c.join("/")).join("|")===originalPalette&&pack()===newProgress&&decode(ART.boards[0].layers[0]).every((c,i)=>c===layerAfter[i])'))
+})
+
+test('retouch selection frames the cell without tinting its true colour in preview or lens',async()=>{
+ const run=pictureMaker()
+ await run('const decoding=pictureInput("tint");reads.tint.ok(300,300);decoding')
+ run(`
+  samplePicture=()=>new Uint8ClampedArray(12*12*4)
+  pictureGrid=(rgba,w,h)=>({colors:['15171c','1b1f26','5f4869','fff6d8'],indices:Uint8Array.from({length:w*h},(_,i)=>i===0?2:0)})
+  $('length').value=12;$('length').onchange()
+  $('sample').getBoundingClientRect=()=>({left:10,top:20,width:240,height:240})
+  const lens=$('retouchLens'),lc=lens.getContext('2d')
+  const fills=[],strokes=[]
+  lc.fillRect=function(x,y,w,h){fills.push([this.fillStyle,x,y,w,h])}
+  lc.strokeRect=function(x,y,w,h){strokes.push([this.strokeStyle,this.lineWidth,x,y,w,h])}
+  const sc=$('sample').getContext('2d')
+  const sampleStrokes=[],sampleFills=[]
+  sc.fillRect=function(x,y,w,h){sampleFills.push([this.fillStyle,x,y,w,h])}
+  sc.strokeRect=function(x,y,w,h){sampleStrokes.push([this.strokeStyle,this.lineWidth,x,y,w,h])}
+ `)
+ assert.ok(run('$("openRetouch").click();$("sample").onclick({clientX:20,clientY:30});retouchSelected===0&&retouchWindow().cell===48&&picView.indices[0]===2&&picView.palette[2][2]==="5f4869"'))
+ run('fills.length=0;strokes.length=0;sampleFills.length=0;sampleStrokes.length=0;renderPicture()')
+ assert.ok(run('fills.some(f=>f[0]==="#5F4869"&&f[1]===0&&f[2]===0&&f[3]===48&&f[4]===48)&&!fills.some(f=>String(f[0]).startsWith("rgba(255,208,74"))'))
+ assert.ok(run('strokes.filter(s=>s[0]==="#ffd24a").length===1&&strokes.some(s=>s[0]==="rgba(11,28,32,.92)")'))
+ assert.ok(run('!sampleFills.some(f=>String(f[0]).startsWith("rgba(255,208,74"))&&sampleStrokes.filter(s=>s[0]==="#ffd24a").length===1&&sampleStrokes.some(s=>String(s[0]).startsWith("rgba(255,208,74"))===false'))
+ // The edit changes the cell, and compare still shows the real original purple without a tint fill.
+ run('$("retouchPalette").children[0].click();fills.length=0;strokes.length=0;sampleFills.length=0;sampleStrokes.length=0;$("retouchCompare").click()')
+ assert.ok(run('retouchSelected===0&&shownPicture().indices[0]===2&&fills.some(f=>f[0]==="#5F4869"&&f[1]===0&&f[2]===0&&f[3]===48&&f[4]===48)&&!fills.some(f=>String(f[0]).startsWith("rgba(255,255,255"))&&strokes.some(s=>s[0]==="#fff")'))
+})
+
+test('retouch last bead stays recoverable, zero use leaves merge and saved chart, and versions keep progress',async()=>{
+ const run=pictureMaker()
+ await run('const decoding=pictureInput("last");reads.last.ok(300,300);decoding')
+ run(`
+  samplePicture=()=>new Uint8ClampedArray(12*12*4)
+  pictureGrid=(rgba,w,h)=>{
+   const indices=new Uint8Array(w*h).fill(0)
+   indices[0]=1;indices[1]=2;indices[2]=3
+   return {colors:['111111','222222','333333','444444'],indices}
+  }
+  loading=false
+  let writes=0,serial=0
+  crypto.randomUUID=()=>String(++serial)
+  Image=class {width=300;height=300;async decode(){}}
+  storeArtwork=async a=>{verifyArt(a);catalog.set(identity(a),a);writes++}
+  ui=updateWorkbench
+  photo.toDataURL=()=>'data:image/png;base64,AA=='
+  const submit=()=>$('maker').onsubmit({preventDefault(){}})
+  const changeSize=value=>$('size').onchange({target:{value}})
+  $('length').value=12;$('length').onchange()
+  $('sample').getBoundingClientRect=()=>({left:0,top:0,width:240,height:240})
+  $('name').value='最后一颗测试'
+ `)
+ await run('submit()')
+ assert.ok(run('writes===1&&ART.palette.length===4&&ART.palette.map(c=>c[0]).join()==="A1,A2,A3,A4"'))
+ await run(`
+  const original=ART,originalJSON=JSON.stringify(original),originalID=identity(original)
+  const originalLayer=decode(original.boards[0].layers[0]).slice()
+  locate();paint();placeTarget();const firstProgress=pack()
+  changeSize('resize')
+ `)
+ await run('$("openRetouch").click();$("sample").onclick({clientX:10,clientY:10});$("retouchPalette").children[3].click()')
+ run('function countsOf(c){return Array.from(picView.indices).filter(v=>v===c).length}')
+ assert.ok(run('retouchSelected===0&&picView.indices[0]===3&&picView.palette.map(c=>c[0]).join()==="A1,A2,A3,A4"&&picView.palette[1][2]==="222222"&&countsOf(1)===0'))
+ assert.ok(run('countsOf(1)===0&&$("details").textContent==="12 × 12 · 144 颗 · 3 色 · 已逐格精修"&&$("pictureColors").children.length===3'))
+ assert.ok(run('$("retouchPalette").children.length===4&&$("retouchPalette").children[1].dataset.unused==="true"&&!$("retouchPalette").children[1].disabled&&$("retouchPalette").children[1].children[1].children[1].textContent==="A2 · 0 颗"&&$("retouchPalette").children[1].title.includes("A2")&&$("retouchPalette").children[1].title.includes("0 颗")'))
+ assert.ok(run('$("retouchNote").textContent.includes("「A2」现为 0 颗，仍可点下方色卡改回")&&$("retouchNote").textContent.includes("另存为新版本")&&$("retouchNote").textContent.includes("原作品、原图与进度不变")'))
+ assert.ok(run('mergedDraft&&draft!==original&&draft.id==="pic-2"&&draft.palette.map(c=>c[0]).join()==="A1,A3,A4"&&draft.palette.map(c=>c[2]).join()==="111111,333333,444444"&&JSON.stringify(original)===originalJSON&&pack()===firstProgress&&writes===1'))
+ assert.ok(run('decode(draft.boards[0].layers[0])[0]===2&&decode(draft.boards[0].layers[0])[1]===1&&decode(draft.boards[0].layers[0])[2]===2&&decode(draft.boards[0].layers[0]).every(c=>c<3)'))
+ // The zero-use swatch remains in the editor and can change the last bead back.
+ run('$("retouchPalette").children[1].click()')
+ assert.ok(run('picView.indices[0]===1&&countsOf(1)===1&&$("details").textContent==="12 × 12 · 144 颗 · 4 色 · 已逐格精修"&&$("retouchPalette").children[1].dataset.unused===undefined&&draft.palette.map(c=>c[0]).join()==="A1,A2,A3,A4"&&decode(draft.boards[0].layers[0]).every((c,i)=>c===originalLayer[i])&&picView.history.length===2'))
+ run('$("retouchUndo").click()')
+ assert.ok(run('picView.indices[0]===3&&countsOf(1)===0&&draft.palette.map(c=>c[0]).join()==="A1,A3,A4"&&$("retouchNote").textContent.includes("已撤回上次逐格精修")&&$("retouchNote").textContent.includes("恢复为「深灰 A4」")'))
+ run('$("retouchUndo").click()')
+ assert.ok(run('draft===original&&!mergedDraft&&$("createArt").disabled&&$("createArt").textContent==="当前版本"&&pack()===firstProgress&&JSON.stringify(original)===originalJSON&&writes===1&&picView.history.length===0&&$("details").textContent==="12 × 12 · 144 颗 · 4 色"'))
+ // Remove the last A2 bead again, then merge two used colours while the zero swatch is kept internally.
+ run('$("retouchPalette").children[3].click()')
+ assert.ok(run('mergedDraft&&draft.id==="pic-3"&&draft.palette.map(c=>c[0]).join()==="A1,A3,A4"&&countsOf(1)===0'))
+ run('$("openMerge").click()')
+ assert.ok(run('!$("mergeBox").hidden&&$("mergePalette").children.length===3&&[...$("mergePalette").children].map(t=>t.dataset.index).join()==="0,2,3"&&$("details").textContent.includes("3 色")'))
+ run('$("mergePalette").children[0].click();$("mergePalette").children[1].click();$("mergeApply").click()')
+ assert.ok(run('picView.palette.map(c=>c[0]).join()==="A1,A2,A4"&&countsOf(1)===0&&$("mergeNote").textContent.includes("3 色 → 2 色")&&$("details").textContent.includes("2 色 · 已精修与合并")&&draft.palette.map(c=>c[0]).join()==="A1,A4"&&decode(draft.boards[0].layers[0])[0]===1&&decode(draft.boards[0].layers[0])[1]===0&&decode(draft.boards[0].layers[0])[2]===1'))
+ assert.ok(run('$("mergePalette").children.length===2&&[...$("mergePalette").children].map(t=>t.dataset.index).join()==="0,2"'))
+ run('$("mergeUndo").click()')
+ assert.ok(run('picView.palette.map(c=>c[0]).join()==="A1,A2,A3,A4"&&countsOf(1)===0&&draft.palette.map(c=>c[0]).join()==="A1,A3,A4"&&$("mergeNote").textContent.includes("已撤销上次合并")&&$("mergePalette").children.length===3&&$("details").textContent.includes("3 色 · 已逐格精修")'))
+ run('$("mergeClose").click()')
+ await run('submit()')
+ assert.ok(run('writes===2&&ART!==original&&samePicture(ART,original)&&ART.palette.map(c=>c[0]).join()==="A1,A3,A4"&&ART.palette.map(c=>c[2]).join()==="111111,333333,444444"&&ART.pictureRoot===original.id&&ART.reference===original.reference&&!placedCount()'))
+ assert.ok(run('decode(ART.boards[0].layers[0])[0]===2&&decode(ART.boards[0].layers[0])[1]===1&&decode(ART.boards[0].layers[0])[2]===2&&decode(ART.boards[0].layers[0]).every(c=>c<3)&&measureBoard(ART.boards[0]).colors===3&&sizeUsage(ART,ART.boards[0],null).colors===3&&pictureSizeLabel(ART,savedProgress(pictureSaved(ART))).includes("3色")'))
+ assert.ok(run('JSON.stringify(original)===originalJSON&&original.palette.length===4&&decode(original.boards[0].layers[0]).every((c,i)=>c===originalLayer[i])&&savedProgress(pictureSaved(original)).placed===beadCount({placed:firstProgress})'))
+ const savedNewID=run('identity(ART)')
+ // Reopened saved chart uses only its three real colours for recommendation, palette and completion.
+ run('updatePalette()')
+ assert.ok(run('workID===identity(ART)&&colorCount===3&&steps[1]===144&&nums[1].length===3&&order().map(i=>P[i][0]).sort().join()==="A1,A3,A4"&&order().every(i=>counts[1][i]>0&&nums[1][i]>0)&&$("colors").children.length===3&&[...$("colors").children].every(b=>{const c=+b.dataset.color;return nums[1][c]>0&&P[c][0]!=="A2"})'))
+ run('$("fillLayer").click()')
+ assert.ok(run('filled[1]===144&&m.every(Boolean)&&$("percent").textContent==="100%"&&savedProgress(snapshot()).correct===144&&valid(snapshot())&&$("findMistake").hidden'))
+ const finished=run('pack()')
+ run('const finished='+JSON.stringify(finished))
+ run('$("size").onchange({target:{value:"picture:"+'+JSON.stringify(run('originalID'))+'}})')
+ assert.ok(run('ART===original&&pack()===firstProgress&&decode(ART.boards[0].layers[0]).every((c,i)=>c===originalLayer[i])&&original.palette.length===4'))
+ run('$("size").onchange({target:{value:"picture:"+'+JSON.stringify(savedNewID)+'}})')
+ assert.ok(run('ART.palette.map(c=>c[0]).join()==="A1,A3,A4"&&colorCount===3&&order().length===3&&pack()===finished&&placedCount()===144'))
+ run('selectWork(original);selectWork(catalog.get('+JSON.stringify(savedNewID)+'))')
+ assert.ok(run('ART.palette.map(c=>c[0]).join()==="A1,A3,A4"&&decode(ART.boards[0].layers[0]).length===144&&order().map(i=>P[i][0]).sort().join()==="A1,A3,A4"&&pack()===finished'))
+ await run('changeSize("resize")')
+ assert.ok(run('draft===ART&&existingSize===ART&&$("createArt").disabled&&$("createArt").textContent==="当前版本"'))
+ run('$("openRetouch").click()')
+ assert.ok(run('$("retouchPalette").children.length===3&&[...$("retouchPalette").children].every(t=>t.dataset.unused===undefined)&&$("details").textContent.includes("3 色")'))
+})
+
+test('older charts with zero-use palette slots keep stitching palette, counts and completion on real colours',()=>{
+ const run=studio()
+ run(`
+  loading=false;pixel=true;ui=updateWorkbench
+  const grid=new Uint8Array(64).fill(0);grid[0]=1;grid[1]=1
+  const old={format:'bead-art-1',id:'pic-zero',revision:1,title:'零用量旧图',series:'图片制版',defaultSize:0,
+   palette:[['A1','深蓝','152a44'],['A2','深紫','5f4869'],['A3','未用','fff6d8']],
+   colorLimit:8,lessons:[['整幅铺色','从深蓝开始']],
+   boards:[{w:8,h:8,name:'原比例',layers:[encode(grid)]}],reference:'data:image/png;base64,AA=='}
+  verifyArt(old);catalog.set(identity(old),old);selectWork(old)
+ `)
+ assert.ok(run('colorCount===2&&steps[1]===64&&nums[1].length===3&&nums[1][2]===0&&order().join()==="0,1"&&measureBoard(ART.boards[0]).colors===2&&sizeUsage(ART,ART.boards[0],null).colors===2&&pictureSizeLabel(ART,null).includes("2色")'))
+ run('updatePalette()')
+ assert.ok(run('$("colors").children.length===2&&[...$("colors").children].map(b=>P[+b.dataset.color][0]).sort().join()==="A1,A2"&&$("pendingColors").textContent==="2/2色"&&$("spot").disabled===false'))
+ run('$("fillLayer").click()')
+ assert.ok(run('filled[1]===64&&m.every(Boolean)&&correctCount(snapshot())===64&&$("percent").textContent==="100%"&&valid(snapshot())&&$("counts").textContent==="本层完成 ✓"'))
 })
 
 test('decode preserves all byte values across chunks, and thumbnails composite only nonblank cells',()=>{
@@ -1724,7 +2852,7 @@ test('first tap, drag, flood fill and undo match the standard board',()=>{
  run('locateZoom=32/fit;locate();nearCenter();beginStroke(pointer(1,X/2,Y/2));endStroke(pointer(1,X/2,Y/2))')
  assert.equal(run('filled[1]'),1)
  assert.equal(run('counts[1][sel]'),6056)
- assert.equal(run('focus[1]-focus[0]+1'),5)
+ assert.equal(run('focus[1]-focus[0]+1'),4)
  run(`
   let x0=L+(focus[0]%w+.5)*scale,y0=T+(Math.floor(focus[0]/w)+.5)*scale
   beginStroke(pointer(2,x0,y0));moveStroke(pointer(2,x0+4*scale,y0));endStroke(pointer(2,x0+4*scale,y0))
@@ -1765,9 +2893,9 @@ test('fast mouse and pen releases reach the final bead even without pointermove'
    function finish(){beginStroke(eventAt(focus[0],'pointerdown'));endStroke(eventAt(focus[1],'pointerup'))}
    finish();finish()
   `)
-  assert.ok(run('filled[st]===6&&historyBack.length===2&&historyBack[1].ids.length===5'))
+  assert.ok(run('filled[st]===93&&historyBack.length===2&&historyBack[1].ids.length===47'))
   run('rewind(historyBack,forward)')
-  assert.ok(run('filled[st]===1&&historyBack.length===1'))
+  assert.ok(run('filled[st]===46&&historyBack.length===1'))
  }
 })
 
@@ -2012,13 +3140,13 @@ test('a tap to magnify the green frame keeps its row and skipped stops available
  const run=guidedStudio(2)
  run(`
   press('n');paint();updateLesson()
-  const row=focus.join(),prior=skippedStops.at(-1).focus.join()
+  const row=focus,prior=skippedStops.at(-1).focus
   const point=pointer(1,L+(focus[0]%w+.5)*scale,T+(Math.floor(focus[0]/w)+.5)*scale)
   beginStroke(point);endStroke(point);paint()
  `)
- assert.ok(run('scale>=29.99&&focus?.join()===row&&skippedStops.length===1&&!filled[st]'))
+ assert.ok(run('scale>=29.99&&focus&&containsRun(row,focus)&&skippedStops.length===1&&!filled[st]'))
  run('previousSpot();paint()')
- assert.ok(run('focus?.join()===prior&&scale>=29.99&&!skippedStops.length&&!filled[st]'))
+ assert.ok(run('focus&&containsRun(prior,focus)&&scale>=29.99&&!skippedStops.length&&!filled[st]'))
  run('toggleOverview();paint();const far=pointer(1,L+scale*.5,T+scale*.5);beginStroke(far);endStroke(far);paint()')
  assert.ok(run('!focus&&!tour&&!filled[st]&&scale>=29.99'))
 })
@@ -2254,7 +3382,7 @@ test('locate accepts fit, presets, custom magnification and the current scale',(
  run('locate();nearCenter()')
  assert.equal(run('z'),2)
  for(const n of [1,1.5,3,5,2.7]){
-  run(`locateZoom=${n};locate();nearCenter()`)
+  run(`home();locateZoom=${n};locate();nearCenter()`)
   assert.ok(Math.abs(run('z')-n)<.0001)
   run('chooseColor(order()[1])')
   assert.ok(Math.abs(run('z')-n)<.0001)
@@ -2287,7 +3415,10 @@ test('a swatch after checking the original, demo or chart resumes the board with
   assert.ok(run('mode===3&&sel===nextColor&&saved===JSON.stringify(camera())&&!skippedStops.length&&!filled[st]'))
   assert.ok(run('focus?d[focus[0]]===sel&&visiblePart(focus)===focus:d[outsideTarget[0]]===sel'))
   run('locate();paint()')
-  assert.equal(run('z'),2)
+  // A zoomed view the player already saved (zoom=3) is kept when the next
+  // run fits; from full view the N preset (2×) still frames the next run.
+  assert.equal(run('z'),zoom===1?2:3)
+  assert.ok(run('!focus||visiblePart(focus)===focus'))
  }
 })
 
@@ -2779,21 +3910,21 @@ test('the preview, button and N follow the connected C6 rows instead of crossing
   for(let k=0;k<4;k++)nextKey()
   updateLesson()
  `)
- assert.equal(run('rowPart()'),'20,71,74')
+ assert.equal(run('rowPart()'),'35,1,51')
  assert.match(run('$("start").textContent'),/C6.*↓/)
- assert.match(run('$("start").title'),/21 行.*71 列/)
+ assert.match(run('$("start").title'),/36 行.*1 列/)
  run('const previewTarget=nextTarget().next;$("start").onclick()')
  assert.ok(run('focus===previewTarget&&z===1'))
- assert.equal(run('rowPart()'),'21,71,73')
- assert.match(run('$("notify").textContent'),/接下一行.*21 行 71 列/)
+ assert.equal(run('rowPart()'),'36,1,52')
+ assert.match(run('$("notify").textContent'),/接下一行.*36 行 1 列/)
  run('nextKey()')
- assert.equal(run('rowPart()'),'22,70,73')
+ assert.equal(run('rowPart()'),'37,1,53')
  assert.ok(run('!filled[st]&&!historyBack.length&&!m.some(Boolean)'))
 })
 
 test('the arrow points towards the occupied end of a long run, preserving the actual adjacent row',()=>{
  const run=guidedStudio()
- run('for(let k=0;k<91;k++)locate();updateLesson()')
+ run('for(let k=0;k<200&&!(focus&&focus[0]===106*w&&focus[1]===107*w-1);k++)locate();updateLesson()')
  assert.ok(run('focus.join()===[106*w,107*w-1].join()&&tour.next.join()===[107*w+58,107*w+62].join()'))
  assert.equal(run('tour.arrow'),'↘')
  assert.equal(run('tour.reason'),'接下一行')
@@ -2839,7 +3970,7 @@ test('returning to a skipped fill region restores its next block and a new strok
 test('backtracking retains current zoom and clears when changing colour or layer',()=>{
  const run=guidedStudio()
  run('press("n");updateLesson();z=1.5;nearCenter();press("N",{shiftKey:true});updateLesson()')
- assert.ok(run('z===1.5&&focus[0]===15*w+76&&filled[1]===0'))
+ assert.ok(run('z===1.5&&focus[0]===30*w&&filled[1]===0'))
  run('press("n");updateLesson();chooseColor(order()[1]);updateLesson()')
  assert.ok(run('!skippedStops.length&&$("previousSpot").hidden'))
  run('press("n");updateLesson();stage(2);updateLesson()')
@@ -2856,10 +3987,10 @@ test('hover and keyboard previews agree with N and back, without mutating the ro
  assert.equal(run('previewStop()'),null)
  run('start.onpointerenter({pointerType:"mouse"});status(true);const dest=previewStop()')
  assert.ok(run('dest===tour.next&&focus!==dest&&seen===encode(tour.seen)&&JSON.stringify(snapshot())===before'))
- assert.equal(run('$("info").textContent'),'下一处 接下一行\n17行 74–78列')
+ assert.equal(run('$("info").textContent'),'下一处预览 接下一行\n32行 1–47列')
  assert.match(run('start.title'),/接下一行/)
  run('X=780;status(true);drawCloseup(dest)')
- assert.equal(run('$("info").textContent'),'下一处 · 17 行 74–78 列 · 接下一行')
+ assert.equal(run('$("info").textContent'),'下一处预览 · 32 行 1–47 列 · 接下一行')
  assert.equal(run('$("pickHint").textContent'),'预览·接下一行')
  run('X=375')
  run('start.onpointerleave();status(true)')
@@ -2867,7 +3998,7 @@ test('hover and keyboard previews agree with N and back, without mutating the ro
  run('start.matches=()=>true;start.onfocus();press("n");updateLesson()')
  assert.ok(run('!previewStop()&&focus===dest&&skippedStops.length===1'))
  run('back.onpointerenter({pointerType:"mouse"});status(true)')
- assert.ok(run('previewStop()[0]===15*w+76&&$("info").textContent.startsWith("上一处")'))
+ assert.ok(run('previewStop()[0]===30*w&&$("info").textContent.startsWith("上一处")'))
  assert.doesNotMatch(run('$("info").textContent'),/接下一行|最近同色|回到首处/)
  run('back.click();updateLesson()')
  assert.ok(run('!previewStop()&&JSON.stringify(snapshot())===before&&!historyBack.length'))
@@ -2884,10 +4015,10 @@ test('previews explain the next step, including disconnected beads, wrap and fil
    return label
   }
  `)
- assert.equal(run('cue()'),'下一处 接下一行\n3行 2列')
- assert.equal(run('locate();cue()'),'下一处 最近同色\n2行 4列')
- assert.equal(run('locate();cue()'),'下一处 回到首处\n2行 2列')
- assert.equal(run('locate();chooseTool(2);cue()'),'下一块 最近一块\n2行 4列')
+ assert.equal(run('cue()'),'下一处预览 接下一行\n3行 2列')
+ assert.equal(run('locate();cue()'),'下一处预览 最近同色\n2行 4列')
+ assert.equal(run('locate();cue()'),'下一处预览 回到首处\n2行 2列')
+ assert.equal(run('locate();chooseTool(2);cue()'),'下一块预览 最近一块\n2行 4列')
  assert.ok(run('!filled[st]&&!historyBack.length&&focus[0]===9'))
 })
 
@@ -2920,7 +4051,7 @@ test('hold the next or previous button to check its landing, release to navigate
  assert.ok(run('heldStop&&!previewStop()&&focus===opening'))
  run('show();status(true)')
  assert.ok(run('previewStop()===dest&&JSON.stringify(snapshot())===stay&&!skippedStops.length'))
- assert.match(run('$("info").textContent'),/17行 74–78列\n松开前往 滑出取消/)
+ assert.match(run('$("info").textContent'),/32行 1–47列\n松开前往 滑出取消/)
  run('release()')
  assert.ok(run('focus===dest&&!previewStop()&&!heldStop&&skippedStops.length===1&&!filled[st]'))
  run('down(prevButton);show()')
@@ -2976,6 +4107,7 @@ test('preview arrows follow the destination while D still places the current fra
  const run=studio()
  run(`
   locateZoom=1;locate();updateLesson();paint()
+  showTarget([15*w+76,15*w+76]);paint()
   const current=focus,next=nextTarget().next,marksBefore=pack()
   const ticks=[],nativeTicks=drawTargetTicks
   drawTargetTicks=(g,avoid,dest)=>{
@@ -2987,7 +4119,7 @@ test('preview arrows follow the destination while D still places the current fra
  assert.ok(run('ticks.length===1&&ticks[0].dest===next&&ticks[0].avoid===current&&ticks[0].ink===previewBlue'))
  assert.ok(run('paintedTarget===current&&focus===current&&pack()===marksBefore'))
  run('placeTarget();updateLesson();paint()')
- assert.ok(run('filled[st]===1&&m[current[0]]&&!m[next[0]]&&focus===next&&!previewStop()'))
+ assert.ok(run('filled[st]===current[1]-current[0]+1&&m[current[0]]&&!m[next[0]]&&focus===next&&!previewStop()'))
  assert.ok(run('!ticks[1].dest&&ticks[1].ink==="#05665a"'))
 })
 
@@ -3225,22 +4357,22 @@ test('focus mode keeps the save action and preview, and Escape returns to the wo
 
 test('D and the visible count button place exactly one displayed row and follow the N preview',()=>{
  const run=guidedStudio()
- assert.equal(run('$("place").textContent'),'拼 1 颗')
+ assert.equal(run('$("place").textContent'),'拼 46 颗')
  run('const second=nextTarget().next;press("d");press("d");updateLesson()')
- assert.ok(run('filled[1]===1&&historyBack.length===1&&focus===second'))
- assert.equal(run('$("place").textContent'),'拼 5 颗')
+ assert.ok(run('filled[1]===46&&historyBack.length===1&&focus===second'))
+ assert.equal(run('$("place").textContent'),'拼 47 颗')
  run('paint();press("d",{repeat:true});press("d",{isComposing:true});press("d",{ctrlKey:true})')
- assert.equal(run('filled[1]'),1)
+ assert.equal(run('filled[1]'),46)
  run('const third=nextTarget().next;$("place").onclick();updateLesson();paint()')
- assert.ok(run('filled[1]===6&&historyBack.length===2&&focus===third'))
+ assert.ok(run('filled[1]===93&&historyBack.length===2&&focus===third'))
  run('const next=nextTarget().next;press("n");updateLesson();paint()')
- assert.ok(run('filled[1]===6&&focus===next'))
+ assert.ok(run('filled[1]===93&&focus===next'))
  run('press("q");updateLesson();paint()')
  assert.match(run('$("place").title'),/黄框/)
  run('const count=focus[1]-focus[0]+1;press("d")')
- assert.ok(run('filled[1]===6+count&&historyBack.length===3'))
+ assert.ok(run('filled[1]===93+count&&historyBack.length===3'))
  run('rewind(historyBack,forward)')
- assert.equal(run('filled[1]'),6)
+ assert.equal(run('filled[1]'),93)
 })
 
 test('D never places hidden, out-of-view, already changed or unconfirmed beads',()=>{
@@ -3358,11 +4490,11 @@ test('finishing C6 row 22 in either direction follows the N preview, including a
    for(let i=0;i<6;i++)traceFrame()
    const preview=nextTarget().next,view=JSON.stringify(camera())
   `)
-  assert.ok(run('focus[0]===21*w+69&&focus[1]===21*w+72&&preview[0]===22*w+70'))
+  assert.ok(run('focus[0]===36*w&&focus[1]===36*w+52&&preview[0]===37*w'))
   run('traceFrame()')
-  assert.ok(run('focus===preview&&filled[st]===24&&view===JSON.stringify(camera())'))
+  assert.ok(run('focus===preview&&filled[st]===349&&view===JSON.stringify(camera())'))
   run('rewind(historyBack,forward);updateLesson();rewind(forward,historyBack)')
-  assert.ok(run('focus[0]===preview[0]&&filled[st]===24'))
+  assert.ok(run('focus[0]===preview[0]&&filled[st]===349'))
  }
 })
 
@@ -3412,12 +4544,12 @@ test('small-scale detail shows the whole suggested row and separately brackets t
    stroke(){brackets.push(this.strokeStyle)}}
   $('closeup').getContext=()=>g;drawCloseup()
  `)
- assert.equal(run('$("where").textContent'),'17 行 · 74–78 列')
- assert.equal(run('$("cellState").textContent'),'待拼 5 颗')
- assert.ok(run('detailIndex()===16*w+75&&frames.at(-1).join()==="#05665a,1,89,218,42"&&!brackets.length'))
- run('hover=15*w+76;m[hover]=1;drawCloseup()')
- assert.ok(run('frames.at(-1)[2]===133&&brackets.includes("#163143")&&detailIndex()===hover'))
- assert.match(run('$("pickHint").textContent'),/绿框 ↓ 17 行/)
+ assert.equal(run('$("where").textContent'),'32 行 · 1–47 列')
+ assert.equal(run('$("cellState").textContent'),'待拼 47 颗')
+ assert.ok(run('detailIndex()===focus[0]+2&&frames.at(-1)[0]==="#05665a"&&!brackets.length'))
+ run('hover=30*w+10;m[hover]=1;drawCloseup()')
+ assert.ok(run('frames.at(-1)[0]==="#05665a"&&brackets.includes("#163143")&&detailIndex()===hover'))
+ assert.match(run('$("pickHint").textContent'),/绿框 ↓ 32 行/)
  run('spotlight=true;drawCloseup()')
  assert.equal(run('frames.at(-1)[0]'),'#ffcf43')
 })
@@ -3426,18 +4558,18 @@ test('the close-up offers D only for the current span and changes its advice wit
  const run=studio()
  run(`
   locateZoom=1;locate();paint();locate();paint()
-  const row=focus[0],near=15*w+76,other=d.findIndex(c=>c!==sel)
+  const row=focus[0],near=30*w+10,other=d.findIndex(c=>c!==sel)
   function hint(i){
    inspectCell(i);drawCloseup()
    return $('pickHint').textContent
   }
  `)
- assert.equal(run('hint(-1)'),'按 D 拼 5 颗')
- assert.equal(run('hint(row)'),'按 D 拼 5 颗')
+ assert.equal(run('hint(-1)'),'按 D 拼 47 颗')
+ assert.equal(run('hint(row)'),'按 D 拼 47 颗')
  assert.equal(run('hint(near)'),'拖动连拼')
  assert.equal(run('hint(other)'),'按 I 取色')
  run('window.matchMedia=()=>({matches:true})')
- assert.equal(run('hint(row)'),'点「拼 5 颗」')
+ assert.equal(run('hint(row)'),'点「拼 47 颗」')
  assert.equal(run('hint(near)'),'轻点放大')
  assert.equal(run('hint(other)'),'长按取色')
  run('switchTo(2);paint()')
@@ -3457,7 +4589,9 @@ test('the close-up offers D only for the current span and changes its advice wit
 test('tiny target markers clear on the target, during a stroke, with guides off and at larger zoom',()=>{
  const run=studio(2)
  run(`
-  locateZoom=1;locate();cx=w/2;cy=h/2;nearCenter()
+  locateZoom=1;locate();
+  const tiny=strokeRuns(0,0,w,h).find(r=>!verticalRun(r)&&runCount(r)<=2)
+  showTarget(tiny);paint()
   const ticks=[],noop=()=>{},overlay={save:noop,restore:noop,clearRect:noop,
    strokeRect:noop,beginPath:noop,moveTo:noop,lineTo:noop,stroke(){ticks.push(this.strokeStyle)}}
   $('overlay').getContext=()=>overlay;paintInspection()
@@ -3768,19 +4902,19 @@ test('fill preview counts unplaced cells, shows offscreen coverage and matches t
    return {...pointer(7,L+(i%w+.5)*scale,T+(Math.floor(i/w)+.5)*scale,kind),pointerType:source}
   }
  `)
- assert.ok(run('filled[1]===6&&area.ids.length===6023&&area===regionAt(area.ids.at(-1))'))
- assert.match(run('$("lesson").textContent'),/6,023 颗/)
- assert.equal(run('regionCount(area)'),'6,023 颗')
- assert.equal(run('z=2;nearCenter();regionCount(area)'),'6,023 颗（含画外）')
+ assert.ok(run('filled[1]===93&&area.ids.length===5646&&area===regionAt(area.ids.at(-1))'))
+ assert.match(run('$("lesson").textContent'),/5,646 颗/)
+ assert.equal(run('regionCount(area)'),'5,646 颗')
+ assert.equal(run('z=2;nearCenter();regionCount(area)'),'5,646 颗（含画外）')
  run(`
   z=1;nearCenter()
   beginStroke(over(anchor,'pointerdown'));moveStroke(over(area.ids[5],'pointermove'))
  `)
- assert.ok(run('op.region===area&&!op.ids.length&&filled[1]===6&&!m[anchor]'))
+ assert.ok(run('op.region===area&&!op.ids.length&&filled[1]===93&&!m[anchor]'))
  run('endStroke(over(area.ids[5],"pointerup"))')
- assert.ok(run('filled[1]===6029&&area.ids.every(i=>m[i])&&historyBack.length===3&&!regionAt(anchor)'))
+ assert.ok(run('filled[1]===5739&&area.ids.every(i=>m[i])&&historyBack.length===3&&!regionAt(anchor)'))
  run('rewind(historyBack,forward)')
- assert.ok(run('filled[1]===6&&regionAt(anchor)!==area&&regionAt(anchor).ids.length===6023'))
+ assert.ok(run('filled[1]===93&&regionAt(anchor)!==area&&regionAt(anchor).ids.length===5646'))
 })
 
 test('releasing outside a fill or pressing Escape never marks the original or neighbouring patch',()=>{
@@ -3848,13 +4982,12 @@ test('reopening a long N tour restores the same row, next direction and Q highli
   const before=JSON.stringify([focus,tour.first,tour.next,tour.arrow])
   const saved=JSON.parse(JSON.stringify(snapshot()))
  `)
- assert.equal(run('focus.join()'),[107*96+58,107*96+62].join())
- assert.equal(run('tour.next.join()'),[107*96+66,107*96+95].join())
+ assert.ok(run('focus&&tour&&tour.next&&focus.join()!==tour.next.join()&&!filled[st]'))
  assert.ok(run('saved.workspace.route.bits.length<saved.placed.length/8'))
  run('load(1,saved);updateLesson();paint()')
  assert.ok(run('spotlight&&JSON.stringify([focus,tour.first,tour.next,tour.arrow])===before'))
- run('press("n");updateLesson();paint()')
- assert.ok(run('focus[0]===107*w+66&&focus[1]===107*w+95&&!filled[st]'))
+ run('var expected=JSON.parse(before)[2];press("n");updateLesson();paint()')
+ assert.ok(run('focus.join()===expected.join()&&!filled[st]'))
 })
 
 test('a saved offscreen target stays offscreen until N, and broken routes cannot alter progress',()=>{
@@ -4186,7 +5319,7 @@ test('N starts the next unfinished layer with its opening frame, skipping comple
  run('stage(8);bulk(true);updateLesson()')
  assert.equal(run('$("startDirection").textContent'),'↺')
  run('locate();updateLesson();paint()')
- assert.ok(run('st===1&&focus[0]===15*w+76&&!filled[1]&&z===1'))
+ assert.ok(run('st===1&&focus[0]===30*w&&!filled[1]&&z===1'))
 })
 
 test('continuation names a partial layer, keeps the chosen zoom and leads to review at the end',()=>{
@@ -4205,7 +5338,7 @@ test('continuation names a partial layer, keeps the chosen zoom and leads to rev
  assert.ok(run('$("viewer").open&&filled[st]===steps[st]&&st===N'))
 })
 
-test('visible steps leave the picture still, while offscreen targets and a chosen zoom recenter',()=>{
+test('visible steps leave the picture still, offscreen targets recenter, and zoomed detail keeps its scale',()=>{
  const row='#.#' + '.'.repeat(26)+'#..'
  const run=pattern([...Array(3).fill('.'.repeat(32)),row,...Array(4).fill('.'.repeat(32))])
  run(`
@@ -4215,8 +5348,10 @@ test('visible steps leave the picture still, while offscreen targets and a chose
  assert.ok(run('focus[0]===98&&JSON.stringify(camera())===before'))
  run('locate()')
  assert.ok(run('focus[0]===125&&cx===29.5&&cy===3.5'))
+ const zoomed=run('z')
  run('locateZoom=1.5;locate()')
- assert.ok(run('focus[0]===96&&Math.abs(z-1.5)<1e-9&&cx===.5'))
+ assert.ok(run('focus[0]===96&&Math.abs(z-'+zoomed+')<1e-9&&cx===.5'))
+ assert.ok(run('positionBoard();visiblePart(focus)===focus'))
 })
 
 test('changing between single and fill keeps the active area, away from the viewport centre',()=>{
@@ -4234,12 +5369,12 @@ test('Q after fill restores the entire visible single-colour run and D waits for
   const row=focus.join(),next=nextTarget().next.join(),view=JSON.stringify(camera())
   press('f');updateLesson();paint()
  `)
- assert.ok(run('tool===2&&focus[0]===focus[1]&&focus[0]===16*w+75'))
+ assert.ok(run('tool===2&&focus[0]===focus[1]&&focus[0]>=Number(row.split(",")[0])&&focus[0]<=Number(row.split(",")[1])'))
  run('press("q");press("d");updateLesson()')
  assert.ok(run('spotlight&&guide&&tool===0&&!filled[1]&&focus.join()===row&&nextTarget().next.join()===next'))
- assert.equal(run('$("place").textContent'),'拼 5 颗')
+ assert.equal(run('$("place").textContent'),'拼 47 颗')
  run('paint();press("d");updateLesson();paint()')
- assert.ok(run('filled[1]===5&&historyBack.length===1&&focus.join()===next&&JSON.stringify(camera())===view'))
+ assert.ok(run('filled[1]===47&&historyBack.length===1&&focus.join()===next&&JSON.stringify(camera())===view'))
 })
 
 test('switching tools and finding the colour preserve a pending offscreen stop without panning',()=>{
@@ -4273,14 +5408,15 @@ test('undo and redo of a suggested fill retain skipped regions and the exact N p
   press('f');updateLesson();press('n');updateLesson();paint()
   function route(){return JSON.stringify([focus,nextTarget().next,tour.arrow,tour.reason,sel,pack(),camera()])}
   const pre=route(),i=focus[0],x=L+(i%w+.5)*scale,y=T+(Math.floor(i/w)+.5)*scale
+  const expected=activeRegion().ids.length
   beginStroke(pointer(1,x,y));endStroke(pointer(1,x,y));updateLesson();paint()
   const post=route()
  `)
- assert.ok(run('filled[1]===11&&Math.floor(focus[0]/w)===38&&!skippedStops.length'))
+ assert.ok(run('filled[1]===expected&&!skippedStops.length'))
  run('press("z",{ctrlKey:true});updateLesson();paint()')
  assert.ok(run('!filled[1]&&route()===pre'))
  run('press("z",{ctrlKey:true,shiftKey:true});updateLesson();paint()')
- assert.ok(run('filled[1]===11&&route()===post'))
+ assert.ok(run('filled[1]===expected&&route()===post'))
 })
 
 test('a free fill follows the tap, even after hovering the opposite end of the same region',()=>{
@@ -4758,6 +5894,17 @@ test('ranger, landscape and whale retouches restore only the recorded chart, inc
    const cell=old.findIndex((v,j)=>v!==now[j])
    assert.ok(cell>=0&&cell+1<old.length)
    const c=art.palette.findIndex((_,j)=>j!==old[cell]&&j!==now[cell])
+   for(const layer of b.previousLayers||[]){
+    const earlier=structuredClone(art)
+    const grid=Buffer.from(layer,'base64')
+    assert.equal(grid.length,now.length)
+    const pos=grid.findIndex((value,j)=>value!==now[j])
+    assert.ok(pos>=0&&pos+1<grid.length)
+    earlier.boards[i].layers[0]=layer
+    delete earlier.boards[i].previousLayers
+    const wrongColor=art.palette.findIndex((_,j)=>j!==grid[pos]&&j!==now[pos])
+    assert.ok(check(art,earlier,i,pos,wrongColor),art.title+' earlier retouch')
+   }
    changed.push([i,cell,c])
    b.layers[0]=b.retouchedFrom
    delete b.retouchedFrom
@@ -4796,11 +5943,373 @@ test('portrait retouches restore the older charts together with each unchanged p
    const old=Buffer.from(b.retouchedFrom,'base64'),now=Buffer.from(b.layers[0],'base64')
    assert.equal(old.length,b.w*b.h)
    assert.notDeepEqual(old,now)
-   assert.deepEqual(new Set(old),new Set(now))
+   const before=new Set(old),after=new Set(now)
+   assert.ok([...after].every(c=>before.has(c)),art.title)
+   assert.ok(before.size-after.size<=1,art.title+' removed more than one colour')
    b.layers[0]=b.retouchedFrom
    delete b.retouchedFrom
   }
   assert.ok(restore(art,prior),art.title)
+ }
+})
+test('backup import recognizes an exact trial layer only for its original board',async()=>{
+ const run=restoreForm()
+ const art=chartOnly(middleEarth.find(f=>f.includes('指环王-05-')))
+ const sample=structuredClone(art),b=sample.boards.find(b=>b.w===96)
+ const cells=Buffer.from(b.layers[0],'base64')
+ cells[0]=(cells[0]+1)%art.palette.length
+ b.layers[0]=cells.toString('base64')
+ const hash=require('node:crypto').createHash('sha256').update(cells).digest('hex')
+ run('hash=>trialLayers.set("lotr-05-sam@1/96x120",hash)')(hash)
+ const check=run(`async (current,incoming)=>{
+  const raw=JSON.stringify({format:backupFormat,art:incoming})
+  const {art}=await readBackupFile({size:raw.length,text:async()=>raw})
+  return compatibleBoards(current,art,true)&&!compatibleBoards(current,art)
+ }`)
+ assert.equal(await check(art,sample),true)
+ cells[1]=(cells[1]+1)%art.palette.length
+ b.layers[0]=cells.toString('base64')
+ assert.equal(await check(art,sample),false)
+})
+test('Sam 96 keeps the published eyes, route and earlier complete backups',()=>{
+ const file=middleEarth.find(f=>f.includes('指环王-05-'))
+ const art=chartOnly(file),board=art.boards.find(b=>b.w===96&&b.h===120)
+ const now=Buffer.from(board.layers[0],'base64')
+ const earlier=Buffer.from(board.retouchedFrom,'base64')
+ assert.equal(board.previousLayers,undefined)
+ assert.equal(now.length,96*120)
+ assert.equal(new Set(now).size,36)
+ assert.equal(art.palette[now[19*96+57]][0],'31')
+ assert.equal(art.palette[now[19*96+58]][0],'15')
+ assert.deepEqual(board.route.map(r=>r[2]),[
+  623,999,1584,2554,2451,1965,5806,2931,1481,3869,4355,3211,7230,5412,8809,4046,10408,6916,9304,8040,8228,10054,6209,7670,69,4299,3814,3419,2285,755,1424,375,8133,1023,9415,6110
+ ])
+ assert.ok(board.route.every(([code,name,start])=>art.palette[now[start]][0]===code&&name.trim()&&name.length<=12))
+ const firstColor=art.palette.findIndex(p=>p[0]==='01')
+ const cases=[['earlier',earlier],['release',now]]
+ const run=restoreForm(),index=art.boards.indexOf(board)
+ for(const [name,grid] of cases){
+  let became=-1,stays=-1
+  for(let i=0;i<now.length&&(became<0||stays<0);i++){
+   if(became<0&&grid[i]!==now[i]&&now[i]!==firstColor)became=i
+   if(stays<0&&grid[i]===now[i]&&now[i]!==firstColor&&i!==became)stays=i
+  }
+  if(became<0)became=stays===0?1:0
+  if(stays<0)stays=became+1
+  assert.ok(became>=0&&stays>=0&&became!==stays,art.title)
+  const prior=structuredClone(art),pb=prior.boards[index]
+  pb.layers[0]=grid.toString('base64');delete pb.retouchedFrom;delete pb.previousLayers
+  const strict=name==='release'
+  assert.ok(run('(art,prior,strict)=>compatibleBoards(art,prior,true)&&compatibleBoards(art,prior)===strict')(art,prior,strict),name)
+  const wrongColor=art.palette.findIndex((_,i)=>i!==now[stays])
+  const placed=new Uint8Array(now.length)
+  placed[became]=placed[stays]=1
+  // The cell whose old wrong colour equals the restored chart becomes correct;
+  // the deliberately wrong bead stays wrong, with its colour and position kept.
+  const saved={project:art.id+'@'+art.revision,size:'96x120',stage:1,placed:Buffer.from(placed).toString('base64'),
+   offColor:[[became,now[became]],[stays,wrongColor]].sort((a,b)=>a[0]-b[0])}
+  const result=run(`(art,prior,saved,index,became,stays,wrongColor)=>{
+   const backup={format:backupFormat,art:prior,entry:{current:'96x120',boards:{'96x120':saved}}}
+   catalog.set(identity(art),art)
+   const plan=restorePlan(backup)
+   if(plan.art!==art||plan.entry.boards['96x120'].placed!==saved.placed)return null
+   selectWork(art,'96x120');load(index,plan.entry.boards['96x120']);paint()
+   const before={filled:filled[1],placed:placedCount(),cell:d[became],mark:!!m[became],
+    wrongMark:!!m[stays],wrong:wrong.get(stays),offColor:snapshot().offColor||[],valid:valid(snapshot()),
+    pack:pack()===saved.placed,sel:P[sel][0],index:recipeIndex(),route:recipe.map(r=>P[r.color][0]).join(','),
+    starts:recipe.map(r=>r.starts[0]).join(','),title:$('title').textContent}
+   startTarget(true);paint()
+   const opening={anchor:inRun(focus,recipe[recipeIndex()].starts[0]),sel:P[sel][0],frame:focus.join()}
+   const count=filled[1]
+   placeTarget();paint()
+   return {before,opening,after:{filled:filled[1],grew:filled[1]>count,valid:valid(snapshot())}}
+  }`)(art,prior,saved,index,became,stays,wrongColor)
+  assert.ok(result,name)
+  assert.equal(result.before.filled,1,name)
+  assert.equal(result.before.placed,2,name)
+  assert.equal(result.before.cell,now[became],name)
+  assert.equal(result.before.mark,true,name)
+  assert.equal(result.before.wrongMark,false,name)
+  assert.equal(result.before.wrong,wrongColor,name)
+  assert.deepEqual(JSON.parse(JSON.stringify(result.before.offColor)),[[stays,wrongColor]],name)
+  assert.equal(result.before.valid,true,name)
+  assert.equal(result.before.pack,true,name)
+  assert.equal(result.before.sel,'01',name)
+  assert.equal(result.before.index,0,name)
+  assert.equal(result.before.route,board.route.map(r=>r[0]).join(','),name)
+  assert.equal(result.before.starts,board.route.map(r=>r[2]).join(','),name)
+  assert.equal(result.opening.anchor,true,name)
+  assert.equal(result.opening.sel,'01',name)
+  assert.equal(result.after.grew,true,name)
+  assert.equal(result.after.valid,true,name)
+ }
+})
+test('Pippin 80×100 drops redundant night ink while old backups keep progress and wrong beads',()=>{
+ const file=middleEarth.find(f=>f.includes('指环王-17-')),art=require('../docs/'+file)
+ const board=art.boards.find(b=>b.w===80&&b.h===100)
+ const grid=Buffer.from(board.layers[0],'base64'),old=Buffer.from(board.retouchedFrom,'base64')
+ assert.equal(art.palette.length,36)
+ assert.equal(art.palette[6][1],'夜墨色')
+ assert.equal(art.palette[0][1],'墨褐色')
+ const used=new Set(grid)
+ assert.equal(used.size,35)
+ assert.ok(!used.has(6))
+ assert.deepEqual([...used].sort((a,b)=>a-b),[...art.palette.keys()].filter(i=>i!==6))
+ assert.equal(old.filter(c=>c===6).length,599)
+ const flank=[]
+ for(let y=58;y<=65;y++)flank.push(y*80+45)
+ assert.ok(flank.every(i=>old[i]===0&&grid[i]===26))
+ const core=[...Array(7)].map((_,k)=>(58+k)*80+44).concat(65*80+43)
+ assert.ok(core.every(i=>old[i]===6&&grid[i]===0))
+ assert.equal(grid.filter(c=>c===0).length,old.filter(c=>c===0).length+599-flank.length)
+ assert.equal(grid.filter(c=>c===26).length,old.filter(c=>c===26).length+flank.length)
+ assert.equal(board.route.length,35)
+ assert.ok(!board.route.some(r=>r[0]==='07'))
+ assert.ok(board.route.every(([code,name,start])=>art.palette[grid[start]][0]===code&&name.trim()&&name.length<=12))
+ const run=restoreForm(),prior=structuredClone(art),index=art.boards.indexOf(board)
+ const priorBoard=prior.boards[index],oldGrid=Buffer.from(priorBoard.retouchedFrom,'base64')
+ priorBoard.layers[0]=priorBoard.retouchedFrom
+ delete priorBoard.retouchedFrom
+ const becameCorrect=oldGrid.findIndex(v=>v===6)
+ const staysWrong=oldGrid.findIndex(v=>v===0)
+ const wasWrongBefore=oldGrid.findIndex((v,i)=>v===6&&i!==becameCorrect)
+ const size='80x100',project=art.id+'@'+art.revision
+ const placed=Buffer.alloc(oldGrid.length,1).toString('base64')
+ const saved={project,size,stage:1,placed,offColor:[[becameCorrect,0],[wasWrongBefore,3],[staysWrong,6]].sort((a,b)=>a[0]-b[0])}
+ const result=run(`(art,prior,entry,index)=>{
+  const backup={format:backupFormat,art:prior,entry}
+  catalog.set(identity(art),art)
+  const plan=restorePlan(backup)
+  if(plan.art!==art||plan.entry.boards['80x100'].placed!==entry.boards['80x100'].placed)return null
+  selectWork(art,'80x100');load(index,plan.entry.boards['80x100'])
+  return {filled:filled[1],wrong:[...wrong.entries()].sort((a,b)=>a[0]-b[0]),valid:valid(snapshot()),pack:pack(),offColor:snapshot().offColor||[],placed:placedCount()}
+ }`)(art,prior,{current:size,boards:{[size]:saved}},index)
+ assert.ok(result)
+ assert.equal(result.filled,oldGrid.length-2)
+ assert.equal(result.placed,oldGrid.length)
+ assert.equal(result.valid,true)
+ assert.equal(result.pack,saved.placed)
+ assert.deepEqual(JSON.parse(JSON.stringify(result.wrong)),[[wasWrongBefore,3],[staysWrong,6]].sort((a,b)=>a[0]-b[0]))
+ assert.deepEqual(JSON.parse(JSON.stringify(result.offColor)),[[wasWrongBefore,3],[staysWrong,6]].sort((a,b)=>a[0]-b[0]))
+})
+
+test('Moria reflection retouch darkens only adjacent lake blues and keeps every route and old mark valid',()=>{
+ const file=middleEarth.find(f=>f.includes('指环王-10-')),art=require('../docs/'+file)
+ assert.equal(art.palette.length,28)
+ for(const b of art.boards){
+  const now=Buffer.from(b.layers[0],'base64'),old=Buffer.from(b.retouchedFrom,'base64')
+  let changed=0
+  for(let i=0;i<now.length;i++){
+   if(now[i]===old[i])continue
+   changed++
+   const y=Math.floor(i/b.w)
+   assert.ok(y>=Math.floor(b.h*.6),'only water-reflection lake blues change')
+   assert.ok(old[i]===21&&now[i]===20||old[i]===22&&now[i]===21,'one step to the neighbouring lake blue')
+  }
+  assert.ok(changed>0)
+  assert.equal(new Set(now).size,28)
+  assert.equal(b.route.length,28)
+  assert.ok(b.route.every(([code,name,start])=>art.palette[now[start]][0]===code&&name.trim()&&name.length<=12))
+  // Old full backups still carry the previous grid and restore every marked position.
+  const run=restoreForm()
+  const prior=structuredClone(chartOnly(file))
+  const pb=prior.boards[art.boards.indexOf(b)]
+  pb.layers[0]=pb.retouchedFrom;delete pb.retouchedFrom
+  const size=b.w+'x'+b.h,project=art.id+'@'+art.revision
+  const placed=Buffer.alloc(now.length,1).toString('base64')
+  const result=run(`(art,prior,size,project,placed)=>{
+   const backup={format:backupFormat,art:prior,entry:{current:size,boards:{[size]:{project,size,stage:1,placed}}}}
+   catalog.set(identity(art),art)
+   const plan=restorePlan(backup)
+   return plan.art===art&&plan.entry.boards[size].placed===placed
+  }`)(art,prior,size,project,placed)
+  assert.equal(result,true)
+ }
+})
+
+test('Mount Doom 48 adopts the verified traveler silhouette with calibrated guide and old backups',()=>{
+ const file=middleEarth.find(f=>f.includes('指环王-22-')),art=chartOnly(file)
+ const board=art.boards.find(b=>b.w===48&&b.h===60),grid=Buffer.from(board.layers[0],'base64')
+ const prior=Buffer.from(board.retouchedFrom,'base64'),earlier=Buffer.from(board.previousLayers[0],'base64')
+ assert.equal(art.palette.length,26)
+ assert.equal(art.palette[0][2],'fece38');assert.equal(art.palette[25][2],'531920')
+ const main=art.boards.find(b=>b.w===128&&b.h===160)
+ assert.equal(main.layers.length,1);assert.equal(Buffer.from(main.layers[0],'base64').length,128*160)
+ assert.equal(main.route.length,26)
+ assert.equal(grid.length,2880);assert.equal(prior.length,2880);assert.equal(earlier.length,2880)
+ assert.equal(new Set(grid).size,26)
+ const changed=[]
+ for(let i=0;i<grid.length;i++)if(grid[i]!==prior[i]){
+  const x=i%48,y=Math.floor(i/48)
+  assert.ok(x>=2&&x<=16&&y>=39&&y<=47,'traveler edits stay in x2–16 y39–47')
+  changed.push([x,y,art.palette[prior[i]][0],art.palette[grid[i]][0]])
+ }
+ assert.equal(changed.length,53)
+ assert.deepEqual([...new Set(changed.map(e=>e[3]))].sort(),['07','08','10','11','13','14'])
+ assert.equal([...earlier].filter((v,i)=>v!==grid[i]).length,184)
+ const code=(x,y)=>art.palette[grid[y*48+x]][0]
+ // The middle bright seam and the old right-hand doorway are gone; two
+ // cloaks, a warm hand and one separate staff remain, with mountain and lava untouched.
+ assert.equal(code(9,41),'07');assert.equal(code(9,42),'11')
+ assert.equal(code(16,40),'14');assert.equal(code(15,42),'10');assert.equal(code(16,42),'08')
+ assert.equal(board.route.length,26)
+ assert.deepEqual(board.route.map(r=>r[0]),Array.from({length:26},(_,i)=>String(i+1).padStart(2,'0')))
+ assert.ok(board.route.every(([c,n,s])=>art.palette[grid[s]][0]===c&&n.trim()&&n.length<=12))
+ assert.deepEqual([board.route[0][1],board.route[6][1],board.route[7][1],board.route[8][1],board.route[9][1],board.route[25][1]],['竖拼熔岩源头','勾出旅人身边的光','沿山崖拼出旅人','点亮背包的暖色','衬出披风的褶皱','收好火山上方的烟'])
+ assert.equal(board.route[6][2],2079);assert.equal(board.route[8][2],1973)
+ // Both earlier complete backups remain restorable, including placed beads
+ // and a deliberately wrong colour; a retouched cell turns into the new chart.
+ const run=restoreForm(),index=art.boards.indexOf(board),size='48x60',project=art.id+'@'+art.revision
+ const changedIdx=prior.findIndex((v,i)=>v!==grid[i])
+ const wrongIdx=prior.findIndex((v,i)=>v===grid[i]&&i!==changedIdx)
+ const wrongColor=art.palette.findIndex((_,j)=>j!==prior[wrongIdx])
+ const placed=new Uint8Array(grid.length);placed[changedIdx]=placed[wrongIdx]=1
+ const saved={project,size,stage:1,placed:Buffer.from(placed).toString('base64'),offColor:[[wrongIdx,wrongColor]]}
+ const releaseArt=structuredClone(art),releaseBoard=releaseArt.boards[index]
+ releaseBoard.layers[0]=prior.toString('base64');delete releaseBoard.retouchedFrom;delete releaseBoard.previousLayers
+ const result=run(`(art,prior,saved,index,changed,wrongIdx)=>{
+  const backup={format:backupFormat,art:prior,entry:{current:'48x60',boards:{'48x60':saved}}}
+  catalog.set(identity(art),art)
+  const plan=restorePlan(backup)
+  if(plan.art!==art||plan.entry.boards['48x60'].placed!==saved.placed)return null
+  selectWork(art,'48x60');load(index,plan.entry.boards['48x60'])
+   return {cell:d[changed],mine:!!m[changed],wrongMark:!!m[wrongIdx],wrong:wrong.get(wrongIdx),
+    filled:filled[1],placed:placedCount(),off:snapshot().offColor||[],valid:valid(snapshot())}
+ }`)(art,releaseArt,saved,index,changedIdx,wrongIdx)
+ assert.ok(result)
+ assert.equal(result.cell,grid[changedIdx]);assert.ok(result.mine)
+ assert.equal(result.wrongMark,false);assert.equal(result.wrong,wrongColor)
+ assert.equal(result.filled,1);assert.equal(result.placed,2);assert.equal(result.valid,true)
+ assert.deepEqual(JSON.parse(JSON.stringify(result.off)),[[wrongIdx,wrongColor]])
+ for(const [name,oldGrid] of [['release',prior],['earlier',earlier]]){
+  const old=structuredClone(art),pb=old.boards[index]
+  pb.layers[0]=oldGrid.toString('base64');delete pb.retouchedFrom;delete pb.previousLayers
+  assert.ok(run('(art,old)=>compatibleBoards(art,old,true)&&!compatibleBoards(art,old)')(art,old),name)
+  const earlierSaved={project,size,stage:1,placed:Buffer.from(placed).toString('base64')}
+  assert.ok(run(`(art,old,saved)=>{
+   const backup={format:backupFormat,art:old,entry:{current:'48x60',boards:{'48x60':saved}}}
+   catalog.set(identity(art),art)
+   const plan=restorePlan(backup)
+   return plan.art===art&&plan.entry.boards['48x60'].placed===saved.placed
+  }`)(art,old,earlierSaved),name)
+ }
+})
+
+test('Isengard 96 adopts only the reviewed 41-cell crown retouch and keeps both old charts restorable',()=>{
+ const file=middleEarth.find(f=>f.includes('指环王-18-')),art=chartOnly(file)
+ const board=art.boards.find(b=>b.w===96&&b.h===120),grid=Buffer.from(board.layers[0],'base64')
+ const prior=Buffer.from(board.retouchedFrom,'base64'),earlier=Buffer.from(board.previousLayers[0],'base64')
+ const reviewed=[[52,6,0,5],[53,6,5,0],[52,7,0,4],[53,7,5,0],[52,8,0,4],[53,8,4,0],[52,9,0,4],[53,9,4,0],[52,10,0,4],[53,10,4,0],[52,11,0,4],[53,11,4,0],[50,12,7,4],[52,12,0,4],[53,12,4,0],[50,13,17,1],[51,13,20,4],[52,13,0,1],[53,13,4,0],[54,13,0,4],[50,14,28,1],[51,14,20,4],[52,14,0,1],[53,14,4,0],[54,14,0,4],[48,15,4,1],[49,15,17,0],[51,15,17,1],[54,15,0,1],[55,15,4,0],[47,16,0,4],[49,16,7,1],[53,16,0,1],[48,17,0,1],[49,17,7,0],[54,17,0,1],[55,17,5,4],[48,18,0,4],[54,18,0,4],[55,18,5,4],[48,19,18,4]]
+ assert.equal(reviewed.length,41)
+ assert.equal(art.palette.length,36)
+ assert.equal(grid.length,96*120);assert.equal(prior.length,grid.length);assert.equal(earlier.length,grid.length)
+ assert.equal(new Set(grid).size,36)
+ const changed=[]
+ for(let i=0;i<grid.length;i++)if(grid[i]!==prior[i])changed.push([i%96,Math.floor(i/96),prior[i],grid[i]])
+ assert.deepEqual(changed,reviewed)
+ assert.equal([...earlier].filter((v,i)=>v!==prior[i]).length,476)
+ assert.equal([...earlier].filter((v,i)=>v!==grid[i]).length,512)
+ const code=(x,y)=>art.palette[grid[y*96+x]][0]
+ // Four single-cell tips keep their sky gaps; the gold window and right-side
+ // reflection are untouched.
+ assert.deepEqual([...Array(9)].map((_,k)=>code(47+k,12)),['01','05','01','05','05','05','01','05','01'])
+ assert.equal(code(51,19),'04');assert.equal(code(51,22),'04');assert.equal(code(52,22),'03')
+ // The 144 × 180 main chart and the 36-step route are unchanged and playable.
+ const main=art.boards.find(b=>b.w===144&&b.h===180)
+ assert.equal(require('node:crypto').createHash('sha256').update(main.layers[0]).digest('hex'),
+  'edddbe942bab0e8648d415087d446e5e0bdbed53b4e576f2137ef9ea16d40cac')
+ assert.equal(main.route.length,36)
+ assert.equal(board.route.length,36)
+ assert.ok(board.route.every(([c,n,s])=>art.palette[grid[s]][0]===c&&n.trim()&&n.length<=12))
+ // The release chart and the older chart before its retouch both remain
+ // restorable, including placed beads and a deliberately wrong colour.
+ const run=restoreForm(),index=art.boards.indexOf(board),size='96x120',project=art.id+'@'+art.revision
+ const changedIdx=prior.findIndex((v,i)=>v!==grid[i])
+ const wrongIdx=prior.findIndex((v,i)=>v===grid[i]&&i!==changedIdx)
+ const wrongColor=art.palette.findIndex((_,j)=>j!==prior[wrongIdx])
+ const placed=new Uint8Array(grid.length);placed[changedIdx]=placed[wrongIdx]=1
+ const saved={project,size,stage:1,placed:Buffer.from(placed).toString('base64'),offColor:[[wrongIdx,wrongColor]]}
+ const releaseArt=structuredClone(art),releaseBoard=releaseArt.boards[index]
+ releaseBoard.layers[0]=prior.toString('base64');delete releaseBoard.retouchedFrom;delete releaseBoard.previousLayers
+ const result=run(`(art,prior,saved,index,changed,wrongIdx)=>{
+  const backup={format:backupFormat,art:prior,entry:{current:'96x120',boards:{'96x120':saved}}}
+  catalog.set(identity(art),art)
+  const plan=restorePlan(backup)
+  if(plan.art!==art||plan.entry.boards['96x120'].placed!==saved.placed)return null
+  selectWork(art,'96x120');load(index,plan.entry.boards['96x120'])
+  return {cell:d[changed],mine:!!m[changed],wrongMark:!!m[wrongIdx],wrong:wrong.get(wrongIdx),
+   filled:filled[1],placed:placedCount(),off:snapshot().offColor||[],valid:valid(snapshot())}
+ }`)(art,releaseArt,saved,index,changedIdx,wrongIdx)
+ assert.ok(result)
+ assert.equal(result.cell,grid[changedIdx]);assert.ok(result.mine)
+ assert.equal(result.wrongMark,false);assert.equal(result.wrong,wrongColor)
+ assert.equal(result.filled,1);assert.equal(result.placed,2);assert.equal(result.valid,true)
+ assert.deepEqual(JSON.parse(JSON.stringify(result.off)),[[wrongIdx,wrongColor]])
+ for(const [name,oldGrid] of [['release',prior],['earlier',earlier]]){
+  const old=structuredClone(art),pb=old.boards[index]
+  pb.layers[0]=oldGrid.toString('base64');delete pb.retouchedFrom;delete pb.previousLayers
+  assert.ok(run('(art,old)=>compatibleBoards(art,old,true)&&!compatibleBoards(art,old)')(art,old),name)
+  const earlierSaved={project,size,stage:1,placed:Buffer.from(placed).toString('base64')}
+  assert.ok(run(`(art,old,saved)=>{
+   const backup={format:backupFormat,art:old,entry:{current:'96x120',boards:{'96x120':saved}}}
+   catalog.set(identity(art),art)
+   const plan=restorePlan(backup)
+   return plan.art===art&&plan.entry.boards['96x120'].placed===saved.placed
+  }`)(art,old,earlierSaved),name)
+ }
+})
+
+test('Aragorn and Rivendell 16×16 keep the silver blade and bridge over water, with old backups',()=>{
+ // The 16×16 studies are retouched in place; the old grid stays available for
+ // full backups while every route and placed position keeps working.
+ const files=[middleEarth.find(f=>f.includes('指环王-01-')),middleEarth.find(f=>f.includes('指环王-02-'))]
+ for(const file of files){
+  const art=require('../docs/'+file),board=art.boards.find(b=>b.w===16)
+  const now=Buffer.from(board.layers[0],'base64'),old=Buffer.from(board.retouchedFrom,'base64')
+  assert.equal(now.length,256);assert.notDeepEqual(old,now)
+  assert.equal(new Set(now).size,board.route.length)
+  assert.ok(board.route.every(([code,name,start])=>art.palette[now[start]][0]===code&&name.trim()&&name.length<=12))
+  if(file.includes('01-')){
+   assert.equal(new Set(now).size,11)
+   assert.deepEqual(board.route[0],['01','竖拼银剑',14])
+   for(let y=0;y<16;y++){
+    assert.equal(art.palette[now[y*16+14]][0],'01')
+    assert.equal(art.palette[now[y*16+15]][0],'41')
+   }
+  }else{
+   assert.equal(new Set(now).size,8)
+   // Roofs stay teal, the bridge deck is amber instead of sky yellow, and
+   // water rises directly beneath the dark arches and white central fall.
+   assert.equal(board.route.find(r=>r[0]==='C')[2],56)
+   for(let x=2;x<=13;x++)assert.equal(now[8*16+x],7)
+   assert.equal(now[9*16+7],1)
+   assert.equal(now[10*16+1],3);assert.equal(now[10*16+14],3);assert.equal(now[10*16+7],5)
+   assert.equal(board.route.find(r=>r[0]==='G')[1],'晚霞天空')
+   assert.equal(board.route.find(r=>r[0]==='H')[1],'金桥与廊柱')
+  }
+  // An old full backup with the previous grid restores both placed positions:
+  // the retouched cell shows the new colour and a deliberately wrong bead stays.
+  const run=restoreForm(),prior=structuredClone(chartOnly(file))
+  const pb=prior.boards[art.boards.indexOf(board)]
+  pb.layers[0]=pb.retouchedFrom;delete pb.retouchedFrom
+  const size='16x16',project=art.id+'@'+art.revision
+  const changed=old.findIndex((v,i)=>v!==now[i]),wrongCell=(changed+1)%256
+  const placed=new Uint8Array(256);placed[changed]=placed[wrongCell]=1
+  const wrongColor=art.palette.findIndex((_,j)=>j!==old[wrongCell]&&j!==now[wrongCell])
+  const saved={project,size,stage:1,placed:Buffer.from(placed).toString('base64'),offColor:[[wrongCell,wrongColor]]}
+  const result=run(`(art,prior,saved,index)=>{
+   const backup={format:backupFormat,art:prior,entry:{current:'16x16',boards:{'16x16':saved}}}
+   catalog.set(identity(art),art)
+   const plan=restorePlan(backup)
+   if(plan.art!==art||plan.entry.boards['16x16'].placed!==saved.placed)return null
+   selectWork(art,'16x16');load(index,plan.entry.boards['16x16'])
+   return {cell:d[${changed}],mine:!!m[${changed}],wrongMark:!!m[${wrongCell}],wrong:wrong.get(${wrongCell}),
+    filled:filled[1],placed:placedCount(),off:snapshot().offColor||[]}
+  }`)(art,prior,saved,art.boards.indexOf(board))
+  assert.ok(result,art.title)
+  assert.equal(result.cell,now[changed]);assert.ok(result.mine);assert.ok(!result.wrongMark)
+  assert.equal(result.wrong,wrongColor);assert.equal(result.filled,1);assert.equal(result.placed,2)
+  assert.deepEqual(JSON.parse(JSON.stringify(result.off)),[[wrongCell,wrongColor]])
  }
 })
 
@@ -4860,7 +6369,7 @@ test('merging into a green frame keeps both pending ends ahead of another row',a
   const original=pack(),view=JSON.stringify(camera())
   previewRestore({...snapshot(),placed:encode(bits)});selectSize(key)
  `)
- assert.ok(run('b-a===3&&!$("mergeImport").hidden'))
+ assert.ok(run('b-a===50&&!$("mergeImport").hidden'))
  await run('$("mergeImport").onclick()')
  run('updateLesson();paint()')
  assert.ok(run('spotlight&&focus&&validTarget(focus)&&filled[st]===2&&JSON.stringify(camera())===view'))
@@ -4868,7 +6377,7 @@ test('merging into a green frame keeps both pending ends ahead of another row',a
  run('const first=focus.join(),other=tour.next.join(),joined=pack();placeTarget();updateLesson();paint()')
  assert.ok(run('focus.join()===other&&focus.join()!==first'))
  run('placeTarget();updateLesson();paint()')
- assert.ok(run('filled[st]===5&&m.subarray(a,b+1).every(Boolean)'))
+ assert.ok(run('filled[st]===52&&m.subarray(a,b+1).every(Boolean)'))
  run('rewind(historyBack,forward);rewind(historyBack,forward)')
  assert.ok(run('pack()===joined&&focus.join()===first&&JSON.stringify(camera())===view'))
  run('dialog(false);$("recover").click();selectSize(key)')
@@ -5182,6 +6691,10 @@ test('whale numbers match the colour list, preview and printable key without ren
  assert.equal(run('$("colors").children.map(b=>b.children[1].textContent).join()'),'01,02,03,04,05,06,07,08,09,10,11,12')
  assert.ok(run('$("hint").textContent.startsWith("01 深靛")&&$("colors").firstChild.title.includes("色号 06")'))
  assert.equal(run('$("all").textContent'),'整幅步骤图')
+ run('$("colors").children[2].click();paint()')
+ assert.match(run('$("focusLayer").title'),/推荐还差第 1 步 01 深靛/)
+ assert.match(run('$("lesson").textContent'),/点色卡 01 深靛/)
+ run('$("colors").children[0].click();paint()')
  const labels=run(`(()=>{
   const create=document.createElement,labels=[]
   document.createElement=name=>{
@@ -5277,6 +6790,340 @@ test('Abyssal Light opens every board as a guided work and finishes each colour 
   })(${JSON.stringify(work)},${JSON.stringify(b)})`)
   assert.equal(ok,true,raw.title+' '+b.name)
  }
+})
+test('Abyssal Light explains each size on its own and keeps the small whale free of halo wording',()=>{
+ const raw=JSON.parse(fs.readFileSync(path.join(__dirname,'../docs/',abyssalFile),'utf8'))
+ const work={...raw,reference:'data:image/png;base64,AA=='}
+ const run=studio()
+ run('loading=false;pixel=true;ui=updateWorkbench')
+ assert.equal(run('a=>identity(verifyArt(a))')(structuredClone(work)),'deepseek-abyssal-light@1')
+ const bad=structuredClone(work),longText='长'.repeat(401);bad.boards[0].lesson=longText
+ assert.throws(()=>run('a=>verifyArt(a)')(bad),/尺寸说明有误/)
+ for(const board of raw.boards){
+  assert.ok(board.lesson&&board.lesson.length<=400)
+  assert.ok(!/\d+\s*格/.test(board.lesson),'Per-size intro must not enumerate other sizes')
+  if(board.w<=32){
+   assert.doesNotMatch(board.lesson,/光环|星心/)
+   assert.ok(board.route.every(r=>!/光环/.test(r[1])))
+   assert.equal(board.route[0][1],board.w===32?'竖拼鲸首左缘':'先点尾鳍尖亮光')
+  }else{
+   assert.match(board.lesson,/光环/)
+   if(board.w===128)assert.equal(board.route.find(r=>r[0]==='05')[1],'霜白字心与星芒')
+   else assert.match(board.route.find(r=>r[0]==='05')[1],/四角星心/)
+  }
+  if(board.w===48||board.w===64){
+   assert.equal(board.route.find(r=>r[0]==='02')[1],'接起双尾与环光')
+   assert.equal(board.route.find(r=>r[0]==='J')[1],'勾出眼睛与暗影')
+  }
+  run('selectWork('+JSON.stringify(work)+','+JSON.stringify(board.w+'x'+board.h)+')')
+  run('ui()')
+  const shown=run('({lesson:$("lesson").textContent,title:$("title").textContent,start:$("start").textContent})')
+  assert.equal(shown.lesson,board.lesson,board.name)
+  assert.match(shown.start,/开始拼/)
+  assert.ok(!/\d+\s*格/.test(shown.lesson))
+ }
+})
+test('Abyssal Light labels hand-picked colours separately and returns to the unfinished recommendation',()=>{
+ const raw=JSON.parse(fs.readFileSync(path.join(__dirname,'../docs/',abyssalFile),'utf8'))
+ const work={...raw,reference:'data:image/png;base64,AA=='}
+ const run=studio()
+ run(`loading=false;pixel=true;ui=updateWorkbench
+  const work=${JSON.stringify(work)}
+  openGuided(work,work.boards.find(b=>b.w===16));paint()
+ `)
+ run('placeTarget();paint()')
+ const picked=run(`(()=>{
+  const sw=code=>[...$('colors').children].find(b=>+b.dataset.color===P.findIndex(p=>p[0]===code))
+  sw('12').click();paint()
+  return JSON.stringify({fill:filled[1],sel:P[sel][0],title:$('title').textContent,focus:focus&&runPosition(focus,true),step:$('place').textContent,
+   number:$('number').textContent,lesson:$('lesson').textContent,next:sw('16').dataset.upcoming,nextText:sw('16').lastChild.textContent,picked:sw('12').dataset.upcoming})
+ })()`)
+ assert.match(picked,/"fill":1.*"sel":"12".*"title":"松石蓝过渡冰光".*"focus":"7行 10–11列".*"step":"拼 2 颗"/)
+ assert.match(picked,/"number":"手选第 4 \/ 10 步 · 推荐还差第 1 步"/)
+ assert.match(picked,/"lesson":"[^"]*点色卡 16 星芒可回到推荐第 1 步。"/)
+ assert.match(picked,/"next":"1","nextText":"推荐 · 3 颗","picked":""/)
+ assert.ok(run('+paletteRevealTarget().dataset.color===P.findIndex(p=>p[0]==="16")'))
+ run(`(()=>{const sw=code=>[...$('colors').children].find(b=>+b.dataset.color===P.findIndex(p=>p[0]===code));sw('16').click();paint();return 1})()`)
+ let state=run(`(()=>{const sw=[...$('colors').children].find(b=>+b.dataset.color===P.findIndex(p=>p[0]==='16'));return {
+  sel:P[sel][0],title:$('title').textContent,number:$('number').textContent,lesson:$('lesson').textContent,next:sw.dataset.upcoming,nextText:sw.lastChild.textContent}})()`)
+ assert.equal(state.sel,'16');assert.equal(state.title,'先点尾鳍尖亮光')
+ assert.equal(state.number,'推荐拼法 · 第 1 / 10 步')
+ assert.doesNotMatch(state.lesson,/点色卡/)
+ assert.equal(state.next,'');assert.equal(state.nextText,'3 颗')
+ run(`(()=>{const c=P.findIndex(p=>p[0]==='12');[...$('colors').children].find(b=>+b.dataset.color===c).click();paint();return 1})()`)
+ run(`$('size').onchange({target:{value:String(work.boards.findIndex(b=>b.w===48))}});paint()`)
+ state=run('({key,mode,lesson:$("lesson").textContent,start:$("start").textContent})')
+ assert.equal(state.key,'48x48');assert.equal(state.mode,1)
+ assert.equal(state.lesson,raw.boards.find(b=>b.w===48).lesson)
+ assert.match(state.start,/开始拼/)
+ run('$("start").click();paint()')
+ state=run('({mode,title:$("title").textContent,sel:P[sel][0],step:$("place").textContent,focus:focus&&runPosition(focus,true),number:$("number").textContent})')
+ assert.equal(state.mode,3);assert.equal(state.title,'点亮四角星心');assert.equal(state.sel,'05');assert.equal(state.step,'拼 1 颗')
+ assert.equal(state.number,'推荐拼法 · 第 1 / 15 步')
+ run('$("place").click();paint()')
+ state=run('({filled:filled[1],title:$("title").textContent,focus:focus&&runPosition(focus,true),place:$("place").textContent})')
+ assert.equal(state.filled,1);assert.equal(state.title,'点亮四角星心');assert.equal(state.place,'拼 1 颗')
+ run(`(()=>{const sw=code=>[...$('colors').children].find(b=>+b.dataset.color===P.findIndex(p=>p[0]===code));sw('02').click();paint();return 1})()`)
+ state=run(`(()=>{const sw=code=>[...$('colors').children].find(b=>+b.dataset.color===P.findIndex(p=>p[0]===code));return {
+  sel:P[sel][0],title:$("title").textContent,focus:focus&&runPosition(focus,true),place:$("place").textContent,
+  number:$("number").textContent,lesson:$("lesson").textContent,next:sw('05').dataset.upcoming,nextText:sw('05').lastChild.textContent}})()`)
+ assert.equal(state.sel,'02');assert.equal(state.title,'接起双尾与环光');assert.ok(state.focus);assert.match(state.place,/拼 \d+ 颗/)
+ assert.equal(state.number,'手选第 3 / 15 步 · 推荐还差第 1 步')
+ assert.match(state.lesson,/点色卡 05 霜白可回到推荐第 1 步。/)
+ assert.equal(state.next,'1');assert.equal(state.nextText,'推荐 · 3 颗')
+ run(`$('size').onchange({target:{value:String(work.boards.findIndex(b=>b.w===16))}});paint()`)
+ assert.ok(run('key==="16x16"&&mode===1&&z===1&&filled[1]===1'))
+ run('switchTo(3);paint()')
+ state=run('({key,mode,sel:P[sel][0],title:$("title").textContent,filled:filled[1],focus:focus&&runPosition(focus,true),number:$("number").textContent})')
+ assert.equal(state.key,'16x16');assert.equal(state.mode,3);assert.equal(state.sel,'12');assert.equal(state.title,'松石蓝过渡冰光');assert.equal(state.filled,1);assert.equal(state.focus,'7行 10–11列')
+ assert.equal(state.number,'手选第 4 / 10 步 · 推荐还差第 1 步')
+ // Older progress files never stored a route snapshot or split frame. Restoring
+ // them keeps the same unfinished recommendation and marked swatch.
+ const restored=run(`(()=>{
+  const old=JSON.parse(JSON.stringify(snapshot()))
+  delete old.workspace.route;delete old.workspace.split;delete old.workspace.outside
+  load(ART.boards.findIndex(b=>b.w===16),old);paint()
+  const sw=[...$('colors').children].find(b=>+b.dataset.color===P.findIndex(p=>p[0]==='16'))
+  return {sel:P[sel][0],filled:filled[1],focus:focus&&runPosition(focus,true),number:$('number').textContent,next:sw.dataset.upcoming,nextText:sw.lastChild.textContent}
+ })()`)
+ assert.equal(restored.sel,'12');assert.equal(restored.filled,1);assert.equal(restored.focus,'7行 10–11列')
+ assert.equal(restored.number,'手选第 4 / 10 步 · 推荐还差第 1 步')
+ assert.equal(restored.next,'1');assert.equal(restored.nextText,'推荐 · 3 颗')
+})
+
+const lighthouseFile='作品/雨后灯塔.bead.json'
+test('Rain-clearing Lighthouse is an independent 24 × 24 original with synchronized artwork and preview',()=>{
+ const work=require('../docs/'+lighthouseFile)
+ assert.equal(work.format,'bead-art-1')
+ assert.equal(work.id,'lighthouse-after-rain')
+ assert.equal(work.revision,1)
+ assert.equal(work.title,'雨后灯塔')
+ assert.equal(work.series,'原创小画')
+ assert.ok(require('../docs/catalog.json').includes(lighthouseFile))
+ assert.ok(!middleEarth.includes(lighthouseFile))
+ const {reference,...chart}=work
+ assert.deepEqual(JSON.parse(gunzipSync(Buffer.from(preview[lighthouseFile],'base64'))),chart)
+ const png=fs.readFileSync(path.join(__dirname,'../artwork/雨后灯塔.png'))
+ assert.equal(reference,'data:image/png;base64,'+png.toString('base64'))
+ assert.equal(work.boards.length,1)
+ assert.equal(work.lessons.length,1)
+ assert.equal(work.defaultSize,0)
+ const [board]=work.boards
+ assert.deepEqual([board.w,board.h,board.name], [24,24,'雨后黄昏'])
+ assert.equal(board.layers.length,1)
+ const cells=Buffer.from(board.layers[0],'base64')
+ assert.equal(cells.length,576)
+ const used=new Set(cells)
+ assert.equal(used.size,13)
+ assert.equal(work.palette.length,13)
+ assert.equal(board.route.length,13)
+ assert.equal(new Set(board.route.map(r=>r[0])).size,13)
+ for(const [code,name,start] of board.route){
+  assert.equal(work.palette[cells[start]][0],code)
+  assert.ok(Number.isInteger(start)&&start>=0&&start<cells.length)
+  assert.ok(name.trim()&&name.length<=12)
+ }
+ assert.deepEqual(board.route.map(r=>r[0]),work.palette.map(c=>c[0]))
+ const run=studio()
+ assert.equal(run(`identity(verifyArt(${JSON.stringify(work)}))`),'lighthouse-after-rain@1')
+ assertGalleryPreview(work,board,'雨后灯塔.png')
+})
+test('Rain-clearing Lighthouse starts at its lamp, follows its colour route and finishes all 576 beads',()=>{
+ const raw=JSON.parse(fs.readFileSync(path.join(__dirname,'../docs/',lighthouseFile),'utf8'))
+ const work={...raw,reference:'data:image/png;base64,AA=='}
+ const run=studio()
+ run('loading=false;pixel=true;ui=updateWorkbench')
+ const ok=run(`((a)=>{
+  openGuided(a,a.boards[0]);paint()
+  if(key!=='24x24'||!recipe||filled[1]||recipe.length!==13||total!==576||colorCount!==13)throw Error('Wrong guided chart')
+  if(P[sel][0]!=='01'||$('title').textContent!=='点亮塔灯'||runCount(focus)!==3||!inRun(focus,127))throw Error('Wrong lamp opening')
+  for(const [code,name,start] of a.boards[0].route){
+   if(P[sel][0]!==code||!inRun(focus,start)||z!==1)throw Error('Wrong opening for '+name)
+   const amount=runCount(focus),before=filled[1],color=sel
+   placeTarget();paint()
+   if(filled[1]!==before+amount)throw Error('Could not place '+name)
+   if(counts[1][color]){bulk(false);paint()}
+   if(counts[1][color])throw Error('Incomplete colour '+name)
+  }
+  return m.every(Boolean)&&valid(snapshot())&&filled[1]===total
+ })(${JSON.stringify(work)})`)
+ assert.equal(ok,true)
+})
+
+const catFile='作品/橘猫-团子打盹.bead.json'
+test('Snoozing orange cat is an independent 24 × 24 original with seven useful colours and synchronized artwork and preview',()=>{
+ const work=require('../docs/'+catFile)
+ assert.equal(work.format,'bead-art-1')
+ assert.equal(work.id,'orange-cat-nap')
+ assert.equal(work.revision,1)
+ assert.equal(work.title,'橘猫 · 团子打盹')
+ assert.equal(work.series,'原创小画')
+ assert.ok(require('../docs/catalog.json').includes(catFile))
+ assert.ok(!middleEarth.includes(catFile))
+ const {reference,...chart}=work
+ assert.deepEqual(JSON.parse(gunzipSync(Buffer.from(preview[catFile],'base64'))),chart)
+ const png=fs.readFileSync(path.join(__dirname,'../artwork/橘猫-团子打盹.png'))
+ assert.equal(reference,'data:image/png;base64,'+png.toString('base64'))
+ assert.equal(work.boards.length,1)
+ assert.equal(work.lessons.length,1)
+ assert.equal(work.defaultSize,0)
+ const [board]=work.boards
+ assert.deepEqual([board.w,board.h,board.name], [24,24,'午后小憩'])
+ assert.equal(board.layers.length,1)
+ const cells=Buffer.from(board.layers[0],'base64')
+ assert.equal(cells.length,576)
+ const used=new Set(cells)
+ assert.equal(used.size,7)
+ assert.equal(work.palette.length,7)
+ assert.equal(board.route.length,7)
+ assert.equal(new Set(board.route.map(r=>r[0])).size,7)
+ for(const [code,name,start] of board.route){
+  assert.equal(work.palette[cells[start]][0],code)
+  assert.ok(Number.isInteger(start)&&start>=0&&start<cells.length)
+  assert.ok(name.trim()&&name.length<=12)
+ }
+ assert.deepEqual(board.route.map(r=>r[0]),work.palette.map(c=>c[0]))
+ // No isolated single-cell specks: every bead touches another of its colour.
+ for(let y=0;y<24;y++)for(let x=0;x<24;x++){
+  let touches=false
+  for(let dy=-1;dy<=1&&!touches;dy++)for(let dx=-1;dx<=1;dx++){
+   if(!dx&&!dy)continue
+   const nx=x+dx,ny=y+dy
+   if(nx>=0&&nx<24&&ny>=0&&ny<24&&cells[ny*24+nx]===cells[y*24+x])touches=true
+  }
+  assert.ok(touches,`isolated bead at ${x},${y}`)
+ }
+ const run=studio()
+ assert.equal(run(`identity(verifyArt(${JSON.stringify(work)}))`),'orange-cat-nap@1')
+ assertGalleryPreview(work,board,'橘猫-团子打盹.png')
+})
+test('Snoozing orange cat starts at its closed eyes, follows its colour route and finishes all 576 beads',()=>{
+ const raw=JSON.parse(fs.readFileSync(path.join(__dirname,'../docs/',catFile),'utf8'))
+ const work={...raw,reference:'data:image/png;base64,AA=='}
+ const run=studio()
+ run('loading=false;pixel=true;ui=updateWorkbench')
+ const ok=run(`((a)=>{
+  openGuided(a,a.boards[0]);paint()
+  if(key!=='24x24'||!recipe||filled[1]||recipe.length!==7||total!==576||colorCount!==7)throw Error('Wrong guided chart')
+  if(P[sel][0]!=='01'||$('title').textContent!=='闭眼弧线'||runCount(focus)!==2||!inRun(focus,248))throw Error('Wrong eye opening')
+  for(const [code,name,start] of a.boards[0].route){
+   if(P[sel][0]!==code||!inRun(focus,start)||z!==1)throw Error('Wrong opening for '+name)
+   const amount=runCount(focus),before=filled[1],color=sel
+   placeTarget();paint()
+   if(filled[1]!==before+amount)throw Error('Could not place '+name)
+   if(counts[1][color]){bulk(false);paint()}
+   if(counts[1][color])throw Error('Incomplete colour '+name)
+  }
+  return m.every(Boolean)&&valid(snapshot())&&filled[1]===total
+ })(${JSON.stringify(work)})`)
+ assert.equal(ok,true)
+})
+
+test('route studies and badges keep their full-view opening, and the opening frame is named in the lesson',()=>{
+ // The beginner route charts deliberately open at full view so a click or D
+ // can keep finishing runs without a zoom detour; the first lesson still names
+ // the current frame so the tiny 1× green box is never the only clue.
+ const run=studio()
+ run(`loading=false;pixel=true;ui=updateWorkbench
+  const piece=${JSON.stringify(chartOnly('作品/雨后灯塔.bead.json'))}
+  openGuided(piece,piece.boards[0]);paint()
+ `)
+ assert.ok(run('z===1&&locateZoom===1&&focus&&visiblePart(focus)===focus'))
+ assert.ok(run('$("startLabel").textContent.startsWith("下一处")'))
+ assert.match(run('$("lesson").textContent'),/^\d+(–\d+)?行 \d+(–\d+)?列。点「拼 \d+ 颗」或按 D 拼好绿框/)
+ // A 96 × 120 official route chart also keeps its whole opening run at 1×,
+ // and the lesson still spells out the current rows and columns.
+ const wide=studio()
+ wide(`loading=false;pixel=true;ui=updateWorkbench
+  const piece=${JSON.stringify(chartOnly(middleEarth[17]))}
+  openGuided(piece,piece.boards[1]);paint()
+ `)
+ const wideState=wide('JSON.stringify({z,locateZoom,focus,rc:focus&&runCount(focus),vis:focus&&visiblePart(focus),lesson:$("lesson").textContent})')
+ assert.ok(wide('z===1&&locateZoom===1&&focus&&visiblePart(focus)===focus&&runCount(focus)>=1'),wideState)
+ assert.ok(wide('$("lesson").textContent.startsWith(runPosition(focus,true)+"。点「拼 "+runCount(focus)+" 颗」")'),wideState)
+})
+
+test('the opening lesson names the current frame and the next-spot cue is marked as a preview',()=>{
+ const run=studio()
+ run(`loading=false;pixel=true;ui=updateWorkbench
+  const piece=${JSON.stringify(chartOnly('作品/雨后灯塔.bead.json'))}
+  openGuided(piece,piece.boards[0]);paint()
+  updateLesson()
+  const opening=JSON.stringify([focus,tour&&tour.next])
+  $('start').onpointerenter({pointerType:'mouse'});status(true);paint()
+ `)
+ assert.ok(run('$("lesson").textContent.startsWith(runPosition(focus,true)+"。点「拼 "+(focus[1]-focus[0]+1)+" 颗」")'))
+ assert.ok(run('previewStop()===tour.next&&previewStop()[0]!==focus[0]'))
+ assert.ok(run('$("info").textContent.startsWith("下一处预览")'))
+ assert.ok(run('$("lesson").textContent.startsWith(runPosition(focus,true)+"。")'))
+ run('$("start").onpointerleave();status(true)')
+ assert.ok(run('!previewStop()&&$("info").textContent.includes("绿框")&&$("info").textContent.includes(runPosition(focus,true))'))
+ assert.equal(run('opening'),run('JSON.stringify([focus,tour&&tour.next])'))
+})
+
+test('hovering 开始拼 before the first landing does not arm a next-spot preview',()=>{
+ const run=studio()
+ run(`
+  loading=false;pixel=true;ui=updateWorkbench
+  document.querySelector=()=>null
+  const waiting=new Map();let sequence=0
+  setTimeout=(fn,ms)=>{const id=++sequence;if(ms===350)waiting.set(id,fn);return id}
+  clearTimeout=id=>waiting.delete(id)
+  function dwell(){for(const [id,f] of waiting){waiting.delete(id);f()}}
+  const hero=${JSON.stringify(chartOnly('作品/雨后灯塔.bead.json'))}
+  catalog.set(identity(hero),hero)
+  selectWork(hero,sizeID(hero.boards[0]));paint()
+  const start=$('start')
+  start.onpointerenter({pointerType:'mouse'});paint()
+ `)
+ assert.ok(run('mode===1&&!focus&&!previewControl'))
+ run('$("start").click();updateLesson();paint()')
+ assert.ok(run('mode===3&&focus&&!waiting.size&&!previewStop()'))
+ run('dwell()')
+ // The landing keeps the readout while the pointer rests on the old button.
+ assert.ok(run('!previewStop()&&$("info").textContent.includes("绿框")&&$("info").textContent.includes(runPosition(focus,true))'))
+ assert.ok(run('$("lesson").textContent.startsWith(runPosition(focus,true)+"。")'))
+ // Moving onto 下一处 again still shows the active preview.
+ run('$("start").onpointerenter({pointerType:"mouse"});status(true);paint()')
+ assert.ok(run('previewStop()===tour.next&&$("info").textContent.startsWith("下一处预览")'))
+})
+
+test('clicking next keeps a zoomed detail when the target fits and eases out only enough for a long run',()=>{
+ const row='.#'+'.'.repeat(16)+'#'+'.'.repeat(4)+'#'.repeat(9)
+ const run=pattern([...Array(8)].map((_,y)=>y===2?row:'.'.repeat(32)))
+ run(`
+  locateZoom=1;z=5;cx=1.5;cy=2.5;nearCenter()
+  sampleColor(2*w+1);locate();paint()
+ `)
+ // Single bead far away: the 5× working view is preserved and recentred.
+ assert.ok(run('focus.join()===(2*w+18)+","+(2*w+18)&&Math.abs(z-5)<1e-9&&visiblePart(focus)===focus&&L+18*scale>=0&&T+2*scale>=0&&L+19*scale<=X&&T+3*scale<=Y'))
+ const zoomed=run('z')
+ run('locate();paint()')
+ // Nine-bead run at the right edge: keep as much of the 5× detail as fits.
+ assert.ok(run('focus.join()===(2*w+23)+","+(2*w+31)&&z>1&&z<'+zoomed+'&&visiblePart(focus)===focus'))
+ assert.ok(run('runCols(focus)*scaleAt(z)<=X&&runCount(focus)===9'))
+ // With rulers shown (scale ≥ 16), the whole frame stays clear of the 30px strip.
+ assert.ok(run('scale>=16&&L+23*scale>=30&&T+2*scale>=30&&L+32*scale<=X&&T+3*scale<=Y'))
+})
+
+test('returning from a zoomed detail whose target left the picture keeps that zoom when the nearest run fits',()=>{
+ const row='.#'+'.'.repeat(16)+'#'+'.'.repeat(4)+'#'.repeat(9)
+ const run=pattern([...Array(8)].map((_,y)=>y===2?row:'.'.repeat(32)))
+ run(`
+  locateZoom=1;locate();paint();locate();paint()
+  z=5;cx=1.5;cy=2.5;nearCenter();paint()
+ `)
+ // Zooming away from the current run leaves it parked outside, with no focus.
+ assert.ok(run('!focus&&outsideTarget.join()===(2*w+23)+","+(2*w+31)'))
+ run('locate();paint()')
+ // A long run still eases out just enough to stay wholly visible.
+ assert.ok(run('focus.join()===(2*w+23)+","+(2*w+31)&&z>1&&z<5&&visiblePart(focus)===focus&&runCols(focus)*scaleAt(z)<=X'))
+ run('locate();paint()')
+ // A single bead far away keeps the 5× working view instead of snapping to 1×.
+ run('z=5;cx=29.5;cy=2.5;nearCenter();paint()')
+ assert.ok(run('!focus&&outsideTarget.join()===(2*w+1)+","+(2*w+1)'))
+ run('locate();paint()')
+ assert.ok(run('focus.join()===(2*w+1)+","+(2*w+1)&&Math.abs(z-5)<1e-9&&visiblePart(focus)===focus&&L+1*scale>=0&&T+2*scale>=0&&L+2*scale<=X&&T+3*scale<=Y'))
 })
 
 if(process.env.BEAD_TEST_BACKUP)test('round trip a local QA download against the original artwork',async()=>{

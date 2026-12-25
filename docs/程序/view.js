@@ -70,9 +70,22 @@ $('applyZoom').onclick=()=>{
   if(z>1&&locateZoom===1)detailView=camera()
   z=locateScale()
   anchored=false
-  if(focus){
-   cx=focus[0]%w+runCols(focus)/2
-   cy=Math.floor(focus[0]/w)+runRows(focus)/2
+  // A zoomed-in opening can shorten a long guide. Frame its full run again
+  // at the new scale so widening the view shows the parts that were clipped.
+  const frame=splitFrame&&guidedAxes()?splitFrame:null
+  const base=frame||focus
+  if(base){
+   cx=base[0]%w+runCols(base)/2
+   cy=Math.floor(base[0]/w)+runRows(base)/2
+   if(frame){
+    positionBoard()
+    const part=visiblePart(frame)
+    if(part){
+     if(part===frame)splitFrame=null
+     else keepClippedFrame(frame,part)
+     focusTarget(part)
+    }
+   }
   }
   invalidatePaintedView()
   viewChanged()
@@ -211,7 +224,7 @@ function bounds(refresh=true){
   keepCurrentInView()
   updateLesson();status();draw()
   revealInList($('layers'),$('layers').children[st-1])
-  revealInList($('colors'),$('colors').querySelector('.on'))
+  revealInList($('colors'),paletteRevealTarget())
  }
 }
 // Wheel and pinch zoom should keep one bead under the pointer, even when

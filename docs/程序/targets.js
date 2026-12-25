@@ -126,11 +126,17 @@ function matchesTarget(ids){
 function strokeTarget(ids,anchor){
  if(anchor!=null&&matchesTarget(ids))return currentStop()
 }
-function currentStop(){return {focus,split:splitFrame,route:savedRoute()}}
+function currentStop(){return {focus,outside:outsideTarget||undefined,split:splitFrame,route:savedRoute()}}
 function restoreStrokeTarget(target){
- if(!target||!validTarget(target.focus)||visiblePart(target.focus)!==target.focus)return false
+ if(!target)return false
+ if(target.focus){
+  if(!validTarget(target.focus)||visiblePart(target.focus)!==target.focus)return false
+ }else if(target.outside){
+  if(!validTarget(target.outside))return false
+ }else return false
  clearTarget()
- focus=target.focus
+ if(target.focus)focus=target.focus
+ else outsideTarget=target.outside
  restoreSequence(target)
  return true
 }
@@ -656,15 +662,39 @@ $('outside').onclick=()=>{
  clearNote();viewChanged()
 }
 function startTarget(first){
- const level=locateScale(),sc=scaleAt(level)
+ const base=locateScale(),sc=scaleAt(base)
  if(first){
   // Start at the opening stroke of a new lesson, not its middle.
   const runs=strokeRuns(0,0,w,h),run=openingRun(runs)||runs[0]
   const part=fitTarget(run,sc,[run[0],run[0]])
   keepClippedFrame(run,part)
   showTarget(part,false,sc)
- }else showTarget(focus?fitTarget(focus,sc,focus):closestTarget(sc),false,sc)
+  z=base
+  return
+ }
+ // Returning from a zoomed detail whose target left the picture: keep that
+ // magnification when the nearest run fits, otherwise ease out to fit it.
+ const target=focus?fitTarget(focus,sc,focus):closestTarget(sc)
+ const level=nextZoom({next:target},base)
+ showTarget(target,Math.abs(level-z)*fit<1e-6,scaleAt(level))
  z=level
+}
+// Keep the player's own zoomed-in view when the next planned run fits whole.
+// If it would be cropped, ease out only as far as needed to show every bead,
+// and never below the locate preset (the usual framing for long runs).
+function nextZoom(plan,base){
+ if(z<=base+1e-6)return base
+ const run=plan.next,cols=runCols(run),rows=runRows(run)
+ const pad=s=>Math.max(12,rulerInset(s)+12)
+ const fits=s=>cols*s+2*pad(s)<=X&&rows*s+2*pad(s)<=Y
+ if(fits(scaleAt(z)))return z
+ let lo=base,hi=z
+ for(let n=0;n<18;n++){
+  const mid=(lo+hi)/2
+  if(fits(scaleAt(mid)))lo=mid
+  else hi=mid
+ }
+ return lo>base+1e-6?lo:base
 }
 function locate(){
  if(op||touches.size||navigating!==null)return
@@ -686,8 +716,8 @@ function locate(){
   // Keep the chosen zoom verbatim. Multiplying by fit and dividing it
   // back can change 1.6 to 1.6000000000000003, making the back button
   // mistake a stationary viewport for a resize and crop the old frame.
-  const level=locateScale()
   const plan=nextTarget()
+  const level=nextZoom(plan,locateScale())
   if(!plan.only){
    skippedStops.push({...currentStop(),tool,cx,cy,z,X,Y,anchored})
    if(skippedStops.length>300)skippedStops.shift()
