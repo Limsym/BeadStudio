@@ -23,18 +23,29 @@ function seasideGroups(s){
  if(extra.length)groups.push({name:'细节',colors:extra})
  return groups
 }
-let seasidePlan=null,coveredMarks=null
+let seasidePlan=null,coveredMarks=null,seasideOwner=null
 // Each position in this eight-layer work fits in one save byte. Keep
 // covered progress separate, so editing the exposed cells cannot erase it.
 function projectSeaside(bits){
- const covered=new Uint8Array(w*h)
+ const covered=new Uint8Array(w*h),owner=new Uint8Array(w*h)
  for(let i=0;i<covered.length;i++){
   let top=N
   while(top>1&&layers[top][i]===255)top--
+  owner[i]=layers[top][i]===255?0:top
   for(let s=1;s<top;s++)layers[s][i]=255
   covered[i]=(bits?.[i]||0)&~(1<<(top-1))
  }
+ seasideOwner=owner
  return covered
+}
+// A concise cell hidden on this layer belongs to a later layer when its
+// number is greater than the current one. Lower owners are earlier layers.
+function reservedOwner(i){
+ return coveredMarks&&seasideOwner&&d[i]===255&&seasideOwner[i]>st?seasideOwner[i]:0
+}
+function reservedHint(i){
+ const owner=reservedOwner(i)
+ return owner?'留给第 '+owner+' 层「'+lessons[owner][0]+'」':''
 }
 function visibleProgress(board,saved,includeWrong=false){
  const layers=board.layers.map(decode),bits=decode(saved.placed)
@@ -49,6 +60,8 @@ function visibleProgress(board,saved,includeWrong=false){
 function changeProjection(record=true){
  if(!seasideBoard()||op||touches.size||navigating!==null)return
  const prior=snapshot(),viewMode=mode,full=expanded,oldTotal=total
+ const oldSel=sel
+ const oldFocus=focus?focus.join():outsideTarget?outsideTarget.join():''
  if(record){
   historyBack.push({projection:true})
   if(historyBack.length>300)historyBack.shift()
@@ -65,7 +78,17 @@ function changeProjection(record=true){
  if(mode===3&&guide&&(tool===0||tool===2)&&!focus&&!outsideTarget)suggestTarget(origin)
  invalidatePaintedView()
  ui();save()
- boardNote(coveredMarks?'已精简 · 少拼 '+fmt(oldTotal-total)+' 颗':'已恢复完整图层 · '+fmt(total)+' 颗')
+ let message=coveredMarks?'已精简 · 少拼 '+fmt(oldTotal-total)+' 颗':'已恢复完整图层 · '+fmt(total)+' 颗'
+ if(coveredMarks){
+  const remaining=steps[st]-filled[st]
+  const nextFocus=focus?focus.join():outsideTarget?outsideTarget.join():''
+  if(remaining&&oldSel>=0&&sel!==oldSel)
+   message='已精简 · '+P[oldSel][0]+' '+P[oldSel][1]+'被后层盖住，改选 '+P[sel][0]+' '+P[sel][1]+' · 少拼 '+fmt(oldTotal-total)+' 颗'
+  else if(remaining&&oldFocus&&nextFocus&&nextFocus!==oldFocus)
+   message='已精简 · 原位置留给后层，绿框移到最近可拼处 · 少拼 '+fmt(oldTotal-total)+' 颗'
+  else message+=remaining?' · 留白留给后层':' · 本层已拼完'
+ }
+ boardNote(message)
 }
 $('visibleOnly').onclick=()=>changeProjection()
 function seaStep(){
@@ -79,7 +102,18 @@ function seaStep(){
 // lies inside the current view. Do not move the camera on colour changes.
 function seasideOpening(runs){
  const code=P[sel][0]
- if(st===1&&code==='C6'||st===4&&code==='D4')return runs[0]
+ if(st===4&&code==='D4')return runs[0]
+ // Open the sunset on its broad upper sky band, not a lone tip at the top
+ // right. The anchor sits inside the solid C6 field on every size, where
+ // the following rows widen gently and stay in the same view.
+ if(st===1&&code==='C6'){
+  const i=Math.floor(30*h/144)*w+Math.floor(35*w/96)
+  // In concise mode later layers cut holes into the visible sky. Ignore tiny
+  // leftover fragments so the opening still reads as one broad apron band.
+  const broad=runs.filter(r=>!verticalRun(r)&&runCount(r)>=Math.max(8,Math.round(w/12)))
+  if(broad.length)return nearestRun(broad,[i,i])
+  return nearestRun(runs,[i,i])
+ }
  const point=[null,[89,109],[0,0],[8,33],[26,82],[31,51],[18,60],[28,30],[45,49]][st]
  const i=Math.floor(point[1]*h/144)*w+Math.floor(point[0]*w/96)
  return nearestRun(runs,[i,i])

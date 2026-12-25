@@ -42,9 +42,9 @@ function countChanges({ids,prior}){
   filled[st]+=delta
  }
 }
-function completeStroke(ids,action,anchor=tool===2?ids[0]:ids.at(-1),prior,brush=tool){
+function completeStroke(ids,action,anchor=tool===2?ids[0]:ids.at(-1),prior,brush=tool,keepTarget=null){
  const before=sel
- const entry={ids,st,before,anchor,tool:brush,target:brush===tool?strokeTarget(ids,anchor):null,
+ const entry={ids,st,before,anchor,tool:brush,target:brush===tool?keepTarget||strokeTarget(ids,anchor):null,
   prior:prior?Uint8Array.from(prior):new Uint8Array(ids.length).fill(255)}
  historyBack.push(entry)
  if(historyBack.length>300)historyBack.shift()
@@ -52,6 +52,9 @@ function completeStroke(ids,action,anchor=tool===2?ids[0]:ids.at(-1),prior,brush
  countChanges(entry)
  const complete=steps[st]===filled[st]
  if(!counts[st][sel])pick()
+ // Finishing a searched colour returns to the normal guided frame of the
+ // next recommendation instead of keeping the whole colour highlighted.
+ if(before!==sel)spotlight=false
  const missed=ids.reduce((n,i)=>n+wrong.has(i),0)
  // Keep the current recommendation if a slip made no progress.
  let step
@@ -94,6 +97,8 @@ function placeTarget(){
 }
 function bulk(all){
  if(op)return
+ const keep=(focus&&validTarget(focus))||(!focus&&outsideTarget&&validTarget(outsideTarget))
+ const target=keep?currentStop():null
  const stroke={ids:[]}
  for(let i=0;i<d.length;i++){
   if(!m[i]&&o[i]===st&&(all||sel===d[i]))putBead(stroke,i,d[i])
@@ -101,7 +106,7 @@ function bulk(all){
  if(!stroke.ids.length)return
  setMode(3)
  if(tool>=3)tool=0
- completeStroke(stroke.ids,all?'补齐':'填入 '+chartCode(sel)+' ×',null,stroke.prior)
+ completeStroke(stroke.ids,all?'补齐':'填入 '+chartCode(sel)+' ×',null,stroke.prior,tool,target)
 }
 function rewind(src,dest){
  if(!src.length||op||touches.size||navigating!==null)return
@@ -348,7 +353,7 @@ function endStroke(e){
   // A component may be cached from an earlier hover far from the tap.
   // Free fills should continue from the actual contact, not that cache seed.
   completeStroke(a.ids,a.brush===3?'擦除':a.brush===2?'填入':'已拼',a.brush===2?a.i:a.ids.at(-1),a.prior,a.brush)
- }else if(a.i>=0&&o[a.i]!==st)boardNote('这里没有本层的格子')
+ }else if(a.i>=0&&o[a.i]!==st)boardNote(reservedOwner(a.i)?'这里'+reservedHint(a.i)+'，后面再拼':'这里没有本层的格子')
  else if(guide&&a.i>=0&&a.brush===0&&wrong.has(a.i))boardNote('图纸 '+chartCode(d[a.i])+' · '+pickAction())
 }
 cvs.onpointerdown=beginStroke
@@ -390,7 +395,7 @@ function chooseTool(i){
 }
 function sampleColor(i){
  if(mode<2||op||i<0)return
- if(o[i]!==st){boardNote('这里没有本层的格子');return}
+ if(o[i]!==st){boardNote(reservedOwner(i)?'这里'+reservedHint(i)+'，后面再拼':'这里没有本层的格子');return}
  const c=d[i]
  if(!counts[st][c]){boardNote(chartCode(c)+' 已完成');return}
  chooseColor(c,i)
@@ -414,6 +419,7 @@ $('size').onchange=e=>{
  }else load(+choice)
  // Compare sizes at full view without losing the restored drawing camera.
  switchTo(1)
+ switchSizeNote(ART.boards.findIndex(b=>sizeID(b)===key))
 }
 $('place').onclick=placeTarget
 // Visiting a mismatch is reversible navigation. Only a subsequent stroke
@@ -501,6 +507,7 @@ $('fillColor').onclick=()=>bulk(false)
 $('bucket').onclick=()=>chooseTool(2)
 
 window.onkeydown=e=>{
+ if(typeof sizeMenuOpen!=='undefined'&&sizeMenuOpen)return
  if(e.key==='Escape'&&heldStop){e.preventDefault();endPreview();return}
  if(e.key==='Escape'&&op?.brush===3&&!op.pan){e.preventDefault();rollback();boardNote('已取消擦除');return}
  if(e.key==='Escape'&&op?.picking){e.preventDefault();hover=-1;rollback();boardNote('已取消取色');return}

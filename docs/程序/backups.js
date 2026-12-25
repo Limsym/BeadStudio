@@ -25,6 +25,24 @@ function saveJSON(value,name){
  download(new Blob([JSON.stringify(value)],{type:'application/json'}),name+'.json')
  $('modal').close()
 }
+// Keep local trial backups readable without shipping the trial artwork.
+const trialLayers=new Map([
+ ['lotr-05-sam@1/96x120','4b4f6923b2ad2c6752156c171aa7c75e4bfe714e85a13f43466cbc709f3be765'],
+ ['lotr-08-rohan@1/80x100','e3690eb748bfd372f0b1e3d3dbab3abe55ea22a02912cfe6b8cc346a2ada0f3a']
+])
+const verifiedTrials=new WeakMap()
+async function recognizeTrial(art){
+ if(!globalThis.crypto?.subtle||!Array.isArray(art?.boards)||art.boards.length>12)return
+ for(const b of art.boards){
+  if(!Array.isArray(b?.layers)||b.layers.length!==1)continue
+  const key=identity(art)+'/'+sizeID(b),expected=trialLayers.get(key)
+  const layer=b.layers[0]
+  if(!expected||typeof layer!=='string'||layer.length!==4*Math.ceil(b.w*b.h/3))continue
+  const bytes=await crypto.subtle.digest('SHA-256',decode(layer))
+  const hash=Array.from(new Uint8Array(bytes),x=>x.toString(16).padStart(2,'0')).join('')
+  if(hash===expected)verifiedTrials.set(b,{key,layer})
+ }
+}
 // The online preview and its original must describe exactly the same boards.
 // A backup can predate additional sizes or a colour retouch. Only the
 // installed chart can identify an earlier, position-compatible layer.
@@ -41,6 +59,9 @@ function compatibleBoards(current,source,forRestore=false){
    const layer=board.layers[0]
    if(match.retouchedFrom===layer)return true
    if(Array.isArray(match.earlierLayers)&&match.earlierLayers.includes(layer))return true
+   if(Array.isArray(match.previousLayers)&&match.previousLayers.includes(layer))return true
+   const trial=verifiedTrials.get(board)
+   if(trial&&trial.key===identity(current)+'/'+sizeID(match)&&trial.layer===layer)return true
   }
   return board.layers.every((v,i)=>v===match.layers[i])
  })
@@ -82,6 +103,7 @@ async function readBackupFile(file){
  // Compare it with the existing board before offering a replacement.
  const incoming=value?.format===backupFormat?value.art:value?.format==='bead-art-1'?value:null
  if(online&&webRemainder&&incoming&&!catalog.has(identity(incoming)))await webRemainder
+ if(value?.format===backupFormat)await recognizeTrial(incoming)
  return value
 }
 function restorePlan(value){

@@ -8,7 +8,7 @@ function setAimIndex(i){
  aimIndex=i;shownAim=null
 }
 function aimHint(){
- if(o[hover]!==st)return '本层空格'
+ if(o[hover]!==st)return reservedOwner(hover)?reservedHint(hover):'本层空格'
  if(tool===3)return m[hover]||wrong.has(hover)?'回车擦除':'未放豆'
  if(m[hover])return '已拼好'
  if(wrong.has(hover))return canDab(hover)?'回车改为 '+chartCode(handColor(hover)):'已放 '+chartCode(wrong.get(hover))+' · I 取色'
@@ -36,7 +36,7 @@ function aimKey(e){
   e.preventDefault()
   if(e.repeat||shownAim?.i!==hover||shownAim.layer!==d||shownAim.tool!==tool||
     shownAim.sel!==sel||shownAim.mark!==placedColor(hover))return true
-  if(!canDab(hover)){note(aimHint());return true}
+  if(!canDab(hover)){const owner=reservedOwner(hover);note(owner?'这里'+reservedHint(hover)+'，后面再拼':aimHint());return true}
   shownAim=null
   const prior=placedColor(hover)
   setBead(hover,handColor(hover))

@@ -96,6 +96,7 @@ function drawSampler(g,i){
  op.below=y>T+(Math.floor(i/w)+.5)*scale
  const mid=7+2*step,tx=width-41
  const c=d[i],empty=c===255,available=!empty&&counts[st][c]>0
+ const owner=reservedOwner(i)
  g.save()
  g.translate(x,y)
  g.shadowColor='#142e3659';g.shadowBlur=12;g.shadowOffsetY=3
@@ -120,16 +121,16 @@ function drawSampler(g,i){
  g.fillStyle='#153d3e';g.font='bold 16px Consolas,monospace'
  g.fillText(empty?'—':chartCode(c),tx,step+6,66)
  g.font='12px "Microsoft YaHei UI",sans-serif';g.fillStyle='#465e5d'
- g.fillText(empty?'本层空格':available?'余 '+fmt(counts[st][c])+' 颗':'本色已完成',tx,height/2,68)
+ g.fillText(empty?(owner?'后层留白':'本层空格'):available?'余 '+fmt(counts[st][c])+' 颗':'本色已完成',tx,height/2,68)
  g.fillStyle=available?'#08665b':'#59706d';g.font='bold 12px "Microsoft YaHei UI",sans-serif'
- g.fillText(available?'松开取色':'滑动选色',tx,height-step-5)
+ g.fillText(available?'松开取色':owner?'后层补齐':'滑动选色',tx,height-step-5)
  g.restore()
 }
 
 // Preview only the computed destination. Inspecting a button must never
 // advance the tour, change the camera or mark a bead.
 let previewControl='',previewWait=0,heldStop=null
-function previewLabel(){return previewControl==='previousSpot'?'上一处':tool===2?'下一块':'下一处'}
+function previewLabel(){return previewControl==='previousSpot'?'上一处预览':tool===2?'下一块预览':'下一处预览'}
 // The route owns the reason. Backtracking and revealing an offscreen
 // suggestion have no forward step to explain.
 function previewReason(preview){
@@ -175,7 +176,11 @@ function bindPreviewButton(id){
  function peek(){
   endPreview()
   previewControl=id
+  // Hovering "开始拼" before entering the board has no next stop to show;
+  // leaving it armed would make the button, now "下一处", auto-preview the
+  // next spot right after the click and steal the landing readout.
   if(previewStop())draw()
+  else previewControl=''
  }
  // A quick tap remains a native click. Hold to see the same destination
  // as a mouse hover, then slide away to cancel even under touch capture.
@@ -517,23 +522,25 @@ function drawCloseup(preview){
  // under the mouse and the recommended run has moved to another row.
  if(hover>=0&&!preview)pointerBrackets(g,110,110,17)
  const c=d[center],empty=c===255,placed=m[center]
+ const owner=reservedOwner(center)
  const shown=mode===3&&wrong.has(center)?wrong.get(center):c
  const span=(hover<0||preview)&&target&&target[0]!==target[1]
  $('where').textContent=span?runPosition(target,false,' · '):(row+1)+' 行 · '+(column+1)+' 列'
  $('cellCode').textContent=empty?'':chartCode(shown)
  $('cellCode').style.cssText=empty?'':'background:'+css[shown]+';color:'+ink[shown]
- $('cellName').textContent=empty?'本层空格':P[shown][1]
+ $('cellName').textContent=empty?(owner?'留白':'本层空格'):P[shown][1]
  if(mode===2){
   $('cellState').textContent=chartState(center)
-  $('pickHint').textContent=closeupHint(center,target)
+  $('pickHint').textContent=owner?'后层会补齐':closeupHint(center,target)
   return
  }
- $('cellState').textContent=empty?'无需拼豆':placed?'已拼':tool===3?'未拼':tool===0&&c!==sel?'其他颜色':span?'待拼 '+runCount(target)+' 颗':'待拼'
+ $('cellState').textContent=empty?(owner?'留给第 '+owner+' 层':'无需拼豆'):placed?'已拼':tool===3?'未拼':tool===0&&c!==sel?'其他颜色':span?'待拼 '+runCount(target)+' 颗':'待拼'
  if(wrong.has(center))$('cellState').textContent='图纸 '+chartCode(c)
  if(preview){
   $('pickHint').textContent='预览·'+(previewReason(preview)||previewLabel())
   return
  }
+ if(owner){$('pickHint').textContent='后层会补齐';return}
  if(aiming()){$('pickHint').textContent=aimHint();return}
  const area=activeRegion()
  if(area){

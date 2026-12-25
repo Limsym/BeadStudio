@@ -1,6 +1,6 @@
 <!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>拼豆工坊 · BeadStudio</title><meta name="description" content="逐层拼出一幅画。拼豆与方块像素随时切换，支持本地图片制版、自动保存和蓝图导出。">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cg fill='none' stroke-width='6' stroke='%232b7878'%3E%3Ccircle cx='10' cy='10' r='6'/%3E%3Ccircle cx='30' cy='10' r='6' stroke='%23f3ac6d'/%3E%3Ccircle cx='10' cy='30' r='6' stroke='%236ec2b4'/%3E%3Ccircle cx='30' cy='30' r='6'/%3E%3C/g%3E%3C/svg%3E">
-<link rel="stylesheet" href="程序/studio.css?v=22">
+<link rel="stylesheet" href="程序/studio.css?v=37">
 <link rel="stylesheet" href="程序/focus.css?v=10">
 <link rel="stylesheet" href="程序/guide.css?v=10">
 <link rel="stylesheet" href="程序/updates.css?v=7">
@@ -9,10 +9,12 @@
  <button id="library">作品库</button>
  <button id="disk" data-state="busy">正在连接…</button>
  <select id="size" aria-label="画板大小和颜色"></select>
+ <button id="sizePick" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="sizeMenu" aria-label="画板大小和颜色"><span id="sizePickMain"></span><span id="sizePickSub"><span id="sizePickMode" class="sizeLong"></span><span id="sizePickModeShort" class="sizeShort"></span><span id="sizePickState"></span></span></button>
  <button id="help" aria-label="新手指南" title="新手指南 (?)" aria-haspopup="dialog"><span>新手指南</span></button>
  <button id="openUpdates" aria-label="更新日志" aria-haspopup="dialog" aria-controls="updates">更新<span>日志</span></button>
  <button id="files" class="outline">存档<span>与导出</span></button>
 </div></header>
+<div id="sizeMenu" role="listbox" aria-label="画板大小和颜色" hidden></div>
 <main><aside id="left"><div class="summary"><div class="line"><b>总进度</b><strong id="percent"></strong></div><progress id="prog" aria-label="总进度"></progress><div class="line"><small id="total"></small><small id="saved"></small><button id="review" hidden>回看作品</button></div></div>
 <div class="line heading"><b>绘制图层</b><button id="visibleOnly" aria-pressed="false" hidden>精简图层</button><button id="solo" title="蓝图和拼板中隐藏其他层">只看本层</button></div>
 <div id="layers"></div><div id="foot">逐层叠画，选中前层会隐藏后续层。</div>
@@ -79,6 +81,21 @@
        data-brief="keep" lets an important tip survive a missed release.
        Add data-priority="high" to keep essential controls ahead of smaller tips.
        Use the same data-topic on tips that teach the same operation. -->
+  <article data-release="2026122504">
+   <time datetime="2026-12-25">2026 年 12 月 25 日 · 第 4 次</time>
+   <h3>体验改进</h3>
+   <ul>
+    <li data-brief><b>看清当前落点，再预览下一处</b>
+     <p>开拼时绿框标出当前要拼的位置。悬停或长按「下一处」可查看预览。放大后跳到下一处，拼板会尽量保留你选的倍率。</p>
+    </li>
+    <li data-brief="keep" data-topic="shelfState"><b>作品库分清回看、续拼和未开始</b>
+     <p>作品库按各尺寸的实际进度标记状态。拼完的图纸可回看，未完成的图纸可以接着拼。</p>
+    </li>
+    <li data-brief><b>新增两幅 24 × 24 小画</b>
+     <p>在作品库里可以找到《雨后灯塔》和《橘猫 · 团子打盹》。</p>
+    </li>
+   </ul>
+  </article>
   <article data-release="2026122503">
    <time datetime="2026-12-25">2026 年 12 月 25 日 · 第 3 次</time>
    <h3>体验改进</h3>
@@ -114,6 +131,90 @@
       <button type="button" class="seeSeries" aria-haspopup="dialog" hidden>看原画</button>
      </div>
      <p><a class="printPocket" href="图纸/中洲行旅-七张入门图纸.pdf" download>下载新版入门图纸 · 小像在第 3 页</a></p>
+    </li>
+    <li data-brief="keep" data-topic="trimState"><b>精简叠画进度在尺寸菜单里也标「叠画有进度」</b>
+     <p>《海边末班车》在完整图层拼过、切到精简图层后，如果露出的顶层还没拼，顶部尺寸菜单也会标「叠画有进度」，与作品库的「续拼」一致，不再显示「未开始」；切回完整图层仍能看到原进度。</p>
+    </li>
+    <li data-brief="keep" data-topic="narrowSize"><b>窄屏尺寸按钮不再裁字，展开能看全用色和进度</b>
+     <p>手机顶部尺寸按钮分两行显示：上行是画幅，下行是尺寸名称「标准 / 轻量全景」与「未开始 / 已拼进度 / 已完成 / 叠画有进度」等状态，360 宽也不会把名称裁掉一半。展开菜单用浮层列出每个尺寸的完整用色、进度和「当前 / 切换 / 打开」提示，不挤出拼板高度；已存浏览器、未保存备份等保存状态仍独立显示，自制图的调整入口照常可用。</p>
+    </li>
+   </ul>
+  </article>
+  <article data-release="2026122407">
+   <time datetime="2026-12-24">2026 年 12 月 24 日</time>
+   <h3>新功能</h3>
+   <ul>
+    <li data-brief="keep" data-priority="high" data-topic="snoozeCat"><b>原创小画 · 橘猫团子打盹</b>
+     <p>作品库新增 24 × 24 原创像素动物小画《橘猫 · 团子打盹》，单层 7 色、576 颗。从闭着的眼睛起笔，补上粉鼻、耳心与奶油色口鼻小爪，再铺暖橘圆身、蜜金环尾与焦糖虎斑，最后铺夜蓝底。色数少、大色块连贯，点「开始拼」或按 <kbd>D</kbd> 沿绿框拼一段，拼完一色会自动换色。</p>
+    </li>
+   </ul>
+  </article>
+  <article data-release="2026122406">
+   <time datetime="2026-12-24">2026 年 12 月 24 日</time>
+   <h3>体验改进</h3>
+   <ul>
+    <li data-brief="keep" data-topic="shelfCover"><b>作品库封面完整露出，不再被按钮挡住</b>
+     <p>作品库把「看原画」和「继续」移到封面下方的小字行，与系列和尺寸名并排，不再盖住树屋、人物眉眼或 16 × 16 小图的上半部。封面本身更好点开，看原画、继续和不同尺寸入口仍可单独点击，也都能用键盘操作；看原画的可点区域高 44 像素，卡片没有多出整行文字。</p>
+    </li>
+   </ul>
+  </article>
+  <article data-release="2026122405">
+   <time datetime="2026-12-24">2026 年 12 月 24 日</time>
+   <h3>体验改进</h3>
+   <ul>
+    <li data-brief="keep" data-topic="seaside"><b>《海边末班车》精简图层时看清哪里要留白</b>
+      <p>精简模式下，第一层的说明和留白格会写明位置留给第几层补齐，手机上也能看到；蓝图里不会再把这些留白当成下层参考。若当前颜色或绿框位置被后层盖住，切换时会提示改选了哪种颜色、绿框移到最近可拼处，原叠画进度和错色仍保留，切回就能继续。</p>
+    </li>
+   </ul>
+  </article>
+  <article data-release="2026122404">
+   <time datetime="2026-12-24">2026 年 12 月 24 日</time>
+   <h3>体验改进</h3>
+   <ul>
+    <li data-brief="keep" data-topic="abyssalGuide"><b>《向深处见微光》各尺寸有了自己的开拼说明</b>
+      <p>成品和原画页只显示当前格数的起笔与走向：16、32 格从尾尖亮光拼到深蓝底色，不会混入大图的光环说明；48、64 格的步骤名也按实际图案标明星心、双尾、环光与暗影。手选后面的颜色时会标明「手选」和推荐还差哪一步，点标有「推荐」的色卡即可接回原路线；切换尺寸、续拼和原图纸、各尺寸进度都会保留。</p>
+    </li>
+   </ul>
+  </article>
+  <article data-release="2026122403">
+   <time datetime="2026-12-24">2026 年 12 月 24 日</time>
+   <h3>新功能</h3>
+   <ul>
+   <li data-brief="keep" data-priority="high" data-topic="pictureMerge"><b>自制图片可以只合并选中的两色</b>
+     <p>在「用图片制作」或「调整长边格数和颜色」的预览里点「合并两色…」，自己选要并入的颜色和保留的颜色。预览会用白框标出要改的格子，先看改动，再决定是否合并；合并后可以点「对比原样」或「撤销合并」。调整已有作品时合并会另存为新版本，原作品和进度不变；保留的颜色与高光不会漂移。</p>
+    </li>
+    <li data-brief="keep" data-priority="high" data-topic="pictureRetouch"><b>自制图片可以逐格精修</b>
+     <p>在「用图片制作」或「调整长边格数和颜色」的预览里点「逐格精修…」，点预览或放大镜里的大格选中目标格，再点已有色卡只改这一格。放大格和方向键方便手机上逐格对准，可点「对比原样」或「撤回上一步」。改的是目标图纸，不是拼板上的错色或擦除；从已有作品进入时会另存为新版本，原图、旧版本和进度不变。和「合并两色」混用时改动会一起保留，换尺寸或色数前会先询问是否放弃未另存的修改。</p>
+    </li>
+   </ul>
+  </article>
+  <article data-release="2026122402">
+   <time datetime="2026-12-24">2026 年 12 月 24 日</time>
+   <h3>新功能</h3>
+   <ul>
+    <li data-brief="keep" data-priority="high" data-topic="lighthouse"><b>原创小画 · 雨后灯塔</b>
+     <p>作品库新增 24 × 24 原创像素风景《雨后灯塔》，单层 13 色、576 颗。从塔灯与金色光束起笔，顺着红白塔身拼到湿礁，再铺雨夜晚霞和有倒影的海面。点「开始拼」或按 <kbd>D</kbd> 沿绿框拼一段，拼完一色会自动换色；光束、水纹和倒影都能顺着绿框接下去。</p>
+    </li>
+   </ul>
+  </article>
+  <article data-release="2026122401">
+   <time datetime="2026-12-24">2026 年 12 月 24 日</time>
+   <h3>体验改进</h3>
+   <ul>
+    <li data-brief="keep" data-topic="beadDrawings"><b>夏尔与皮平的图纸更清爽</b>
+     <p>《夏尔 · 袋底洞的早晨》48 × 60 清理了树冠里零散的杂色针孔和花圃里的泥色杂点，让红色花簇更完整，保留叶隙间的天空、向阳亮叶、金色花心、白花与屋顶亮带。96 × 120 主图也整理了树冠针孔和花圃里的冷色杂点，把屋顶草坡的墨绿杂块与重复中间绿收拢成清晰的明暗层次。《皮平 · 掌中星夜》80 × 100 轻量全景把几乎看不出区别的夜墨色并入墨褐色，少选一种豆，共 35 色；晶石中亮焰下方的塔身暗线改用现有的咖啡棕衬出右侧厚度，眉眼、指尖和晶石暗部层次仍保留。旧图纸拼过的位置继续保留，按新版配色显示。</p>
+    </li>
+    <li data-brief="keep" data-topic="sizeSwitch"><b>换尺寸时先看清用色和上次位置</b>
+     <p>顶部尺寸菜单现在标出每个尺寸的实际用色数和进度。色卡旁的「仅待拼」同时显示剩余和实际总色数，例如「3/35色」。从菜单切回拼过的尺寸，会恢复上次的选色、视野和绿框，底栏提示接着第几行第几列；各尺寸的进度和错色分别保留。</p>
+    </li>
+    <li data-brief="keep" data-topic="shelfUsage"><b>作品库先看清各尺寸的用豆和用色</b>
+     <p>作品库的尺寸按钮现在标出该尺寸实际需要的豆数和用色。《海边末班车》96 × 144 完整八层共 26,866 颗 · 33 色，开启精简图层后按露出的 13,824 颗 · 32 色计算；单层作品按格子里真正用到的颜色计数，不用图幅格数或整套色卡代替。上次拼过的尺寸带「继续」标记，手机上的成品封面会完整显示。</p>
+    </li>
+    <li data-brief="keep" data-topic="moriaReflection"><b>摩瑞亚的湖中倒影更清楚</b>
+     <p>《摩瑞亚 · 月下西门》176 × 220 主图和 112 × 140 轻量全景把紧邻倒影线条的波蓝、湖心蓝各换成深一档的相近湖蓝，让门框、双树和月影的倒影在方块和圆豆下都更容易顺着读出；水面其余层次、门线亮边、王冠七星和 28 色用量保留。旧图纸拼过的位置继续保留，按新版配色显示。</p>
+    </li>
+    <li data-brief="keep" data-topic="miniStudy"><b>瑞文戴尔的石桥更好认</b>
+     <p>在作品库点「指环王 → 16×16」就能找到这 7 张小图。《瑞文戴尔 · 秋水长歌》用琥珀色勾出桥面，把水面抬高到桥拱下。第一步从青瓦屋顶横拼 5 颗，旧进度会保留。</p>
     </li>
    </ul>
   </article>
@@ -1047,7 +1148,7 @@
   <figure>
    <canvas width="240" height="240" id="sample" role="img" aria-label="单层图纸预览" aria-describedby="details"></canvas>
    <div id="pictureColors" aria-hidden="true"></div>
-   <figcaption id="details" aria-live="polite"></figcaption>
+    <div class="picMeta"><figcaption id="details" aria-live="polite"></figcaption><button id="openRetouch" type="button" aria-expanded="false" aria-controls="retouchBox" hidden>逐格精修…</button><button id="openMerge" type="button" aria-expanded="false" aria-controls="mergeBox" hidden>合并两色…</button></div>
   </figure>
   <div class="pictureSettings">
    <label>作品名<input id="name" maxlength="28" required autocomplete="off"></label>
@@ -1062,25 +1163,81 @@
    <button id="replacePic" type="button">换一张图片</button>
   </div>
  </div>
+  <div id="mergeBox" hidden role="group" aria-label="只合并两色">
+   <div class="mergeHead"><b>只合并两色</b><small>只改这两种颜色，其他色值保持不变。</small></div>
+   <div class="mergePair">
+    <div class="mergeRole keep" id="mergeKeepCard" data-empty="true">
+     <span class="roleTag">✓ 留下</span>
+     <span class="roleSwatch" id="mergeKeepSwatch" hidden></span>
+     <span class="roleInfo"><b id="mergeKeepName">想留下的颜色</b><small id="mergeKeepMeta">下方色块或预览</small></span>
+    </div>
+    <button id="mergeSwap" type="button" aria-label="对调留下和会变的颜色" disabled>⇄<span>对调</span></button>
+    <div class="mergeRole change" id="mergeChangeCard" data-empty="true">
+     <span class="roleTag">← 会变 并入左边</span>
+     <span class="roleSwatch" id="mergeChangeSwatch" hidden></span>
+     <span class="roleInfo"><b id="mergeChangeName">再点会变的一种</b><small id="mergeChangeMeta">并入左边留下</small></span>
+    </div>
+   </div>
+   <div id="mergePalette" role="group" aria-label="预览里的颜色，点色块选择"></div>
+   <p id="mergeNote" aria-live="polite"></p>
+   <div class="mergeActions">
+    <button id="mergeApply" type="button" aria-describedby="mergeNote">合并这两色</button>
+    <button id="mergeCompare" type="button" aria-pressed="false" hidden>对比原样</button>
+    <button id="mergeUndo" type="button" hidden>撤销合并</button>
+    <button id="mergeClose" type="button">收起</button>
+   </div>
+  </div>
+  <div id="retouchBox" hidden role="group" aria-label="逐格精修目标图纸">
+   <div class="mergeHead"><b>逐格精修（目标图纸）</b><small>只改目标图纸，不改拼板已拼豆、错色或擦除。</small></div>
+   <div class="retouchWork">
+    <div class="retouchLensCol">
+     <canvas id="retouchLens" width="240" height="240" tabindex="0" role="img" aria-label="选中格附近的放大视图"></canvas>
+     <div class="retouchNudge" role="group" aria-label="移动所选格">
+      <button id="retouchLeft" type="button" aria-label="所选格向左移一格" disabled>←</button>
+      <button id="retouchUp" type="button" aria-label="所选格向上移一格" disabled>↑</button>
+      <button id="retouchDown" type="button" aria-label="所选格向下移一格" disabled>↓</button>
+      <button id="retouchRight" type="button" aria-label="所选格向右移一格" disabled>→</button>
+     </div>
+    </div>
+    <div class="retouchInfo">
+     <b id="retouchWhere">先点上方预览或左边放大格选一格</b>
+     <div class="retouchCell">
+      <span class="retouchSwatch" id="retouchSwatch" hidden></span>
+      <span class="retouchText"><b id="retouchCurrent">尚未选格</b><small id="retouchCurrentMeta">点预览或放大格选位置</small></span>
+     </div>
+     <p id="retouchNote" aria-live="polite"></p>
+    </div>
+   </div>
+   <div id="retouchPalette" role="group" aria-label="用已有色卡改所选格"></div>
+   <div class="mergeActions retouchActions">
+    <button id="retouchCompare" type="button" aria-pressed="false" hidden>对比原样</button>
+    <button id="retouchUndo" type="button" hidden>撤回上一步</button>
+    <button id="retouchClose" type="button">收起</button>
+   </div>
+  </div>
+  <div id="pictureDiscard" hidden role="alert">
+   <p id="pictureDiscardText"></p>
+   <div class="discardActions"><button id="discardKeep" type="button">保留修改</button><button id="discardApply" type="button">放弃修改，继续</button></div>
+  </div>
  <p id="pictureStatus" role="status"></p>
  <div class="line"><button id="cancelPic" type="button">返回作品库</button><button class="primary" id="createArt" disabled>保存并开始</button></div>
 </form></dialog>
-<script src="程序/board.js?v=23"></script>
-<script src="程序/seaside.js?v=3"></script>
-<script src="程序/targets.js?v=23"></script>
-<script src="程序/view.js?v=17"></script>
+<script src="程序/board.js?v=32"></script>
+<script src="程序/seaside.js?v=5"></script>
+<script src="程序/targets.js?v=24"></script>
+<script src="程序/view.js?v=18"></script>
 <script src="程序/surface.js?v=14"></script>
 <script src="程序/paint.js?v=19"></script>
-<script src="程序/inspection.js?v=19"></script>
-<script src="程序/controls.js?v=22"></script>
-<script src="程序/keyboard.js?v=12"></script>
+<script src="程序/inspection.js?v=20"></script>
+<script src="程序/controls.js?v=26"></script>
+<script src="程序/keyboard.js?v=13"></script>
 <script src="程序/guide.js?v=10"></script>
 <script src="程序/output.js?v=12"></script>
-<script src="程序/library.js?v=19"></script>
+<script src="程序/library.js?v=25"></script>
 <script src="程序/pixel-art.js?v=1"></script>
-<script src="程序/picture.js?v=12"></script>
+<script src="程序/picture.js?v=18"></script>
 <script src="程序/web.js?v=10"></script>
-<script src="程序/backups.js?v=15"></script>
+<script src="程序/backups.js?v=16"></script>
 <script src="程序/session.js?v=10"></script>
 <script src="程序/updates.js?v=14"></script>
 </body></html>

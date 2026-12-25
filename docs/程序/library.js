@@ -50,6 +50,7 @@ function verifyArt(a){
  const ids=new Set()
  for(let b of a.boards){
   if(!pos(b.w,8,224)||!pos(b.h,8,224)||ids.has(sizeID(b))||!Array.isArray(b.layers)||b.layers.length!==a.lessons.length)throw Error('网格或层数有误')
+  if(b.lesson!==undefined&&!name(b.lesson,400))throw Error('尺寸说明有误')
   ids.add(sizeID(b))
   b.layers.forEach((raw,i)=>{
    let data=decode(raw)
@@ -171,6 +172,32 @@ $('printView').onclose=()=>{
 function progressText(num,sum){
  return (num>0&&num<sum/1000?'<0.1':Math.floor(1000*num/sum)/10)+'%'
 }
+// A size's real supply: every layer in a stacked work, or only the exposed
+// topmost bead after switching to simplified layers. Colours come from the
+// cells actually used, not from the work's whole palette.
+function sizeUsage(art,board,saved){
+ const id=identity(art),meta=boardUsage(board,saved,id),trim=trimmedSaved(id,saved)
+ const full=saved?savedProgress(saved):{placed:0,correct:0}
+ const shown=saved?(trim?visibleProgress(board,saved,true):full.placed):0
+ const correct=saved?(trim?visibleProgress(board,saved):full.correct):0
+ const started=full.placed>0||shown>0
+ const state=!started?'未开始':trim&&!correct&&!shown?'叠画有进度':correct>=meta.total?'已完成':progressText(correct,meta.total)
+ const mode=id==='miku-seaside@1'?(trim?'精简':'叠画'):''
+ return {total:meta.total,colors:meta.colors,trim,mode,any:full.placed,shown,correct,started,state}
+}
+function usageStateText(u){
+ return !u.started?'未开始':u.state==='已完成'||u.state==='叠画有进度'?u.state:'已拼 '+u.state
+}
+function sizeAction(u){
+ return !u.started?'开始拼':u.state==='已完成'?'回看':'续拼'
+}
+function sizeActionMark(u){
+ return u.state==='已完成'?'回看':u.started?'续拼':''
+}
+function usageText(u,board){
+ return board.w+' × '+board.h+' · '+fmt(u.total)+' 颗 · '+u.colors+' 色'+(u.mode?' · '+u.mode:'')+
+  ' · '+usageStateText(u)
+}
 // Each size can have its own design. Show the chart's actual cells even
 // after the high-resolution painting has replaced the quick reference.
 function chartThumbnail(art,board){
@@ -181,17 +208,30 @@ function chartThumbnail(art,board){
 }
 function studyButton(button,art,study,dialog){
  const size=sizeID(study),icon=chartThumbnail(art,study)
- const data=book.works[identity(art)]?.boards[size]
- const num=data?beadCount(data):0,sum=study.w*study.h
+ const data=book?.works?.[identity(art)]?.boards?.[size]
+ const u=sizeUsage(art,study,data)
  const fine=study.w>32||study.h>32
- const correct=data?correctCount(data):0
- const label=(study.name||'小图')+' · '+(num?correct===sum?'已完成':progressText(correct,sum):fine?study.w+' × '+study.h:fmt(sum)+' 颗')
- if(fine)button.classList.add('fine')
  const current=identity(art)===workID&&size===key
+ const state=usageStateText(u),action=sizeAction(u),mark=sizeActionMark(u)
+ const usage=fmt(u.total)+' 颗 · '+u.colors+' 色'+(u.mode?' · '+u.mode:'')
+ const label=(study.name||'小图')+' · '+usage+' · '+study.w+' × '+study.h+' · '+state
+ if(fine)button.classList.add('fine')
  button.classList.toggle('current',current)
- button.title=(num?'打开':'拼')+art.title+' · '+label+' · '+(fine&&!num?fmt(sum)+' 颗':study.w+' × '+study.h)+(current?' · 当前':'')
+ button.classList.toggle('resume',u.started&&u.state!=='已完成')
+ button.classList.toggle('review',u.state==='已完成')
+ button.title=action+art.title+' · '+label+(current?' · 当前':'')
  button.setAttribute('aria-label',button.title)
- button.replaceChildren(icon,(dialog===$('updates')?(num?'打开':'拼'):'')+label)
+ const box=document.createElement('span');box.className='sizeText'
+ if(dialog===$('updates')){
+  box.textContent=action+' '+(study.name||'小图')+' · '+usage+' · '+state
+ }else{
+  const name=document.createElement('span');name.className='sizeName'
+  name.textContent=(mark?mark+' · ':'')+(study.name||'小图')+' · '+study.w+'×'+study.h
+  const meta=document.createElement('small');meta.className='sizeMeta'
+  meta.textContent=usage+' · '+state
+  box.append(name,meta)
+ }
+ button.replaceChildren(icon,box)
  button.onclick=()=>{dialog.close();openGuided(art,study)}
 }
 // All of an illustration's sizes count as one work. Changing the
@@ -288,14 +328,18 @@ function tiles(group=shelfGroup){
  $('dismiss').hidden=!ART
  if(!catalog.size){let t=document.createElement('p');t.textContent='还没有作品。选择一张图片，制作你的第一幅拼图。';list.append(t)}
  for(let [id,a] of catalog){
- let card=document.createElement('button'),cover,title=document.createElement('b'),by=document.createElement('small'),info=document.createElement('small')
+ let card=document.createElement('div'),cover,title=document.createElement('b'),by=document.createElement('small'),info=document.createElement('small')
  const study=studyBoard(a),requested=requestedBoard(a,design)
- const e=book.works[id],b=requested||(!study&&a.boards.find(b=>sizeID(b)===e?.current))||a.boards[a.defaultSize]
+ const e=book.works[id],pair=!!study||a.boards.length>1
+ const b=requested||(!study&&a.boards.find(b=>sizeID(b)===e?.current))||a.boards[a.defaultSize]
  card.className='artCard'+(id===workID&&(!study&&!requested||key===sizeID(b))?' current':'')
+ by.className='by'
+ // Small single-layer pixel charts stay crisp as cover thumbnails.
+ if(a.lessons.length===1&&a.boards[a.defaultSize]&&a.boards[a.defaultSize].w*a.boards[a.defaultSize].h<=1024)card.classList.add('pixelCover')
  title.textContent=a.title;by.textContent=(a.series||'我的图片')+' · '+a.lessons.length+' 层'
  if(isPicture(a)){
   const t=pictureTolerance(a)
-  by.textContent='图片制版 · '+(t==null?'最多 '+pictureLimit(a)+' 色':'自动'+mergeLevels[t].label+' '+a.palette.length+' 色')+(a.pixelTidy?' · 已整理':'')
+  by.textContent='图片制版 · '+(t==null?'自定色数上限 '+pictureLimit(a):'自动'+mergeLevels[t].label)+(a.pixelTidy?' · 已整理':'')
  }
  if(requested)cover=chartThumbnail(a,b)
  else if(study)cover=chartThumbnail(a,a.boards.reduce((a,b)=>a.w*a.h>b.w*b.h?a:b))
@@ -307,50 +351,62 @@ function tiles(group=shelfGroup){
   by.textContent='初音未来 · 约 5 分钟'
   title.textContent='薄荷糖 · 入门'
  }
- let started=e&&Object.entries(e.boards).some(([size,snapshot])=>size!==sizeID(b)&&beadCount(snapshot)>0)
- let progress=study?fmt(b.w*b.h)+' 颗':started?'其他尺寸有进度':'未开始'
- const saved=e?.boards[sizeID(b)]
- if(saved){
- const trim=id==='miku-seaside@1'&&saved.workspace?.visibleOnly===true
- const num=trim?visibleProgress(b,saved):correctCount(saved)
- const sum=trim?b.w*b.h:b.layers.reduce((n,s)=>n+decode(s).filter(q=>q!==255).length,0)
- if(num||saved.offColor?.length&&(!trim||visibleProgress(b,saved,true))){progress=progressText(num,sum);started=true}
- else if(trim&&beadCount(saved)){progress='叠画有进度';started=true}
- if(trim)progress='精简 · '+progress
- }
- info.textContent=b.w+' × '+b.h+'　'+progress+(id===workID&&key===sizeID(b)?' · 当前':'')
- card.append(cover,by,title,info)
- card.onclick=()=>{
-  if(id===mintID)openMint()
-  else if(study)openGuided(a,b)
-  else if(id!==workID||requested&&key!==sizeID(b))selectWork(a,requested&&sizeID(b))
-  $('shelf').close()
+ if(study)by.textContent=a.series+' '+collectionNumber(a)+' · '+(b.name||'主图')
+ const bu=sizeUsage(a,b,e?.boards?.[sizeID(b)])
+ const started=Object.entries(e?.boards||{}).some(([,snapshot])=>savedProgress(snapshot).placed>0)
+ const action=sizeAction(bu),mark=sizeActionMark(bu)
+ info.textContent=usageText(bu,b)+(id===workID&&key===sizeID(b)?' · 当前':'')
+ info.title=info.textContent
+ const coverButton=document.createElement('button')
+ coverButton.type='button';coverButton.className='artCover'
+ coverButton.append(cover)
+ const bar=document.createElement('div');bar.className='artBar'
+ bar.append(by)
+ if(mark){
+  card.classList.add(bu.state==='已完成'?'review':'resume')
+  const tag=document.createElement('span')
+  tag.className='resumeTag'+(bu.state==='已完成'?' review':'')
+  tag.textContent=mark
+  bar.append(tag)
  }
  if(study){
-  const pair=document.createElement('div')
-  pair.className='collectionPair'
-  pair.dataset.number=collectionNumber(a)
-  if(a.boards.some(b=>sizeID(b)==='16x16'))pair.dataset.pocket='1'
-  const subject=a.subject||study.name
-  if(subject==='人物'||subject==='小像')pair.dataset.kind='portraits'
-  if(subject==='场景'||subject==='小景')pair.dataset.kind='places'
-  by.textContent=a.series+' '+collectionNumber(a)+' · '+(b.name||'主图')
-  pair.append(card)
+  const show=document.createElement('button')
+  show.type='button'
+  show.className='seePrint'
+  show.textContent='看原画'
+  show.setAttribute('aria-label','查看《'+a.title+'》原画')
+  show.setAttribute('aria-haspopup','dialog')
+  show.onclick=e=>{e?.stopPropagation?.();viewPrint(a)}
+  bar.append(show)
+ }
+ coverButton.setAttribute('aria-label',action+' '+a.title+' · '+info.textContent)
+ function openWork(){
+  if(id===mintID)openMint()
+  else openGuided(a,b)
+  $('shelf').close()
+ }
+ card.onclick=openWork
+ coverButton.onclick=e=>{e?.stopPropagation?.();openWork()}
+ card.append(coverButton,bar,title,info)
+ if(pair){
+  const wrap=document.createElement('div')
+  wrap.className='collectionPair'
+  if(study){
+   wrap.dataset.number=collectionNumber(a)
+   if(a.boards.some(b=>sizeID(b)==='16x16'))wrap.dataset.pocket='1'
+   const subject=a.subject||study.name
+   if(subject==='人物'||subject==='小像')wrap.dataset.kind='portraits'
+   if(subject==='场景'||subject==='小景')wrap.dataset.kind='places'
+  }
+  wrap.append(card)
   const otherSizes=requested?[]:a.boards.filter(chart=>chart!==b).sort((x,y)=>x.w*x.h-y.w*y.h)
   for(const chart of otherSizes){
    const more=document.createElement('button')
    more.className='study'
    studyButton(more,a,chart,$('shelf'))
-   pair.append(more)
+   wrap.append(more)
   }
-  const show=document.createElement('button')
-  show.className='seePrint'
-  show.textContent='看原画'
-  show.setAttribute('aria-label','查看《'+a.title+'》原画')
-  show.setAttribute('aria-haspopup','dialog')
-  show.onclick=()=>viewPrint(a)
-  pair.append(show)
-  list.append(pair)
+  list.append(wrap)
  }else list.append(card)
  list.lastChild.dataset.work=id
  if(requested)list.lastChild.dataset.match=design
@@ -374,7 +430,7 @@ function openShelf(group='allWorks',target,recent=null){
  if(group==='recentWorks'||size)return
  const entry=[...list.children].find(card=>!card.hidden&&(target?card.dataset.number===target:card.dataset.work===workID))
  if(entry){
-  if(target)entry.firstChild.focus?.({preventScroll:true})
+  if(target)(entry.firstChild.querySelector?.('.artCover')||entry.firstChild).focus?.({preventScroll:true})
   entry.scrollIntoView?.({block:'nearest'})
  }
 }
