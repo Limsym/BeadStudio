@@ -406,6 +406,23 @@ test('each size has its own guide, view and progress when switching between thre
  run('choose(0)');assert.ok(run('pack()===regularMark'))
  run('choose(1)');assert.ok(run('pack()===littleMark'))
 })
+test('the size menu compares finished works at full view and keeps the drawing camera',()=>{
+ const run=studio()
+ run('a=>{loading=false;pixel=true;ui=updateWorkbench;selectWork(a,"144x180");paint()}')(chartOnly(middleEarth[5]))
+ run(`
+  function changeSize(i){$('size').onchange({target:{value:String(i)}});paint()}
+  locate();paint();placeTarget();paint();zoom(2);paint()
+  const mainMarks=pack(),mainFrame=focus.join(),mainView=JSON.stringify(camera())
+  changeSize(1)
+ `)
+ assert.ok(run('key==="104x130"&&mode===1&&z===1&&!filled[1]'))
+ run('locate();paint();placeTarget();paint();const light=pack();switchTo(2);changeSize(0)')
+ assert.ok(run('key==="144x180"&&mode===1&&z===1&&pack()===mainMarks'))
+ run('switchTo(3);paint()')
+ assert.ok(run('z>1&&JSON.stringify(camera())===mainView&&focus.join()===mainFrame'))
+ run('changeSize(1)')
+ assert.ok(run('key==="104x130"&&mode===1&&z===1&&pack()===light'))
+})
 test('browsing originals handles a failed or late download without switching charts',async()=>{
  const run=studio()
  run('a=>catalog.set(identity(a),a)')(autumn)
@@ -1033,7 +1050,7 @@ test('older picture artwork can be resized after saving and both sizes keep inde
  await run('$("length").value=24;$("length").onchange();submit()')
  assert.ok(run('w===24&&h===24&&!placedCount()&&writes===2&&ART!==original&&samePicture(ART,original)'))
  run('const second=workID;locate();paint();placeTarget();const next=pack();changeSize("picture:"+primary)')
- assert.ok(run('ART===original&&pack()===first&&w===64'))
+ assert.ok(run('ART===original&&pack()===first&&w===64&&mode===1&&z===1'))
  await run('changeSize("resize")')
  run('$("length").value=24;$("length").onchange()')
  assert.ok(run('existingSize===catalog.get(second)&&!$("limit").disabled&&!$("createArt").disabled'))
