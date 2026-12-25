@@ -2,7 +2,7 @@
 
 **BeadStudio 创作手记 01**　·　2026-12-25　·　讨论整理与第一次试画
 
-[看阿拉贡四稿](https://limsym.github.io/BeadStudio/studies/aragorn-48/)　·　[读试拼记录](studies/aragorn-48.md)　·　[取用下一幅的工作页](studies/REVIEW.md)
+[看阿拉贡四稿](https://limsym.github.io/BeadStudio/studies/aragorn-48/)　·　[读试拼记录](作品设计/案例研究/002-北境游侠.md)　·　[取用下一幅的工作页](studies/REVIEW.md)
 
 > 比起“像素艺术”我们还差着什么
 
@@ -85,7 +85,7 @@
 
 [![北境游侠四稿，左起为修过唇线的原版、写实像素、经典 RPG 肖像、极简图形](studies/aragorn-48.png)](https://limsym.github.io/BeadStudio/studies/aragorn-48/)
 
-同样的 2,880 颗，A 留给侧光下的脸，B 留给眉眼和披风，C 留给落日中一笔能认出的侧影。**本轮待评，原版保留。** [打开四稿对照](https://limsym.github.io/BeadStudio/studies/aragorn-48/)可以先看画，再展开数据。[试拼记录](studies/aragorn-48.md)保留各稿的代价和悬念。
+同样的 2,880 颗，A 留给侧光下的脸，B 留给眉眼和披风，C 留给落日中一笔能认出的侧影。**本轮待评，原版保留。** [打开四稿对照](https://limsym.github.io/BeadStudio/studies/aragorn-48/)可以先看画，再展开数据。[试拼记录](作品设计/案例研究/002-北境游侠.md)保留各稿的代价和悬念。
 
 ## 留给下一次动笔
 
