@@ -121,6 +121,44 @@ const middleEarth=require('../docs/catalog.json').filter(file=>file.startsWith('
 const chartOnly=file=>({...JSON.parse(gunzipSync(Buffer.from(preview[file],'base64'))),reference:'data:image/png;base64,AA=='})
 const ranger=chartOnly(middleEarth[0])
 const autumn=chartOnly(middleEarth[1])
+test('the 48 × 60 study reproduces four independent routes, halfway views and counts',()=>{
+ const session=require('../docs/studies/aragorn-48/session.json')
+ assert.deepEqual(session.pieces.map(p=>p.id),['O','A','B','C'])
+ const ids=new Set()
+ const run=studio()
+ run('loading=false;pixel=true;ui=updateWorkbench')
+ const rehearse=run(`art=>{
+  verifyArt(art)
+  openGuided(art,art.boards[0]);paint()
+  if(z!==1||!recipe||w!==48||h!==60||!verticalRun(focus))throw Error('Unexpected opening')
+  const half=new Uint8Array(total/8),first=runCount(focus),colors=[]
+  let actions=0,singles=0
+  while(filled[1]<total&&actions<total){
+   if(!focus||z!==1)throw Error('Lost guide')
+   const n=runCount(focus),before=filled[1],next=tour.next.join(),last=tour.only
+   if(colors.at(-1)!==P[sel][0])colors.push(P[sel][0])
+   placeTarget();paint()
+   if(filled[1]!==before+n||!last&&focus?.join()!==next)throw Error('Incorrect next stroke')
+   if(n===1)singles++
+   actions++
+   if(before<total/2){
+    const ids=historyBack.at(-1).ids.slice().sort((a,b)=>a-b)
+    for(const i of ids.slice(0,total/2-before))half[i>>3]|=1<<(i&7)
+   }
+  }
+  if(!m.every(Boolean)||!valid(snapshot()))throw Error('Incomplete trial')
+  return {first,actions,singles,half:encode(half),colors:colors.join()}
+ }`)
+ for(const p of session.pieces){
+  const art=require('../docs/studies/aragorn-48/'+p.id+'.bead.json')
+  assert.ok(!ids.has(art.id)&&art.id!==ranger.id)
+  assert.equal(art.boards.length,1)
+  ids.add(art.id)
+  const result=rehearse(art)
+  for(const field of ['first','actions','singles','half'])assert.equal(result[field],p[field],p.id+' '+field)
+  assert.equal(result.colors,art.boards[0].route.map(r=>r[0]).join())
+ }
+})
 test('every Middle-earth illustration offers the smallest available guided chart',()=>{
  assert.ok(middleEarth.length)
  const ids=new Set(),run=studio()

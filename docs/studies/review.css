@@ -1,0 +1,67 @@
+:root{
+ --paper:#faf7ef;--green:#153e36;--mute:#516c60;--line:#d0d8cc;--gold:#955720;
+ color:var(--green);background:var(--paper);font:16px/1.65 "Microsoft YaHei","PingFang SC",system-ui,sans-serif
+}
+*{box-sizing:border-box}
+body,h1,h2,h3,p,figure,fieldset,legend{margin:0}
+main{width:min(1360px,94%);margin:auto;padding:20px 0 44px}
+header,.heading,.toolbar,figcaption,.actions{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+header{font-size:14px;letter-spacing:1px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+a{color:inherit;text-underline-offset:4px}
+a:hover{color:var(--gold)}
+header a{text-decoration:none;font-weight:700}
+header a::before{content:"✦";color:var(--gold);margin-right:9px}
+.heading{align-items:baseline}
+h1,h2{font-family:"Songti SC",SimSun,serif;line-height:1.3}
+h1{font-size:clamp(26px,3vw,40px);margin:24px 0 8px}
+h2{font-size:25px}
+.heading p,header span,h3{color:var(--gold)}
+.lead,.muted,footer,small{color:var(--mute)}
+.muted,footer,small{font-size:14px}
+.toolbar{margin:20px 0 18px}
+[role=group]{display:flex;gap:2px;background:#ebeee6;padding:3px;border-radius:9px}
+button,textarea{font:inherit;color:inherit}
+button,summary,input,label:has(input){cursor:pointer}
+button{border:1px solid var(--line);padding:6px 14px;background:transparent;border-radius:6px;font-size:15px}
+[role=group] button{border:0;min-height:36px}
+button:hover,button:focus-visible{background:#dce8dc}
+button[aria-pressed=true],#copy{background:var(--green);color:#fff}
+:focus-visible{outline:3px solid #bd751f;outline-offset:3px}
+#panel,#observations{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(10px,1.4vw,22px)}
+.picture,.canvas{width:100%;display:grid;place-items:center;aspect-ratio:4/5;border:0;padding:0;background:#e8e8df;overflow:hidden;border-radius:2px}
+.picture{cursor:zoom-in}
+canvas{width:100%;display:block;image-rendering:pixelated}
+.native canvas{width:48px;height:60px}
+.bead canvas{image-rendering:auto}
+figcaption{padding-top:9px;font-size:17px;font-weight:bold;gap:4px}
+figcaption a{font-weight:400;font-size:14px;color:var(--mute)}
+#tip{margin-top:12px;min-height:24px}
+details,section,footer{border-top:1px solid var(--line);margin-top:22px;padding-top:18px}
+summary,legend,form>label{font-weight:bold}
+#observations{margin:18px 0;font-size:15px}
+h3{font-size:17px;margin-bottom:8px}
+.numbers{margin-bottom:8px;font-size:14px;font-variant-numeric:tabular-nums}
+fieldset{border:0;display:flex;gap:8px 20px;flex-wrap:wrap;padding:8px 0 14px;margin-top:18px}
+input{accent-color:var(--green);margin:0 6px 0 0}
+textarea{width:100%;resize:vertical;border-radius:6px;background:#fffefb;padding:12px;border:1px solid #a1b2a4;margin:8px 0}
+.actions{justify-content:flex-start}
+#message{font-size:14px;color:var(--mute)}
+dialog{border:0;border-radius:8px;background:var(--paper);color:inherit;width:min(96vw,118vh,1160px);max-height:96svh;padding:18px}
+dialog::backdrop{background:#081713da}
+#pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:12px}
+#pair figure:only-child{grid-column:1/-1;width:min(100%,55vh);margin:auto}
+@media(max-width:850px){
+ #panel,#observations{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .heading{gap:4px}
+ .lead{font-size:14px;margin-top:8px}
+ header,.heading p{font-size:13px}
+ .toolbar{gap:8px;margin:14px 0}
+ .toolbar div{width:100%}
+ [role=group] button{flex:1;padding:5px 2px;font-size:14px}
+ h1{margin-top:16px}
+ figcaption,figcaption a{font-size:14px}
+ #pair{grid-template-columns:1fr}
+ #observations{grid-template-columns:1fr;gap:14px}
+ dialog{padding:12px}
+}
+@media(max-width:360px){main{width:95%}figcaption a{font-size:12px}}
