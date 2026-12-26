@@ -93,7 +93,7 @@ function pngBlob(canvas){
 }
 function pngBusy(review,busy){
  const controls=$(review?'exportView':'imageGrid')
- if(review)reviewSaving=busy
+ if(review){reviewSaving=busy;$('playAgain').disabled=busy}
  controls.disabled=busy||review&&(reviewFailed||reviewHold!==null)
  controls.setAttribute('aria-busy',busy)
  if(review)controls.textContent=busy?'正在生成…':showingFinish?'保存成品图':'导出当前画面 PNG'
@@ -245,6 +245,7 @@ function setReviewMode(finish){
   viewer.setAttribute('aria-describedby','finishLine viewStats')
  }else viewer.removeAttribute('aria-describedby')
  $('finishIntro').hidden=!finish
+ $('playAgain').hidden=!finish||!boardComplete()
  $('keepsake').hidden=finish||!boardComplete()
  $('replay').hidden=!finish||single
  $('resume').textContent=finish?'回到拼板':'继续创作'
@@ -284,8 +285,9 @@ $('keepsake').onclick=()=>{
  $('finishTitle').focus?.({preventScroll:true})
 }
 $('review').onclick=()=>openReview()
+$('playAgain').onclick=playAgain
 $('reviewHere').onclick=()=>{
- if(st===N&&boardComplete())dialog(false)
+ if(boardComplete())playAgain()
  else openReview(st)
 }
 $('earlier').onclick=()=>{$('through').stepDown();updateReview()}

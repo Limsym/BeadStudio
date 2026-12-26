@@ -16,6 +16,7 @@ function showSaveOptions(){
  $('one').textContent='第 '+pad(st)+' 层蓝图'
  $('one').hidden=N===1
  $('mine').disabled=!done
+ $('lastRound').hidden=!rounds?.previous||rounds.credited
  $('reset').disabled=!done&&!coveredMarks?.some(Boolean)
  if(coveredMarks)$('filedesc').textContent+='（精简图层，备份含底层进度）'
  $('fileMessage').textContent=''
@@ -165,7 +166,7 @@ function compareProgress(local,saved){
 function combineProgress(local,saved){
  if(!local)return saved
  const bits=decode(local.placed)
- if(!bits.some(Boolean))return saved
+ if(!bits.some(Boolean)&&!local.rounds)return saved
  const extra=decode(saved.placed)
  // On shared cells the local bead wins, including its actual colour.
  const colors=local.offColor?.slice()||[]
@@ -177,6 +178,8 @@ function combineProgress(local,saved){
  // Keep the local layer and camera. Loading validates its suggested row
  // against the new marks, so a filled target cannot be placed again.
  const merged={...local,placed:encode(bits)}
+ // Two devices may hold the same completion. Never sum their counts.
+ if((saved.rounds?.count||0)>(local.rounds?.count||0))merged.rounds=saved.rounds
  if(colors.length)merged.offColor=colors.sort((a,b)=>a[0]-b[0])
  return merged
 }
@@ -249,7 +252,7 @@ function checkRestore(plan,sizes){
  if(restoreBlocked())throw Error(pausedRestore)
  const latest=book.works[plan.id]?.boards||{}
  for(const size of sizes){
-  if(!sameMarks(latest[size],plan.before[size]))throw Error('当前进度有变化，请重新核对备份。')
+  if(!sameProgress(latest[size],plan.before[size]))throw Error('当前进度有变化，请重新核对备份。')
  }
 }
 function replaceBoards(plan,sizes,combine=false){
@@ -313,6 +316,37 @@ async function applyRestore(combine){
 }
 $('confirmImport').onclick=()=>applyRestore(false)
 $('mergeImport').onclick=()=>applyRestore(true)
+function playAgain(){
+ if(op||touches.size||navigating!==null||!boardComplete()||reviewSaving)return
+ if(restoreBlocked()){
+  if($('viewer').open)$('viewMessage').textContent=pausedRestore
+  else note(pausedRestore)
+  return
+ }
+ const previous=snapshot()
+ delete previous.rounds
+ const empty={project:workID,size:key,stage:1,placed:encode(new Uint8Array(m.length*Math.ceil(N/8))),
+  rounds:{count:rounds?.count||1,credited:false,previous}}
+ if(coveredMarks)empty.workspace={visibleOnly:true}
+ if($('viewer').open)$('viewer').close()
+ load(ART.boards.findIndex(b=>sizeID(b)===key),empty)
+ locate()
+ save(true)
+ note('新一轮已开始 · 上一轮成品已保留')
+}
+$('lastRound').onclick=$('undoRound').onclick=()=>{
+ if(op||touches.size||!rounds?.previous||rounds.credited)return
+ if(restoreBlocked()){
+  if($('modal').open)$('fileMessage').textContent=pausedRestore
+  else note(pausedRestore)
+  return
+ }
+ if(beadCount(snapshot())&&!confirm('恢复上一轮成品将替换本轮进度。其他尺寸不变。继续吗？'))return
+ const saved={...rounds.previous,rounds:{count:rounds.count,credited:true}}
+ replaceBoards(restorePlan(saved),[key])
+ if($('modal').open)$('modal').close()
+ note('已恢复上一轮成品')
+}
 $('reset').onclick=()=>{
  if(restoreBlocked()){$('fileMessage').textContent=pausedRestore;return}
  const amount=beadCount(snapshot()),hidden=amount-placedCount()
@@ -320,6 +354,7 @@ $('reset').onclick=()=>{
  if(!confirm('清空 '+w+' × '+h+' 已拼的 '+fmt(amount)+' 颗'+detail+'？其他尺寸不变。关闭网页前可在这里撤回。'))return
  const empty={project:workID,size:key,stage:1,placed:encode(new Uint8Array(m.length*Math.ceil(N/8)))}
  if(coveredMarks)empty.workspace={visibleOnly:true}
+ if(rounds)empty.rounds=rounds
  replaceBoards(restorePlan(empty),[key])
  $('modal').close();note('已清空 · 可在存档中撤回')
 }

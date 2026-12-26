@@ -453,6 +453,9 @@ function placedColor(i,s=st){
  return marks[s][i]?layers[s][i]:mistakes[s].get(i)??255
 }
 function occupied(s){return filled[s]+mistakes[s].size}
+function creditRound(){
+ if(!rounds?.credited&&boardComplete())rounds={...rounds,count:(rounds?.count||0)+1,credited:true}
+}
 function boardComplete(){return filled.every((n,i)=>n===steps[i])}
 function placedCount(through=N){
  let count=0
@@ -470,8 +473,12 @@ function pack(){
 }
 // Keep the old occupied-cell bitset. Only exceptions need a palette index.
 // Sort by layer and cell so undo and cross-tab comparisons are deterministic.
+// A completed round stays credited through undo, edits and reloads.
+// Only an explicit new round can earn another completion.
+let rounds=null
 function snapshot(){
  const saved={project:workID,size:key,stage:st,placed:pack(),workspace:workspace()}
+ if(rounds)saved.rounds=rounds
  const colors=coveredColors.slice()
  for(let s=1;s<=N;s++)for(const [i,c] of mistakes[s])colors.push([(s-1)*w*h+i,c])
  if(colors.length)saved.offColor=colors.sort((a,b)=>a[0]-b[0])
@@ -486,6 +493,12 @@ function valid(a,art=ART){
  let b=art.boards.find(b=>sizeID(b)===a.size)
  if(!b)return false
  try{
+ if(a.rounds!==undefined){
+  const {count,credited,previous}=a.rounds
+  if(!Number.isSafeInteger(count)||count<1||typeof credited!=='boolean')return false
+  if(previous!==undefined&&(previous?.rounds!==undefined||previous?.size!==a.size||
+     !valid(previous,art)||sizeUsage(art,b,previous).state!=='已完成'))return false
+ }
  let n=b.w*b.h,arr=decode(a.placed),nl=b.layers.length
  if(arr.length!==n*Math.ceil(nl/8)||nl%8&&arr.subarray(arr.length-n).some(v=>v>=(1<<(nl%8))))return false
  if(a.offColor!==undefined){
@@ -586,6 +599,8 @@ function load(index,custom,keepHistory=false){
  btn.onclick=()=>stage(s);$('layers').append(btn)
  }
  recalc();pick();guide=filled[st]!==steps[st]
+ rounds=a?.rounds??null
+ creditRound()
  restoreWorkspace(a?.workspace)
  if(!keepHistory)save()
  ui();revealInList($('layers'),$('layers').children[st-1])
@@ -808,11 +823,14 @@ function ui(){
  $('kit').hidden=mode!==3
  cvs.tabIndex=canAim()?0:-1
  $('bucket').hidden=mode===3||!remaining
+ $('roundInfo').hidden=!rounds
+ $('roundText').textContent=rounds?'已完成 '+fmt(rounds.count)+' 次'+(!rounds.credited?' · 第 '+fmt(rounds.count+1)+' 轮':''):''
+ $('undoRound').hidden=!rounds?.previous||rounds.credited||placed>0
  $('reviewHere').hidden=!!remaining
  if(!remaining){
-  const end=done===total&&st===N
-  $('reviewHere').textContent=end?'存档与导出':'回看这一步'
-  $('reviewHere').title=end?'保存完整备份或导出作品':'查看拼到「'+lessons[st][0]+'」的画面'
+  const end=done===total
+  $('reviewHere').textContent=end?'再拼一次':'回看这一步'
+  $('reviewHere').title=end?'保留本轮成品，从第一笔重新开始':'查看拼到「'+lessons[st][0]+'」的画面'
  }
  $('hint').textContent=!remaining&&tool<=2?'本层完成 ✓':[color+' · 余 '+fmt(counts[st][sel]),'拖动自动匹配颜色','按住预览 · 移出取消','仅擦除本层','拖动画布'][tool]
  $('fillColor').hidden=$('fillLayer').hidden=!remaining

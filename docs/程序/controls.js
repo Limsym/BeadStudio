@@ -102,6 +102,7 @@ function completeStroke(ids,action,anchor=tool===2?ids[0]:ids.at(-1),prior,brush
  else if(guide&&outsideTarget)text+=' · 画外 '+directionTo(outsideTarget)+' 按 N'
  else if(guide&&step)text+=' · '+step
  boardNote(text)
+ if(complete)creditRound()
  save();ui()
  if(complete&&boardComplete())celebrateFinish(anchor??ids.at(-1))
 }
