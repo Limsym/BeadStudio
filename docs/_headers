@@ -1,0 +1,5 @@
+# Limit script execution to the site's own scripts. Netlify injects the badge as an inline script.
+# Keep the hash for the existing inline script in studies/aragorn-48/routes.html.
+# Recompute this hash if that script changes, or move the script into a local JS file.
+/*
+  Content-Security-Policy: script-src 'self' 'sha256-+5pA89o5CKk9wk1JN5dKzRBSL5m7tLtwmrnZ2MiRyeo=';
