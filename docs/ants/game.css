@@ -15,7 +15,6 @@ svg{width:1.25em;height:1.25em;fill:none;stroke:currentColor;stroke-width:2.5;st
 h1,h2,p{margin:0}
 header,main{display:contents}
 .shell{
- /* Canvas height / width changes with each chart. Budget the frame separately. */
  --ratio:1.1;--rack:clamp(120px,18svh,190px);--gap:clamp(18px,3vw,42px);
  --side:min(54vw,960px,18px + (100svh - var(--rack) - 61px)/var(--ratio));
  display:grid;grid-template-columns:var(--side) clamp(336px,29vw,390px);
@@ -59,7 +58,7 @@ nav{grid-row:3;gap:12px;align-self:start}
  height:var(--rack);display:grid;grid-template-rows:1.35fr 1fr 1fr;
  gap:10px;padding-top:13px
 }
-.row{display:grid;grid-template-columns:repeat(5,1fr);justify-items:center}
+.row{display:grid;grid-template-columns:repeat(5,1fr);justify-items:center;container-type:inline-size}
 .row>*{width:86%;border-radius:10px}
 .vacant{background:#763d293d;border:2px dashed #904d29}
 .box{
@@ -238,3 +237,5 @@ dialog::backdrop{background:#23213875}
  .meter svg{display:none}
  #amount{font-size:11px}
 }
+.box.big{font-size:min(7cqw,26px);-webkit-text-stroke-width:3px}
+.row~.row>.big{font-size:min(6cqw,20px)}

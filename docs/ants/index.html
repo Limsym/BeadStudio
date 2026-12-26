@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#91dafa">
 <title>蚂蚁搬豆 · 拼豆工坊</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Crect width='20' height='20' fill='%2345281d' rx='5'/%3E%3Crect x='2' y='2' width='16' height='16' fill='%23ffa32b' rx='3'/%3E%3Cpath stroke='%23ffdc65' stroke-width='3' d='M4 5h12'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="game.css?v=7">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="game.css?v=8">
 <script src="../程序/art-store.js?v=2"></script>
-<script type="module" src="game.js?v=7"></script>
+<script type="module" src="game.js?v=8"></script>
 </head>
 <body>
 <canvas id="scene" aria-hidden="true"></canvas>
@@ -65,12 +65,12 @@
  <h2 id="heading"></h2>
  <form id="tuning" hidden>
   <div id="sliders"></div>
-  <p class="fine">速度和大小立即生效，数量从下次派队起生效。每只搬 1 颗，单盒最多 32 颗。</p>
+  <p class="fine">一队一盒，每只搬 1 颗。每盒最多 <b id="quota"></b> 颗。</p>
   <div class="actions"><button type="button" class="btn" id="defaults">恢复默认</button><button class="btn gold">保存设置</button></div>
  </form>
  <section id="help" hidden>
-  <p><b>① 五队搬豆</b>点首排彩盒，蚂蚁从同列洞口出发，后排向上补位。蚂蚁直奔画面边缘或空格旁的同色豆子，原路搬回。</p>
-  <p><b>② 看洞口</b>「搬 8」还要送回 8 颗，「缺 3」还差 3 颗。搬走其他颜色，露出同色豆子后会自动补齐。三盒缺豆时可撤回或重来。</p>
+  <p><b>① 五队搬豆</b>点首排彩盒，蚂蚁从同列洞口出发，后排向上补位。沿空格或画边找同色豆，原路搬回。</p>
+  <p><b>② 看洞口</b>「搬 8」还要送回 8 颗，「缺 3」还差 3 颗。搬走其他颜色，露出同色豆子后会自动补齐。这盒搬完才能接下一盒。图没搬完且所有队都停下、无盒可派时才失败。</p>
   <p><b>③ 搬空画板</b>跳过动画可立即收完已派出的豆子。通关后可去拼豆工坊拼同一幅画。两边分别存档。</p>
   <p><b>按长边选难度</b>入门 ≤16 格，休闲 17–24 格，进阶 25–32 格，挑战 33–48 格。</p>
   <small>按 1–5 选盒，H 提示，Z 撤回。</small>
@@ -79,7 +79,7 @@
   <div id="filters" role="group" aria-label="按难度筛选"></div>
   <div id="levels"></div>
   <a class="btn mint" href="../?ant=make">＋ 用自己的图片做关卡</a>
-  <p class="fine">在工坊制作或导入长边不超过 48 格的图纸，即可在同一浏览器搬豆。</p>
+  <p class="fine">同一浏览器内，工坊图纸长边 ≤48 格即可搬豆。</p>
  </section>
  <section id="result" hidden>
   <canvas id="finished" hidden></canvas>

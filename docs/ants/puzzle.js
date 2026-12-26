@@ -1,5 +1,5 @@
 // Save the seed and column history to replay a board.
-export const LANES=5, SLOTS=3
+export const LANES=5
 const EMPTY=255
 
 export function flatten(art,board){
@@ -63,18 +63,19 @@ function collect(grid,shape,color,limit,visit){
 
 // Deal a valid clearing sequence without reordering any column.
 // Seed zero replays the original fixed-capacity saves exactly.
-export function plan(chart,seed=chart.pattern||1,keep=null){
+export function plan(chart,seed=chart.pattern||1,keep=null,limit=32){
+ if(!Number.isInteger(limit)||limit<1||limit>256)throw Error('每盒上限有误')
  let rng=seed
  function quota(max){
-  if(!seed)return max
+  if(!seed||limit>32&&!order)return max
   rng=(Math.imul(rng,1664525)+1013904223)>>>0
-  const low=Math.ceil(max*.55),high=Math.min(32,Math.ceil(max*1.3))
+  const low=Math.ceil(max*.55),high=Math.min(limit,Math.ceil(max*1.3))
   return low+Math.floor(rng/4294967296*(high-low+1))
  }
  const {w,h,cells}=chart,shape=geometry(w,h),grid=cells.slice()
  const lanes=Array.from({length:keep?4:LANES},()=>[])
  const group=keep||new Set(cells).size>=LANES
- const capacity=Math.max(8,Math.min(32,Math.ceil(cells.length/24)))
+ const capacity=limit>32?limit:Math.min(limit,Math.max(8,Math.ceil(cells.length/24)))
  let remaining=grid.length,order=0,last=-1
  while(remaining){
   const exposed=new Map()
@@ -105,7 +106,7 @@ export function plan(chart,seed=chart.pattern||1,keep=null){
   for(const b of extra)b.port=4
   lanes.push(extra.sort((a,b)=>a.order-b.order))
  }
- return {...chart,shape,lanes,seed,keep}
+ return {...chart,shape,lanes,seed,keep,limit}
 }
 
 export function start(level){
@@ -116,9 +117,22 @@ export function front(level,state,i,offset=0){
  return level.lanes[i]?.[state.heads[i]+offset]
 }
 
+function free(state,i){
+ return !state.waiting.some(b=>b.port===i)
+}
+
+export function stalled(level,state){
+ return state.moved<state.grid.length&&!level.lanes.some((_,i)=>free(state,i)&&front(level,state,i))
+}
+
 export function dispatch(level,state,lane){
+ if(!free(state,lane))throw Error('这队还没搬完')
+ return applyBox(level,state,lane)
+}
+
+function applyBox(level,state,lane){
  const box=front(level,state,lane)
- if(!Number.isInteger(lane)||!box||state.waiting.length>=SLOTS||state.moved===state.grid.length)
+ if(!Number.isInteger(lane)||!box||state.moved===state.grid.length)
   throw Error('当前无法派出这支蚁队')
  const next={grid:state.grid.slice(),heads:state.heads.slice(),moved:state.moved,
   history:[...state.history,lane],waiting:[...state.waiting.map(b=>({...b})),{...box}]}
@@ -143,13 +157,13 @@ export function dispatch(level,state,lane){
 
 export function replay(level,history){
  if(!Array.isArray(history)||history.length>level.cells.length)throw Error('存档格式有误')
- return history.reduce((state,lane)=>dispatch(level,state,lane).next,start(level))
+ // Older histories may have assigned a second box to a waiting column.
+ return history.reduce((state,lane)=>applyBox(level,state,lane).next,start(level))
 }
 
 // Prefer a fillable box in the generated solution order.
 export function hint(level,state){
- if(state.waiting.length===SLOTS||state.moved===state.grid.length)return null
- const options=level.lanes.map((_,i)=>i).filter(i=>front(level,state,i))
+ const options=level.lanes.map((_,i)=>i).filter(i=>free(state,i)&&front(level,state,i))
  options.sort((a,b)=>front(level,state,a).order-front(level,state,b).order)
- return options.find(i=>dispatch(level,state,i).next.waiting.length<=state.waiting.length)??options[0]
+ return options.find(i=>dispatch(level,state,i).next.waiting.length<=state.waiting.length)??options[0]??null
 }

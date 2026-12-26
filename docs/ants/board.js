@@ -1,4 +1,4 @@
-import {LANES} from './puzzle.js?v=7'
+import {LANES} from './puzzle.js?v=8'
 
 const reduced=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')||{matches:false}
 const ink='#30202a'
@@ -80,9 +80,9 @@ export const pace=.154*speed
 const lift=320/speed,drop=230/speed,spacing=350/speed,stepMs=145/speed
 const homeX=port=>size*(port+.5)/LANES
 function layout({w,h}){
- const unit=span/Math.max(w,h)
- const height=Math.round(h*unit)+2*pad+96
- const center=i=>[size/2+(i%w+.5-w/2)*unit,pad+(Math.floor(i/w)+.5)*unit]
+ const unit=span/(Math.max(w,h)+2)
+ const height=Math.ceil(pad+(h+1)*unit+Math.max(36,unit/2+2))+64
+ const center=(x,y)=>[size/2+(x+.5-w/2)*unit,pad+(y+1.5)*unit]
  return {unit,height,homeY:height-64,center}
 }
 function rounded(g,x,y,w,h,r,color){
@@ -95,7 +95,6 @@ function bead(g,x,y,s,color,carried=false){
  const gap=s*.044
  rounded(g,x+gap,y+gap,s-gap*2,s-gap*2,s*.13,color)
  if(carried){
-  // Highlight stays inside the pixel.
   g.save()
   g.clip()
   g.strokeStyle='#fff7d3'
@@ -107,23 +106,49 @@ function bead(g,x,y,s,color,carried=false){
  rounded(g,x+gap,y+s*.80,s-gap*2,s*.16,s*.055,'#2010212e')
 }
 
-// The route is a straight segment from this column's nest to the bead.
-export function schedule(level,targets,port,now,workers=32){
- const {center,homeY}=layout(level),ax=homeX(port),ay=homeY
- const slots=[],returns=[]
- return targets.map(target=>{
-  const [bx,by]=center(target)
-  const travel=Math.hypot(bx-ax,by-ay)/pace,roundTrip=travel*2+lift
-  let departure=now
-  // Keep departures and returns spaced independently.
-  if(returns.length>=workers)departure=Math.max(departure,returns.shift())
-  const busy=slots.flatMap(s=>[s.start,s.end-roundTrip]).sort((a,b)=>a-b)
-  for(const t of busy)if(Math.abs(departure-t)<spacing)departure=t+spacing
-  const pickup=departure+travel,arrival=departure+roundTrip
-  returns.push(arrival+drop)
-  returns.sort((a,b)=>a-b)
-  slots.push({start:departure,end:arrival})
-  return {ax,ay,bx,by,travel,target,pickup,arrival}
+const openings=grid=>Float64Array.from(grid,c=>c===255?0:Infinity)
+// Wait at the last free cell until the path clears.
+export function schedule(level,targets,port,now,workers=32,clear=openings(level.cells)){
+ const {w,h}=level,{center,homeY}=layout(level)
+ const stride=w+2,base=(h+1)*stride+1+Math.floor((port+.5)*w/LANES)
+ const parent=new Int32Array(stride*(h+2))
+ const cell=n=>{
+  const x=n%stride-1,y=Math.floor(n/stride)-1
+  return x<0||x>=w||y<0||y>=h?-1:y*w+x
+ }
+ const ready=[],gap=targets.length>32?500/targets.length:spacing
+ return targets.map((target,i)=>{
+  const goal=(Math.floor(target/w)+1)*stride+target%w+1
+  parent.fill(-1)
+  parent[base]=base
+  const queue=[base]
+  for(const a of queue){
+   if(parent[goal]>=0)break
+   for(const b of [a-stride,a-1,a+1,a+stride]){
+    if(parent[b]!==-1||Math.abs(b%stride-a%stride)>1)continue
+    if(b!==goal&&clear[cell(b)]===Infinity)continue
+    parent[b]=a
+    queue.push(b)
+   }
+  }
+  if(parent[goal]<0)throw Error('豆子尚未露出')
+  const path=[goal]
+  while(path.at(-1)!==base)path.push(parent[path.at(-1)])
+  const slot=i%workers,points=[[homeX(port),homeY,0]]
+  const start=Math.max(now+i*gap,ready[slot]||0)
+  let departure=start,travel=0,free=Infinity
+  for(const n of path.reverse()){
+   const [x,y]=center(n%stride-1,Math.floor(n/stride)-1)
+   const [a,b]=points.at(-1)
+   if(n!==goal)departure=Math.max(departure,(clear[cell(n)]||0)-travel)
+   if(departure>start)free=Math.min(free,travel)
+   travel+=Math.hypot(x-a,y-b)/pace
+   points.push([x,y,travel])
+  }
+  const pickup=departure+travel,arrival=pickup+lift+travel
+  clear[target]=pickup+lift
+  ready[slot]=arrival+drop
+  return {points,travel,target,pickup,arrival,start,free}
  })
 }
 
@@ -144,21 +169,19 @@ function sprite(step){
  return copy
 }
 
-export function display(canvas,progress,changed,prefs={speed:1,size:1,teams:LANES,workers:32}){
+export function display(canvas,progress,changed,prefs={speed:1,size:1,teams:LANES}){
  const g=canvas.getContext('2d')
- const floor=document.createElement('canvas')
- const bg=floor.getContext('2d')
- canvas.width=floor.width=size
+ const art=document.createElement('canvas')
+ const tiles=art.getContext('2d')
+ canvas.width=art.width=size
  const sprites=[sprite(-1),sprite(1)]
  function drawAnt(step){
-  // The visible sprite spans 58 px including its light outline.
   const scale=unit*prefs.size/58
   g.drawImage(sprites[step],-33*scale,-27*scale,66*scale,50*scale)
  }
  let teams=[]
  const queue=[]
- let level,unit,homeY,center,delivered,now=0
- // Speed changes preserve game time.
+ let level,unit,homeY,center,clear,delivered,now=0
  let anchor=0,elapsed=0,paused=false
  const time=(t=performance.now())=>elapsed+Math.max(0,t-anchor)*prefs.speed
  function pause(){
@@ -172,20 +195,10 @@ export function display(canvas,progress,changed,prefs={speed:1,size:1,teams:LANE
   if(level){draw(elapsed);label()}
  }
  function tile(i,c){
-  const [x,y]=center(i)
-  if(c!==255)bead(bg,x-unit/2,y-unit/2,unit,level.colors[c])
-  else{
-   bg.fillStyle='#ead2a2'
-   bg.fillRect(x-unit/2,y-unit/2,unit,unit)
-   rounded(bg,x-unit*.1,y-unit*.1,unit*.2,unit*.2,4,'#ceb385')
-  }
- }
- function paint(state){
-  bg.clearRect(0,0,size,floor.height)
-  const w=level.w*unit,h=level.h*unit,x=(size-w)/2
-  rounded(bg,x-pad,0,w+2*pad,h+2*pad,12,'#754528')
-  rounded(bg,x-2,pad-2,w+4,h+4,8,'#ead2a2')
-  state.grid.forEach((c,i)=>tile(i,c))
+  const [x,y]=center(i%level.w,Math.floor(i/level.w))
+  const a=x-unit/2,b=y-unit/2
+  if(c===255)tiles.clearRect(a,b,unit,unit)
+  else bead(tiles,a,b,unit,level.colors[c])
  }
  function set(chart,state){
   level=chart
@@ -195,9 +208,11 @@ export function display(canvas,progress,changed,prefs={speed:1,size:1,teams:LANE
   unit=box.unit
   homeY=box.homeY
   center=box.center
-  if(floor.height!==box.height)canvas.height=floor.height=box.height
+  if(art.height!==box.height)canvas.height=art.height=box.height
   delivered=state.moved
-  paint(state)
+  clear=openings(state.grid)
+  tiles.clearRect(0,0,size,art.height)
+  state.grid.forEach((c,i)=>tile(i,c))
   label()
   draw(time())
  }
@@ -212,14 +227,14 @@ export function display(canvas,progress,changed,prefs={speed:1,size:1,teams:LANE
   canvas.setAttribute('aria-label',level.title+'，'+level.w+' × '+level.h+'，剩余 '+(level.cells.length-delivered)+' 颗'+notes)
  }
  function active(){return teams.filter(v=>v.tasks).length}
- function full(i){return active()>=prefs.teams||teams.some(v=>v.port===i&&v.left>v.missing)}
+ function full(i){return active()>=prefs.teams||teams.some(v=>v.port===i)}
  function launch(t){
-  // A refill waiting at one nest must not block another column.
-  while(queue.length&&active()<prefs.teams){
-   const i=queue.findIndex(({team})=>!teams.some(v=>v.port===team.port&&v.tasks))
-   if(i<0)break
-   const [{targets,team}]=queue.splice(i,1)
-   team.tasks=schedule(level,targets,team.port,t,prefs.workers)
+  while(queue.length){
+   const {targets,team}=queue[0]
+   if(!team.tasks&&(active()>=prefs.teams||teams.some(v=>v.port===team.port&&v.tasks)))break
+   queue.shift()
+   team.tasks??=[]
+   team.tasks.push(...schedule(level,targets,team.port,t,level.limit,clear))
   }
  }
  function play(next,taken,orders,box){
@@ -263,35 +278,35 @@ export function display(canvas,progress,changed,prefs={speed:1,size:1,teams:LANE
   g.fillStyle='#fff9df'
   g.font='bold 33px system-ui'
   g.textAlign='center'
-  g.fillText(status(team),x+19,homeY+45)
+  g.fillText(status(team),x+19,homeY+45,94)
  }
  function worker(task,t,color){
-  const {pickup,travel,arrival,ax,ay,bx,by}=task
+  const {pickup,travel,arrival,points}=task
   const loaded=t>=pickup
-  const f=loaded?Math.max(0,1-Math.max(0,t-pickup-lift)/travel):1+(t-pickup)/travel
-  if(f<0)return
-  const x=ax+(bx-ax)*f,y=ay+(by-ay)*f
-  const step=Math.floor(t/stepMs+task.target*.5)%2
-  const flip=(bx===ax?x>size/2:bx<ax)!==loaded
+  const u=loaded?Math.max(0,travel-Math.max(0,t-pickup-lift)):
+   Math.max(travel+t-pickup,Math.min(t-task.start,task.free))
+  if(u<0)return
+  function at(d){
+   let i=1
+   while(i<points.length-1&&points[i][2]<d)i++
+   const [ax,ay,a]=points[i-1],[bx,by,b]=points[i],f=(d-a)/(b-a)
+   return [ax+(bx-ax)*f,ay+(by-ay)*f,bx<ax]
+  }
+  const lead=loaded?Math.min(1,(t-pickup)/lift)*unit*.7/pace:0
+  const [x,y,left]=at(Math.max(0,u-lead))
   const sink=Math.max(0,(t-arrival)/drop)
   g.save()
-  g.translate(Math.round(x),Math.round(y+sink*12))
-  const scale=1-sink
-  g.scale(flip?-scale:scale,scale)
-  drawAnt(step)
-  if(loaded){
-   const r=Math.min(1,(t-pickup)/lift)
-   const raised=r*r*(3-2*r)
-   // Slide behind the ant near the top edge.
-   const rise=unit*(.5+prefs.size*(.19+step*.035))
-   const height=Math.min(rise,y-unit/2-1)
-   const back=Math.min(unit*.13+2*(rise-height),unit,(flip?size-x:x)-unit/2-1)
-   bead(g,-unit/2-raised*back,-unit/2-raised*height,unit,color,true)
-  }
+  g.translate(x,y+sink*12)
+  g.scale((left!==loaded?-1:1)*(1-sink),1-sink)
+  drawAnt(Math.floor(t/stepMs+task.target*.5)%2)
   g.restore()
+  if(loaded){
+   const [a,b]=at(u),s=unit*(1-sink)
+   bead(g,a-s/2,b-s/2+sink*12,s,color,true)
+  }
  }
  function draw(t){
-  let finished=false
+  let finished=false,previous=delivered
   for(const team of teams){
    if(!team.tasks)continue
    for(const task of team.tasks){
@@ -303,7 +318,6 @@ export function display(canvas,progress,changed,prefs={speed:1,size:1,teams:LANE
      task.done=true
      team.left--
      progress(++delivered)
-     label()
     }
    }
    if(team.tasks.every(task=>task.done)){
@@ -311,15 +325,19 @@ export function display(canvas,progress,changed,prefs={speed:1,size:1,teams:LANE
     finished=true
    }
   }
-  if(finished){teams=teams.filter(v=>v.left);launch(t);label()}
+  if(finished){teams=teams.filter(v=>v.left);launch(t)}
+  if(delivered!==previous)label()
   g.clearRect(0,0,size,canvas.height)
-  g.drawImage(floor,0,0)
+  const w=level.w*unit,h=level.h*unit
+  rounded(g,(size-w)/2-pad,unit,w+2*pad,h+2*pad,12,'#754528')
+  rounded(g,(size-w)/2-2,unit+pad-2,w+4,h+4,8,'#ead2a2')
   for(let i=0;i<LANES;i++)nest(i,t)
-  // Draw carriers last so outbound ants never obscure the lifted pixels.
   for(const loaded of [false,true])for(const team of teams)if(team.tasks){
    for(const task of team.tasks)
     if(!task.done&&(t>=task.pickup)===loaded)worker(task,t,team.color)
   }
+  // Intact beads stay above oversized sprites.
+  g.drawImage(art,0,0)
   if(finished)changed()
  }
  function tick(t){

@@ -1,5 +1,5 @@
-import {LANES,SLOTS,flatten,plan,front,start,dispatch,replay,hint} from './puzzle.js?v=7'
-import {logo,thumbnail,display} from './board.js?v=7'
+import {LANES,stalled,flatten,plan,front,start,dispatch,replay,hint} from './puzzle.js?v=8'
+import {logo,thumbnail,display} from './board.js?v=8'
 import {meadow} from './meadow.js'
 
 const $=id=>document.getElementById(id),make=tag=>document.createElement(tag)
@@ -36,8 +36,8 @@ function saved(chart,record){
  return start(chart)
 }
 function save(){
- const {key,pattern,seed,keep}=level,{history,moved}=state
- write(key,JSON.stringify({pattern,seed,keep,history,moved}))
+ const {key,pattern,seed,keep,limit}=level,{history,moved}=state
+ write(key,JSON.stringify({pattern,seed,keep,limit,history,moved}))
 }
 let strip, builtins=0
 function addPersonal(art,b){
@@ -71,6 +71,7 @@ async function materialize(entry){
 }
 async function init(){
  logo($('mascot'))
+ document.querySelector('link[rel=icon]').href=$('mascot').toDataURL()
  meadow($('scene'))
  window.addEventListener('resize',()=>meadow($('scene')))
  showSound()
@@ -104,7 +105,8 @@ async function choose(chart){
   await materialize(chart)
   let record
   try{record=previous(chart)}catch{warn('存档无法读取，已从头开始。')}
-  const next=plan(chart,record?record.seed??0:undefined,record?.keep)
+  const limit=record?.history?.length?record.limit??32:prefs.workers
+  const next=plan(chart,record?record.seed??0:undefined,record?.keep,limit)
   state=saved(next,record)
   level=next
  }catch{
@@ -139,24 +141,23 @@ function box(b,i){
  const playable=i!==undefined&&b
  const node=make(playable?'button':'div')
  if(!b){node.className='vacant';return node}
- node.className='box'
+ node.className=b.count>99?'box big':'box'
  node.style.setProperty('--c',level.colors[b.color])
  node.textContent=b.count
  const label=level.names[b.color]+' · '+b.count+' 颗'
  node.title=label
  node.setAttribute('aria-label',playable?'第 '+(i+1)+' 列，'+label:label)
  if(playable){
-  node.disabled=busy||board.full(i)||state.waiting.length>=SLOTS
+  node.disabled=busy||board.full(i)
   node.onclick=()=>move(i)
  }
  return node
 }
 function controls(message){
- const waiting=state.waiting,running=board.active()
+ const waiting=state.waiting,running=board.active(),stuck=stalled(level,state)
  const left=level.lanes.reduce((n,l,i)=>n+l.length-state.heads[i],0)
  $('amount').textContent=running+'/'+Math.max(running,prefs.teams)+' 队 · 剩 '+left+' 盒'
  $('settings').disabled=busy
- // Keep other columns moving when several boxes are dispatched in succession.
  for(const [row,id] of ['boxes','later','third'].entries()){
   const list=$(id)
   for(let i=0;i<LANES;i++){
@@ -168,21 +169,22 @@ function controls(message){
     else list.append(node)
    }else if(!row&&b){
     old.classList.remove('suggested')
-    old.disabled=busy||board.full(i)||waiting.length>=SLOTS
+    old.disabled=busy||board.full(i)
    }
   }
  }
  $('undo').disabled=busy||!state.history.length
- $('hint').disabled=busy||board.full()||!left||state.waiting.length===SLOTS
+ $('hint').disabled=busy||board.full()||!left||stuck
  $('restart').disabled=busy
  $('choose').disabled=busy||!!running
  $('skip').hidden=!running
  $('restart').hidden=!!running
  $('tip').textContent=message||(board.full()?'等一队搬完，就能继续派队':
-  running&&(state.waiting.length===SLOTS||!left)?'小蚂蚁正在把豆子搬回洞口':
+  running&&(!left||stuck)?'小蚂蚁正在把豆子搬回洞口':
   running?'已有 '+running+' 队出发，可以继续选盒':
-  waiting.length===SLOTS?'三盒都缺豆，撤回一步再试试':
+  stuck?'没有可派的队伍，请撤回或重来':
   !left?'已搬空画板，去工坊拼出这幅画吧！':
+  level.limit!==prefs.workers?'本局上限 '+level.limit+' 颗，重来换成 '+prefs.workers+' 颗':
   !state.history.length?'点第一排，最多 '+prefs.teams+' 队同时搬':
   waiting.length?'先搬别的颜色，缺豆的队伍会自动继续':'先选能碰到画面边缘的颜色')
 }
@@ -201,8 +203,7 @@ function teamFinished(){
  }
 }
 function move(i){
- if(!level||busy||board.full(i)||!front(level,state,i)||state.waiting.length===SLOTS||$('dialog').open)return
- // Reserve immediately, credit only on return.
+ if(!level||busy||board.full(i)||!front(level,state,i)||$('dialog').open)return
  const box=front(level,state,i)
  const {next,taken,deliveries}=dispatch(level,state,i)
  state=next
@@ -258,7 +259,7 @@ function action(text,fn,style=''){
  return btn
 }
 function restart(){
- level=plan(level,1+Math.floor(Math.random()*2147483646))
+ level=plan(level,1+Math.floor(Math.random()*2147483646),null,prefs.workers)
  state=start(level)
  save()
  render()
@@ -271,8 +272,9 @@ function result(title,message,actions,finished=false){
  modal('result',title)
 }
 function outcome(){
- if(state.waiting.length===SLOTS){
-  result('三盒都缺豆了','撤回一步，先搬走挡在外面的豆子。',[
+ if(board.active())return
+ if(stalled(level,state)){
+  result('没有可派的队伍','还有豆子没搬完，撤回一步换一列试试。',[
    action('重来',restart),action('撤回一步',undo,'gold')])
  }else if(state.moved===state.grid.length){
   const next=levels[levels.findIndex(l=>l.key===level.key)+1]
@@ -351,7 +353,7 @@ function settings(){
   ['speed','移动速度',.25,4,.25,1,' 倍'],
   ['size','蚂蚁大小',.5,2,.1,1,' 格'],
   ['teams','同时搬运的队伍',1,LANES,1,LANES,' 队'],
-  ['workers','每队同时搬运上限',1,256,1,32,' 只']
+  ['workers','每队蚂蚁上限',1,256,1,32,' 只']
  ]){
   const row=make('label'),slider=make('input'),out=make('output')
   Object.assign(slider,{type:'range',id:key,min,max,step,defaultValue:value})
@@ -360,6 +362,7 @@ function settings(){
   prefs[key]=slider.valueAsNumber
   slider.oninput=()=>{
    out.value=slider.value+suffix
+   if(key==='workers')$('quota').textContent=slider.value
    slider.setAttribute('aria-valuetext',out.value)
   }
   row.append(title,out,slider)
@@ -383,6 +386,11 @@ function settings(){
   e.preventDefault()
   for(const s of sliders)prefs[s.id]=s.valueAsNumber
   write('settings',JSON.stringify({...prefs,lanes:LANES}))
+  if(level.limit!==prefs.workers){
+   if(state.history.length)return result('按新上限分盒？','本局每盒上限 '+level.limit+' 颗。重来会清空本局进度，每盒最多 '+prefs.workers+' 颗。',[
+    action('保留本局',()=>{}),action('重来',restart,'gold')])
+   restart()
+  }
   $('dialog').close()
  }
 }
