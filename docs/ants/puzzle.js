@@ -1,0 +1,173 @@
+// Pure board logic. A move is just a column number, so a save can be replayed
+// against its source chart without storing a second copy of the picture.
+export const LANES=4, SLOTS=3
+const EMPTY=255
+
+export function flatten(art,board){
+ const {w,h,layers}=board
+ if(art.format!=='bead-art-1'||!Number.isInteger(w)||!Number.isInteger(h)||
+    w<8||h<8||w>48||h>48||!Array.isArray(layers)||!layers.length||layers.length>32||
+    !Array.isArray(art.palette)||!art.palette.length||art.palette.length>128||
+    !art.palette.every(c=>/^[a-f\d]{6}$/i.test(c[2])))throw Error('图纸格式有误')
+ const cells=new Uint8Array(w*h)
+ for(const [index,layer] of layers.entries()){
+  const raw=atob(layer)
+  if(raw.length!==cells.length)throw Error('图层尺寸有误')
+  for(let i=0;i<raw.length;i++){
+   const c=raw.charCodeAt(i)
+   if(c<art.palette.length)cells[i]=c
+   else if(index===0||c!==EMPTY)throw Error('无效的图纸色号')
+  }
+ }
+ return {w,h,cells}
+}
+
+function geometry(w,h){
+ const adjacent=[],rim=[]
+ for(let i=0;i<w*h;i++){
+  const x=i%w,y=Math.floor(i/w),neighbors=[]
+  if(x)neighbors.push(i-1)
+  if(x<w-1)neighbors.push(i+1)
+  if(y)neighbors.push(i-w)
+  if(y<h-1)neighbors.push(i+w)
+  if(neighbors.length<4)rim.push(i)
+  adjacent.push(neighbors)
+ }
+ // The trail enters at the bottom edge of the tray.
+ rim.sort((a,b)=>Math.abs(a-(h-.5)*w)-Math.abs(b-(h-.5)*w))
+ return {adjacent,rim}
+}
+
+// Grow a connected patch before moving to a different exposed patch. Every
+// collected square can be reached by walking through previously empty ones.
+function collect(grid,shape,color,limit,visit){
+ const queued=new Set(),seeds=[]
+ for(let i=0;i<grid.length;i++){
+  if(grid[i]!==color)continue
+  const neighbors=shape.adjacent[i]
+  if(neighbors.length<4||neighbors.some(n=>grid[n]===EMPTY))seeds.push(i)
+ }
+ let count=0
+ for(let s=seeds.length-1;s>=0&&count<limit;s--){
+  if(queued.has(seeds[s]))continue
+  const patch=[seeds[s]]
+  queued.add(seeds[s])
+  for(let k=0;k<patch.length&&count<limit;k++){
+   const i=patch[k]
+   visit?.(i)
+   grid[i]=EMPTY
+   count++
+   for(const n of shape.adjacent[i])if(grid[n]===color&&!queued.has(n)){
+    queued.add(n)
+    patch.push(n)
+   }
+  }
+ }
+ return count
+}
+
+// Build a witness by actually clearing the chart. Split this sequence into
+// queues without changing the relative order in any column.
+export function plan(chart){
+ const {w,h,cells}=chart,shape=geometry(w,h),grid=cells.slice()
+ const lanes=Array.from({length:LANES},()=>[])
+ const capacity=Math.max(8,Math.min(32,Math.ceil(cells.length/24)))
+ let remaining=grid.length,order=0,last=-1
+ while(remaining){
+  const exposed=new Map()
+  grid.forEach((c,i)=>{
+   const neighbors=shape.adjacent[i]
+   if(c!==EMPTY&&(neighbors.length<4||neighbors.some(n=>grid[n]===EMPTY)))
+    exposed.set(c,(exposed.get(c)||0)+1)
+  })
+  let color,score=-1
+  for(const [c,n] of exposed){
+   const weight=c===last&&exposed.size>1?0:n
+   if(weight>score){score=weight;color=c}
+  }
+  const count=collect(grid,shape,color,capacity)
+  if(!count)throw Error('无法生成关卡')
+  // Keep early repeated background packets together so the other queues
+  // reveal upcoming colours. Let long queues spill over later.
+  const unused=lanes.find(l=>!l.length)
+  const same=lanes.find(l=>l.at(-1)?.color===color)
+  const short=lanes.reduce((a,b)=>a.length<=b.length?a:b)
+  const lane=same&&(unused||same.length<short.length+2)?same:unused||short
+  lane.push({color,count,order:order++})
+  remaining-=count
+  last=color
+ }
+ return {...chart,shape,lanes}
+}
+
+export function start(level){
+ return {grid:level.cells.slice(),heads:Array(LANES).fill(0),waiting:[],moved:0,history:[]}
+}
+
+export function front(level,state,i,offset=0){
+ return level.lanes[i]?.[state.heads[i]+offset]
+}
+
+export function dispatch(level,state,lane){
+ const box=front(level,state,lane)
+ if(!Number.isInteger(lane)||!box||state.waiting.length>=SLOTS||state.moved===state.grid.length)
+  throw Error('当前无法派出这支蚁队')
+ const next={grid:state.grid.slice(),heads:state.heads.slice(),moved:state.moved,
+  history:[...state.history,lane],waiting:[...state.waiting.map(b=>({...b})),{...box}]}
+ next.heads[lane]++
+ const taken=[],deliveries=[]
+ let changed
+ do{
+  changed=false
+  for(const b of next.waiting){
+   const n=collect(next.grid,level.shape,b.color,b.count,i=>{
+    taken.push(i)
+    deliveries.push(b.order)
+   })
+   b.count-=n
+   if(n)changed=true
+  }
+  next.waiting=next.waiting.filter(b=>b.count)
+ }while(changed&&next.waiting.length)
+ next.moved+=taken.length
+ return {next,taken,deliveries}
+}
+
+export function replay(level,history){
+ if(!Array.isArray(history)||history.length>level.cells.length)throw Error('存档格式有误')
+ return history.reduce((state,lane)=>dispatch(level,state,lane).next,start(level))
+}
+
+// Prefer the generated solution. After a detour, prefer an immediately
+// fillable box over using another slot on a blocked colour.
+export function hint(level,state){
+ if(state.waiting.length===SLOTS||state.moved===state.grid.length)return null
+ const options=level.lanes.map((_,i)=>i).filter(i=>front(level,state,i))
+ options.sort((a,b)=>front(level,state,a).order-front(level,state,b).order)
+ return options.find(i=>dispatch(level,state,i).next.waiting.length<=state.waiting.length)??options[0]
+}
+
+// Shortest trails to the rim. Each pickup opens a new walking square.
+export function trails(level,state,taken){
+ const {adjacent,rim}=level.shape,grid=state.grid.slice()
+ const parent=new Int32Array(grid.length)
+ return taken.map(target=>{
+  parent.fill(-2)
+  const queue=[]
+  for(const i of rim)if(grid[i]===EMPTY||i===target){
+   parent[i]=-1
+   queue.push(i)
+  }
+  for(let k=0;k<queue.length&&parent[target]===-2;k++){
+   const i=queue[k]
+   for(const n of adjacent[i])if(parent[n]===-2&&(grid[n]===EMPTY||n===target)){
+    parent[n]=i
+    queue.push(n)
+   }
+  }
+  const path=[]
+  for(let i=target;i>=0;i=parent[i])path.push(i)
+  grid[target]=EMPTY
+  return path.reverse()
+ })
+}

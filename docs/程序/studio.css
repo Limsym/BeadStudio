@@ -440,6 +440,10 @@ body:not(.connected) main,body:not(.connected) header{visibility:hidden}body:not
  .resumeTag{font-size:10px;padding:2px 6px}
 }
 .shelfFoot{margin-top:15px}
+#antsLink,.playAnts{color:var(--green);background:var(--soft);font-weight:700;border-radius:9px;text-decoration:none;white-space:nowrap}
+#antsLink{margin-left:auto;padding:6px 10px;font-size:13px}
+.playAnts{font-size:11px;padding:3px 7px;background:#ffedc6;color:#82451d}
+#antsLink:hover,.playAnts:hover{text-decoration:underline}
 #warning{white-space:pre-line;color:#ac542a;margin-bottom:0}
 #shelf:has(#maker:not([hidden])){width:min(640px,96vw);background:var(--paper)}
 #maker{border-top:1px solid var(--edge);margin-top:12px}

@@ -7,6 +7,7 @@
  const key='BeadStudio:lastSeenRelease'
  const stores=['localStorage','sessionStorage']
  const destination=()=>/^#(?:updates|lotr(?:-(?:\d{2}|\d{1,3}x\d{1,3}))?)$/.test(location.hash)?location.hash:''
+ const fromGame=location.search?.startsWith('?ant=')
  let shown=false,direct=destination(),archive=null
 
  function lastSeen(){
@@ -201,6 +202,11 @@
    return
   }
   if(lastSeen()>=latest){shown=true;return}
+  if(fromGame){
+   button.classList.add('unread')
+   shown=true
+   return
+  }
   if($('disk').dataset.state==='bad'){
    // Don't cover a warning about unsaved work.
    button.classList.add('unread')

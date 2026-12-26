@@ -45,9 +45,6 @@ $('round').onclick=()=>styleChange(false)
 $('square').onclick=()=>styleChange(true)
 styleChange(pixel,true)
 let ART,P,lessons,css,paletteRGB,ink,hintInk,pixelInk,base,beads,N,workID,boardLesson=''
-// The primary design keeps its original save key, even after adding a sibling.
-const dimensions=b=>b.w+'x'+b.h
-const sizeID=b=>dimensions(b)+(b.variant?'-'+b.variant:''), identity=a=>a.id+'@'+a.revision
 function editionName(art=ART,b=art.boards.find(chart=>sizeID(chart)===key)){
  return art.boards.some(other=>other!==b&&dimensions(other)===dimensions(b))?b.name:''
 }

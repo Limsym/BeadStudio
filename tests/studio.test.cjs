@@ -7,7 +7,7 @@ const path=require('node:path')
 const {gunzipSync}=require('node:zlib')
 const preview=require('../docs/preview.json')
 const art=JSON.parse(gunzipSync(Buffer.from(Object.values(preview)[0],'base64')))
-const scripts=['board','seaside','targets','view','surface','paint','inspection','controls','keyboard','guide','completion','output','library','pixel-art','picture','web','backups','session'].map(name=>
+const scripts=['art-store','board','seaside','targets','view','surface','paint','inspection','controls','keyboard','guide','completion','output','library','pixel-art','picture','web','backups','session'].map(name=>
  fs.readFileSync(path.join(__dirname,'../docs/程序',name+'.js'),'utf8').replace(/\nbegin\(\)\s*$/,'')
 ).join('\n;\n')
 

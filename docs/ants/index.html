@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#91dafa">
+<title>蚂蚁搬豆 · 拼豆工坊</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Crect width='20' height='20' fill='%2345281d' rx='5'/%3E%3Crect x='2' y='2' width='16' height='16' fill='%23ffa32b' rx='3'/%3E%3Cpath stroke='%23ffdc65' stroke-width='3' d='M4 5h12'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="game.css">
+<script src="../程序/art-store.js?v=1"></script>
+<script type="module" src="game.js"></script>
+</head>
+<body>
+<canvas id="scene" aria-hidden="true"></canvas>
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
+ <symbol id="grid" viewBox="0 0 24 24"><g fill="currentColor" stroke="none"><rect x="2" y="2" width="8.5" height="8.5" rx="2"/><rect x="13.5" y="2" width="8.5" height="8.5" rx="2"/><rect x="2" y="13.5" width="8.5" height="8.5" rx="2"/><rect x="13.5" y="13.5" width="8.5" height="8.5" rx="2"/></g></symbol>
+ <symbol id="back" viewBox="0 0 24 24"><path d="m9 4-6 6 6 6M4 10h10q7 0 7 6v3"/></symbol>
+ <symbol id="replay" viewBox="0 0 24 24"><path d="M4 10a8.5 8.5 0 1 1 1 7M3 4v6h6"/></symbol>
+ <symbol id="bulb" viewBox="0 0 24 24"><path d="M9 17c0-4-4-4-4-9a7 7 0 0 1 14 0c0 5-4 5-4 9Z" fill="#fff6a2"/><path d="M10 21h4M10 9l2 2 2-2m-2 2v5" stroke-width="2"/></symbol>
+ <symbol id="loud" viewBox="0 0 24 24"><path fill="currentColor" d="M3 9h4l5-5v16l-5-5H3Z"/><path d="M16 8q4 4 0 8m3-12q7 8 0 16"/></symbol>
+ <symbol id="quiet" viewBox="0 0 24 24"><path fill="currentColor" d="M3 9h4l5-5v16l-5-5H3Z"/><path d="m16 9 6 6m-6 0 6-6"/></symbol>
+ <symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></symbol>
+ <symbol id="cube" viewBox="0 0 24 24"><path fill="#ffb339" d="m12 1 10 5v12l-10 5-10-5V6Z"/><path fill="#ffdc69" d="M2 6l10 5 10-5-10-5Z"/><path d="M12 11v12l10-5V6Z" fill="#f3872c"/></symbol>
+ <symbol id="shelf" viewBox="0 0 24 24"><path d="M3 5h18l1 6-2 1v8H4v-8l-2-1ZM4 12h16m-10 3h4"/></symbol>
+ <symbol id="beads" viewBox="0 0 24 24"><g stroke-width="3.8"><circle cx="6" cy="6" r="3.5" stroke="#249280"/><circle cx="18" cy="6" r="3.5" stroke="#f5a04d"/><circle cx="6" cy="18" r="3.5" stroke="#61c8aa"/><circle cx="18" cy="18" r="3.5" stroke="#235660"/></g></symbol>
+</svg>
+<div class="shell">
+ <header>
+  <h1><canvas id="mascot" width="32" height="28" aria-hidden="true"></canvas><span>蚂蚁<b>搬豆</b></span></h1>
+  <nav>
+   <a id="studio" href="../" class="btn"><svg><use href="#beads"/></svg>拼豆工坊<svg class="arrow" viewBox="0 0 24 24"><path d="M5 19 19 5M7 5h12v12"/></svg></a>
+   <button class="btn round" id="sound" aria-label="音效" aria-pressed="true" title="音效"><svg><use id="speaker" href="#loud"/></svg></button>
+   <button class="btn round" id="rules" aria-label="玩法说明" title="玩法说明">?</button>
+  </nav>
+ </header>
+ <main>
+  <div id="frame" class="panel">
+   <canvas id="board" role="img" aria-label="正在读取拼豆图纸"></canvas>
+   <div id="notice" role="status">正在读取图纸…</div>
+  </div>
+  <section id="controls" class="panel" inert aria-label="搬运控制">
+   <div class="info">
+    <div class="line">
+     <strong id="number">第 01 关</strong>
+     <h2 id="title">蚂蚁搬豆</h2>
+     <button class="btn" id="choose"><svg><use href="#grid"/></svg>选关</button>
+    </div>
+    <div class="meter"><svg><use href="#cube"/></svg><progress id="progress" value="0" max="576" aria-label="已搬运"></progress><span><b id="moved">0</b> / <span id="total">576</span></span></div>
+   </div>
+   <div class="depot">
+    <div class="label"><svg><use href="#shelf"/></svg>中转槽<small id="space">0 / 3</small></div>
+    <div id="waiting" class="row"></div>
+   </div>
+   <div class="supply">
+    <div class="label">选择搬运盒<span class="rule"></span><small id="amount"></small></div>
+    <div id="boxes" class="row"></div>
+    <div id="later" class="row" aria-label="下一排预告"></div>
+   </div>
+   <div id="tip" role="status" aria-live="polite"></div>
+   <div class="actions">
+    <button class="btn" id="undo"><svg><use href="#back"/></svg>撤回</button>
+    <button class="btn gold" id="hint"><svg><use href="#bulb"/></svg>提示</button>
+    <button class="btn" id="restart"><svg><use href="#replay"/></svg>重来</button>
+   </div>
+  </section>
+ </main>
+ <p id="warning" role="alert" hidden></p>
+</div>
+<dialog id="dialog" class="panel" aria-labelledby="heading">
+ <button id="closeDialog" class="btn round" aria-label="关闭"><svg><use href="#close"/></svg></button>
+ <h2 id="heading"></h2>
+ <section id="help" hidden>
+  <p><b>① 选个盒子</b>点第一排的彩盒，小蚂蚁会从画的外沿出发，沿空格搬走同色豆子。数字就是要装的颗数。</p>
+  <p><b>② 留出空位</b>盒子没装满会占一个中转槽，等同色豆子露出来就会自动接着搬。三个槽都占满时，需要撤回或重来。</p>
+  <p><b>③ 搬空画板</b>把整幅画搬完就能通关。点「拼豆工坊」可以去拼同一幅画，两边各自保存进度。</p>
+  <small>键盘 1–4 选择搬运盒，H 提示，Z 撤回。</small>
+ </section>
+ <section id="picker" hidden>
+  <div id="levels"></div>
+  <a class="btn mint" href="../?ant=make">＋ 用自己的图片做关卡</a>
+  <p class="fine">在拼豆工坊点「用图片制作」或「导入作品包」。长边不超过 48 格的图纸会出现在这里，也能从同一浏览器的作品库点「搬豆」进入。</p>
+ </section>
+ <section id="result" hidden>
+  <canvas id="finished" hidden></canvas>
+  <p id="description"></p>
+  <div id="choices"></div>
+ </section>
+</dialog>
+</body>
+</html>

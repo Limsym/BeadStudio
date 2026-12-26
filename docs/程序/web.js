@@ -141,9 +141,6 @@ $('refreshBook').onclick=()=>{
  webDirty=false
  location.reload()
 }
-function userArt(a){
- return localRecord('BeadStudioBrowserArtV1','art',!!a,store=>a?store.add(a,identity(a)):store.getAll())
-}
 async function publishedArt(){
  const result={published:true,works:[],warning:''}
  try{
@@ -233,7 +230,9 @@ async function webStart(){
   const onlineWorks=publishedArt(),myWorks=personalArt()
   const first=await Promise.race([onlineWorks,myWorks])
   const resume=first.works.some(a=>identity(a)===book.active)
-  const early=resume||!book.active&&first.published&&first.works.length>0
+  // A game link may refer to either source, including a just-made picture.
+  const target=location.search?.startsWith('?ant=')&&new URLSearchParams(location.search).get('ant')
+  const early=!target&&(resume||!book.active&&first.published&&first.works.length>0)
   if(early){
    addSource(first)
    webRemainder=(first.published?myWorks:onlineWorks).then(source=>{
@@ -247,9 +246,12 @@ async function webStart(){
    addSource(await myWorks)
   }
   if(!catalog.size)throw Error('Missing artwork')
-  const active=catalog.get(book.active)
+  const [artID,size]=target?target.split('/'):[]
+  const requested=catalog.get(artID)
+  const board=requested?.boards.find(b=>sizeID(b)===size)
+  const active=board?requested:catalog.get(book.active)
   const fallback=book.active&&!active
-  selectWork(active||catalog.values().next().value)
+  selectWork(active||catalog.values().next().value,board?size:undefined)
   $('galleryHint').textContent=[hint,...notices,early?'正在载入其余作品…':''].join(' ').trim()
   document.body.classList.add('connected');loading=false;ready=true
   if(warning)blockWebSave(warning)
@@ -259,6 +261,15 @@ async function webStart(){
    else if(!early&&notices.length)note('部分作品未加载，详见作品库')
   }
   linker.close();bounds()
+  if(target){
+   // Consume the link once. A later refresh should resume the last edit.
+   try{history.replaceState(history.state,'',location.pathname+location.hash)}catch{}
+  }
+  if(target&&!board&&!warning){
+   openShelf()
+   if(target==='make')$('fromPicture').focus()
+   else msg('未找到这张图纸，请检查作品库。')
+  }
  }catch(e){
   console.error(e)
   $('linktitle').textContent='没有加载到作品'

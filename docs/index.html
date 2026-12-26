@@ -1,6 +1,6 @@
 <!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>拼豆工坊 · BeadStudio</title><meta name="description" content="逐层拼出一幅画。拼豆与方块像素随时切换，支持本地图片制版、自动保存和蓝图导出。">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cg fill='none' stroke-width='6' stroke='%232b7878'%3E%3Ccircle cx='10' cy='10' r='6'/%3E%3Ccircle cx='30' cy='10' r='6' stroke='%23f3ac6d'/%3E%3Ccircle cx='10' cy='30' r='6' stroke='%236ec2b4'/%3E%3Ccircle cx='30' cy='30' r='6'/%3E%3C/g%3E%3C/svg%3E">
-<link rel="stylesheet" href="程序/studio.css?v=37">
+<link rel="stylesheet" href="程序/studio.css?v=38">
 <link rel="stylesheet" href="程序/completion.css?v=1">
 <link rel="stylesheet" href="程序/focus.css?v=10">
 <link rel="stylesheet" href="程序/guide.css?v=10">
@@ -1166,7 +1166,7 @@
 <p id="linkdesc">把包含此网页的 <b>拼豆工坊</b> 文件夹拖到这里，或点下方按钮选择。授权后可以读取作品、添加图纸和自动保存进度。</p>
 <p id="message" role="status"></p><button id="attach" class="primary">选择工坊文件夹</button><button id="choose" hidden>选择另一个工坊</button>
 <p class="fine">换设备时请复制整个工坊文件夹。所有数据留在本机。</p></dialog>
-<dialog id="shelf" aria-labelledby="shelfTitle"><div class="line"><h2 id="shelfTitle">我的作品库</h2><button id="dismiss">关闭　✕</button></div>
+<dialog id="shelf" aria-labelledby="shelfTitle"><div class="line"><h2 id="shelfTitle">我的作品库</h2><a id="antsLink" href="ants/" hidden>玩蚂蚁搬豆</a><button id="dismiss">关闭　✕</button></div>
 <div id="gallery">
 <p id="galleryHint">每幅作品单独保存。把 .bead.json 放入「作品」文件夹后，点「刷新」即可添加。</p>
 <div id="shelfFilters" hidden>
@@ -1271,7 +1271,8 @@
  <p id="pictureStatus" role="status"></p>
  <div class="line"><button id="cancelPic" type="button">返回作品库</button><button class="primary" id="createArt" disabled>保存并开始</button></div>
 </form></dialog>
-<script src="程序/board.js?v=34"></script>
+<script src="程序/art-store.js?v=1"></script>
+<script src="程序/board.js?v=35"></script>
 <script src="程序/seaside.js?v=5"></script>
 <script src="程序/targets.js?v=25"></script>
 <script src="程序/view.js?v=19"></script>
@@ -1283,11 +1284,11 @@
 <script src="程序/guide.js?v=10"></script>
 <script src="程序/completion.js?v=2"></script>
 <script src="程序/output.js?v=14"></script>
-<script src="程序/library.js?v=26"></script>
+<script src="程序/library.js?v=27"></script>
 <script src="程序/pixel-art.js?v=1"></script>
 <script src="程序/picture.js?v=18"></script>
-<script src="程序/web.js?v=10"></script>
+<script src="程序/web.js?v=11"></script>
 <script src="程序/backups.js?v=17"></script>
 <script src="程序/session.js?v=10"></script>
-<script src="程序/updates.js?v=14"></script>
+<script src="程序/updates.js?v=15"></script>
 </body></html>

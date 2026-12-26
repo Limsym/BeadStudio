@@ -11,35 +11,6 @@ function resetShelf(){
  shelfRevision++
  clearPicture()
 }
-// Both the optional folder shortcut and personal artwork live in IndexedDB.
-// A blocked upgrade must not hold the start screen open. Ignore late success
-// after a rejection, especially for a write the user was told had failed.
-function localRecord(database,table,write,request){
- return new Promise((resolve,reject)=>{
-  const open=indexedDB.open(database,1)
-  let blocked=false
-  open.onblocked=()=>{
-   blocked=true
-   reject(Error('本机作品库暂时被占用。请关闭其他工坊页面后重试。'))
-  }
-  open.onupgradeneeded=()=>{
-   if(blocked)open.transaction.abort()
-   else open.result.createObjectStore(table)
-  }
-  open.onerror=()=>reject(open.error)
-  open.onsuccess=()=>{
-   const db=open.result
-   if(blocked){db.close();return}
-   db.onversionchange=()=>db.close()
-   try{
-    const tx=db.transaction(table,write?'readwrite':'readonly')
-    const result=request(tx.objectStore(table))
-    tx.oncomplete=()=>{db.close();resolve(result.result)}
-    tx.onabort=()=>{db.close();reject(tx.error)}
-   }catch(e){db.close();reject(e)}
-  }
- })
-}
 function verifyArt(a){
  const pos=(v,x,y)=>Number.isInteger(v)&&v>=x&&v<=y
  const name=(v,n)=>typeof v==='string'&&v.trim()&&v.length<=n
@@ -330,6 +301,9 @@ $('showEveryWork').onclick=()=>{
 }
 function tiles(group=shelfGroup){
  let list=$('catalog');list.replaceChildren()
+ const game=$('antsLink'),active=ART?.boards.find(b=>sizeID(b)===key)
+ game.hidden=!online
+ game.href=active&&playableChart(ART,active)?'ants/?chart='+encodeURIComponent(chartKey(ART,active)):'ants/'
  const design=shelfDesign()
  list.dataset.design=design
  $('dismiss').hidden=!ART
@@ -369,6 +343,15 @@ function tiles(group=shelfGroup){
  coverButton.append(cover)
  const bar=document.createElement('div');bar.className='artBar'
  bar.append(by)
+ if(online&&playableChart(a,b)){
+  const play=document.createElement('a')
+  play.className='playAnts'
+  play.textContent='搬豆'
+  play.href='ants/?chart='+encodeURIComponent(chartKey(a,b))
+  play.setAttribute('aria-label','用《'+a.title+'》玩蚂蚁搬豆')
+  play.onclick=e=>e.stopPropagation()
+  bar.append(play)
+ }
  if(mark){
   card.classList.add(bu.state==='已完成'?'review':'resume')
   const tag=document.createElement('span')
