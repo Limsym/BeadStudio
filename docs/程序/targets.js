@@ -198,22 +198,35 @@ function compactRuns(rows){
  return runs.sort((a,b)=>a[0]-b[0])
 }
 
-// Case 001. The small whale has vertical colour bands, a wide sky and
-// floor, and narrow margins alongside the head and tail. These boundaries
-// belong to this drawing only.
+// Case 001. Only the two numbered badges have hand-drawn stroke boundaries.
 function smallWhaleGuide(){
- return tool===0&&workID==='deepseek-abyssal-light@1'&&key==='32x32'&&!!stepNumbers
+ return tool===0&&workID==='deepseek-abyssal-light@1'&&!!stepNumbers&&(key==='16x16'||key==='32x32')
+}
+const whale16Eye=8*16+7
+function whale16Axis(code,x,y){
+ // Short horizontal steps round off the forehead, jaw and lower fin.
+ if(code==='C')return x>=12&&y>=5&&y<13?w:1
+ if(code==='07'||code==='08'&&y===3||code==='09'&&y>=12)return 1
+ return w
+}
+function whale16Region(i){
+ const x=i%w,y=Math.floor(i/w)
+ if(y<3||y===3&&x>=13)return 'sky'
+ if(y>=14)return 'floor'
+ if(x>=12||y===13&&x>=8)return 'right'
+ return x<8?'belly':'centre'
 }
 function whaleRuns(left,top,right,bottom,skip){
- const background=P[sel][0]==='C',runs=[]
+ const code=P[sel][0],background=code==='C',runs=[]
  const open=i=>d[i]===sel&&!m[i]&&!skip?.[i]
  // Below the tail, the outer edge spans rows 10–28. If the player has
  // traced it first, keep three edge columns and sweep the interior in rows.
  let rightBand=29
- if(background)for(let y=9;y<28;y++){
+ if(w===32&&background)for(let y=9;y<28;y++){
   if(open(y*w+w-1)){rightBand=24;break}
  }
  function axis(x,y){
+  if(w===16)return whale16Axis(code,x,y)
   if(!background)return w
   return y>=8&&y<28&&(x<2||x>=rightBand)?w:1
  }
@@ -231,6 +244,13 @@ function whaleRuns(left,top,right,bottom,skip){
 function whaleNext(runs,from){
  const [a,b]=from
  if(P[sel][0]==='C'){
+  if(w===16){
+   // Follow the current pocket of background. The eye is the last
+   // suggestion, but the player may still place it or skip to it with N.
+   if(runs.length>1)runs=runs.filter(([i])=>i!==whale16Eye)
+   const region=whale16Region(a),local=runs.filter(([i])=>whale16Region(i)===region)
+   if(local.length)runs=local
+  }
   // Edge distance makes every fragment below a long row equally close.
   // Follow aligned rows across the open background before changing sides.
   const x=a%w+b%w,y=Math.floor(a/w)+Math.floor(b/w)
@@ -607,6 +627,10 @@ function nextTarget(){
   tour.arrow=arrowFor(adjacent&&dy?Math.sign(dx):dx,dy)
   if(rest)tour.reason='接完这一段'
   else if(tool===2)tour.reason='最近一块'
+  else if(w===16&&smallWhaleGuide()&&P[sel][0]==='C'&&!tour.wrap){
+   const next=tour.next[0]
+   tour.reason=next===whale16Eye?'点睛':whale16Region(i)===whale16Region(next)?'接着铺底':'下一片底色'
+  }
   else if(tool===0&&mintBoard()&&mintPart(tour.next[0])){
    const part=mintPart(tour.next[0]),same=mintPart(i)===part
    if(same&&part==='眼睛')tour.reason=i%w===tour.next[0]%w?'接着拼眼睛':'另一只眼'
