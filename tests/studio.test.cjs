@@ -6837,14 +6837,20 @@ const abyssalFile='作品/DeepSeek-向深处见微光.bead.json'
 test('the 32-cell whale starts at the head, stays near the last stroke on colour changes and fills the background last',()=>{
  const run=studio(1,true)
  run('a=>{loading=false;pixel=true;ui=updateWorkbench;openGuided(a,a.boards.find(b=>b.w===32));paint()}')(chartOnly(abyssalFile))
- assert.ok(run('key==="32x32"&&focus.join()==="353,641"&&runCount(focus)===10'))
+ assert.ok(run('key==="32x32"&&focus.join()==="384,544"&&tour.next.join()==="353,641"'))
  const summary=run(`(()=>{
   const centre=([i,j])=>[(i%w+j%w)/2,(Math.floor(i/w)+Math.floor(j/w))/2]
-  const changes=[],codes=[]
-  let last=null,strokes=0,whale=0
+  const changes=[],codes=[],tip=[],wideRows=[]
+  let last=null,strokes=0,whale=0,longest=0,blue=0
   while(filled[1]<total&&strokes++<total){
    if(z!==1||!focus)throw Error('Missing full-view guide')
    const point=centre(focus)
+   if(last)longest=Math.max(longest,Math.hypot(point[0]-last[0],point[1]-last[1]))
+   if(P[sel][0]!=='C'){
+    blue++
+    if(runCount(focus)>1&&!verticalRun(focus))throw Error('A colour band turned sideways')
+    if(chartCode(sel)==='11')tip.push(focus.join())
+   }else if(runCount(focus)===w)wideRows.push([strokes,focus[0]/w+1])
    if(counts[1][sel]===nums[1][sel]){
     if(last)changes.push(Math.hypot(point[0]-last[0],point[1]-last[1]))
     if(P[sel][0]==='C')whale=filled[1]
@@ -6855,11 +6861,44 @@ test('the 32-cell whale starts at the head, stays near the last stroke on colour
    placeTarget();paint()
    if(filled[1]!==n||next&&next!==focus?.join())throw Error('Preview or bead count changed')
   }
-  return {codes:codes.join(),strokes,whale,max:Math.max(...changes),done:m.every(Boolean)&&valid(snapshot())}
+  return {codes:codes.join(),strokes,whale,blue,longest,tip:tip.join('|'),wideRows,max:Math.max(...changes),done:m.every(Boolean)&&valid(snapshot())}
  })()`)
  assert.equal(summary.codes,'01=06,02=07,03=08,04=09,05=10,06=11,07=12,08=13,09=14,10=15,11=16,12=C')
  assert.equal(summary.whale,377)
- assert.ok(summary.done&&summary.strokes<=197&&summary.max<=5)
+ assert.equal(summary.tip,'253,317|254,318|223,287')
+ assert.equal(summary.blue,92)
+ assert.equal(Array.from(summary.wideRows,r=>r[1]).join(),'4,3,2,1,29,30,31,32')
+ for(const i of [1,2,3,5,6,7])assert.equal(summary.wideRows[i][0]-summary.wideRows[i-1][0],1)
+ assert.ok(summary.done&&summary.strokes<=162&&summary.max<=5&&summary.longest<=16)
+})
+test('whale stripes respect a partial column, skips, viewport edges and manual background strokes',()=>{
+ const run=studio(1,true)
+ run('a=>{loading=false;pixel=true;ui=updateWorkbench;openGuided(a,a.boards.find(b=>b.w===32));paint()}')(chartOnly(abyssalFile))
+ run('m[384]=m[416]=1;completeStroke([384,416],"已拼");paint()')
+ assert.equal(run('focus.join()'),'448,544')
+ run('locate();paint()')
+ assert.equal(run('focus.join()'),'353,641')
+ run('previousSpot();paint();placeTarget();paint()')
+ assert.ok(run('filled[1]===6&&focus.join()==="353,641"'))
+ assert.equal(run('strokeRuns(1,12,2,18).map(r=>r.join()).join()'),'385,545')
+ run('$("colors").children[11].click();paint()')
+ assert.equal(run('P[sel][0]'),'C')
+ assert.equal(run('strokeRuns(30,12,32,16).map(r=>r.join()).sort().join("|")'),'414,510|415,511')
+ assert.equal(run('strokeRuns(0,0,6,1,{2:1}).map(r=>r.join()).join("|")'),'0,1|3,5')
+ run('m[256]=1;completeStroke([256],"已拼");paint()')
+ assert.equal(run('focus.join()'),'288,352')
+ run('m[0]=1;completeStroke([0],"已拼");paint()')
+ assert.equal(run('focus.join()'),'1,31')
+ run('placeTarget();paint()')
+ assert.equal(run('focus.join()'),'32,63')
+ assert.ok(run('strokeRuns(25,20,29,24).every(verticalRun)'))
+ run(`const rim=Array.from({length:19},(_,i)=>(i+9)*w+31)
+  rim.forEach(i=>m[i]=1);completeStroke(rim,"已拼");paint()`)
+ assert.equal(run('strokeRuns(25,20,29,24).map(r=>runCount(r)).join()'),'4,4,4,4')
+ assert.ok(run('strokeRuns(25,20,29,24).every(r=>!verticalRun(r))'))
+ assert.ok(run('strokeRuns(29,20,31,24).every(verticalRun)'))
+ run('tool=1')
+ assert.equal(run('smallWhaleGuide()'),false)
 })
 test('whale numbers match the colour list, preview and printable key without renumbering the shared palette',()=>{
  const run=studio(),art=chartOnly(abyssalFile),palette=structuredClone(art.palette)
@@ -6894,6 +6933,7 @@ test('whale numbers match the colour list, preview and printable key without ren
  for(const [i,other] of art.boards.entries()){
   if(other===board)continue
   run('load('+i+');paint()')
+  assert.equal(run('smallWhaleGuide()'),false)
   assert.ok(run('!stepNumbers&&P.every(([code],c)=>chartCode(c)===code)'))
   assert.equal(run('$("all").textContent'),'整幅色号图')
  }
