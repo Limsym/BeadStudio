@@ -37,10 +37,11 @@ function userArt(a){
 
 // Eligibility belongs to an individual board, not to the work or its cover.
 const chartKey=(art,board)=>identity(art)+'/'+sizeID(board)
-const antTiers=['入门','休闲','进阶','挑战']
+const antTiers=['入门','休闲','进阶','挑战','高手','大师','史诗']
 function antDifficulty(board){
  const edge=Math.max(board.w,board.h)
- return edge<=16?antTiers[0]:edge<=24?antTiers[1]:edge<=32?antTiers[2]:edge<=48?antTiers[3]:null
+ if(![board.w,board.h].every(n=>Number.isInteger(n)&&n>=8&&n<=224))return null
+ return antTiers[[16,24,32,48,96,160,224].findIndex(n=>edge<=n)]
 }
 const playableChart=board=>antDifficulty(board)!==null
 // Keep the existing per-edition saves, including retouches with unchanged revisions.

@@ -6,9 +6,9 @@
 <meta name="theme-color" content="#91dafa">
 <title>蚂蚁搬豆 · 拼豆工坊</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="game.css?v=8">
-<script src="../程序/art-store.js?v=2"></script>
-<script type="module" src="game.js?v=8"></script>
+<style>body{background:#a7e6fb}body:not(.ready) .shell{visibility:hidden}</style>
+<script src="../程序/art-store.js?v=3"></script>
+<script type="module" src="play.js?v=9"></script>
 </head>
 <body>
 <canvas id="scene" aria-hidden="true"></canvas>
@@ -48,7 +48,10 @@
     <div id="amount"></div>
    </div>
    <div class="tools">
-    <div id="tip" role="status"></div>
+    <div class="guide">
+     <div id="tip" role="status"></div>
+     <button id="zoom" class="btn mint" aria-label="放大图纸" aria-pressed="false" hidden><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6M7 10h6"/><path class="plus" d="M10 7v6"/></svg><span>放大</span></button>
+    </div>
     <div class="actions">
      <button class="btn" id="undo"><svg viewBox="0 0 24 24"><path d="m9 4-6 6 6 6M4 10h10q7 0 7 6v3"/></svg>撤回</button>
      <button class="btn gold" id="hint"><svg viewBox="0 0 24 24"><path d="M9 17c0-4-4-4-4-9a7 7 0 0 1 14 0c0 5-4 5-4 9Z" fill="#fff6a2"/><path d="M10 21h4M10 9l2 2 2-2m-2 2v5" stroke-width="2"/></svg>提示</button>
@@ -72,14 +75,17 @@
   <p><b>① 五队搬豆</b>点首排彩盒，蚂蚁从同列洞口出发，后排向上补位。沿空格或画边找同色豆，原路搬回。</p>
   <p><b>② 看洞口</b>「搬 8」还要送回 8 颗，「缺 3」还差 3 颗。搬走其他颜色，露出同色豆子后会自动补齐。这盒搬完才能接下一盒。图没搬完且所有队都停下、无盒可派时才失败。</p>
   <p><b>③ 搬空画板</b>跳过动画可立即收完已派出的豆子。通关后可去拼豆工坊拼同一幅画。两边分别存档。</p>
-  <p><b>按长边选难度</b>入门 ≤16 格，休闲 17–24 格，进阶 25–32 格，挑战 33–48 格。</p>
+  <p><b>放大看细节</b>大图上轻点想看的位置，拖动查看其他区域，再点一下回到全图。五个洞口始终对应原来的列。</p>
+  <p><b>按长边选难度</b>入门 ≤16 格，休闲 17–24 格，进阶 25–32 格，挑战 33–48 格，高手 49–96 格，大师 97–160 格，史诗 161–224 格。</p>
   <small>按 1–5 选盒，H 提示，Z 撤回。</small>
  </section>
  <section id="picker" hidden>
+  <input id="query" type="search" placeholder="搜作品名或尺寸，如 128×128" aria-label="搜作品名或尺寸">
   <div id="filters" role="group" aria-label="按难度筛选"></div>
   <div id="levels"></div>
+  <p id="empty" hidden>没有匹配的图纸，试试其他尺寸或难度。</p>
   <a class="btn mint" href="../?ant=make">＋ 用自己的图片做关卡</a>
-  <p class="fine">同一浏览器内，工坊图纸长边 ≤48 格即可搬豆。</p>
+  <p class="fine">同一浏览器内，工坊图纸长边 ≤224 格即可搬豆。</p>
  </section>
  <section id="result" hidden>
   <canvas id="finished" hidden></canvas>

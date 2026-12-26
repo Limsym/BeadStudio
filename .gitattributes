@@ -1,4 +1,5 @@
 *.png binary
+*.bin binary
 *.psd binary
 *.json text eol=lf
 *.js text eol=lf

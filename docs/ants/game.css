@@ -123,7 +123,19 @@ dialog::backdrop{background:#23213875}
 :is(#number,.level b)[data-tier="进阶"]{background:#9652a6;border-color:#71397b}
 :is(#number,.level b)[data-tier="挑战"]{background:#bd5021;border-color:#8e341c}
 #number[data-tier]{box-shadow:inset 0 2px #ffffff48}
-#filters{display:flex;gap:4px;margin-bottom:6px}
+#query{width:100%;margin-bottom:10px;border:2px solid #a37544;border-radius:11px;background:var(--pale);font:inherit;color:inherit;padding:8px 12px}
+#empty{text-align:center;margin:14px auto 24px;font-size:14px;color:#875534}
+#filters{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-bottom:8px}
+:is(#number,.level b)[data-tier="高手"]{background:#305fba;border-color:#213e82}
+:is(#number,.level b)[data-tier="大师"]{background:#ad3663;border-color:#7a2245}
+:is(#number,.level b)[data-tier="史诗"]{background:#552e72;color:#ffeb99;border-color:#351d45}
+.guide{display:flex;gap:8px;align-items:center}
+#tip{flex:1;overflow-wrap:anywhere}
+#zoom{font-size:14px;gap:4px}
+#zoom[aria-pressed=true] .plus{display:none}
+#board.detail{cursor:zoom-in;touch-action:manipulation}
+#board.panning{touch-action:none;cursor:grab}
+#board.panning:active{cursor:grabbing}
 #filters button{background:#efdeb1;border-radius:9px;font-size:14px;flex:1;padding:8px 0}
 #filters [aria-pressed=true]{background:var(--ink);color:white}
 #levels{max-height:45svh;overflow:auto;overscroll-behavior:contain}
@@ -177,6 +189,8 @@ dialog::backdrop{background:#23213875}
  #tip{padding:4px;font-size:13px;min-height:24px}
  .actions{margin-top:8px}
  .actions .btn{font-size:14px;height:36px}
+ #zoom{height:29px;font-size:12px;padding:0 6px 2px}
+ .guide{gap:5px}
 }
 @media(max-width:469px),(orientation:portrait){
  .shell{--ui:267px;--fit:calc(14px + (100svh - var(--rack) - var(--ui))/var(--ratio));width:min(97vw,850px);grid-template-columns:auto 1fr;grid-template-rows:auto;gap:clamp(8px,1.6svh,14px) 0;padding:6px 0 14px}
@@ -239,3 +253,9 @@ dialog::backdrop{background:#23213875}
 }
 .box.big{font-size:min(7cqw,26px);-webkit-text-stroke-width:3px}
 .row~.row>.big{font-size:min(6cqw,20px)}
+@media(max-width:350px),(max-height:425px){
+ #zoom span,.meter svg{display:none}
+ .guide #tip{font-size:12px}
+ #amount,.meter{font-size:11px}
+}
+@media(max-height:730px){#levels{max-height:36svh}}

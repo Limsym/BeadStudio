@@ -1,7 +1,7 @@
 const test=require('node:test')
 const assert=require('node:assert/strict')
 const fs=require('node:fs')
-const {crc32}=require('node:zlib')
+const {crc32,inflateSync,gzipSync}=require('node:zlib')
 const path=require('node:path')
 const engine=import('../docs/ants/puzzle.js')
 const docs=path.join(__dirname,'../docs')
@@ -10,11 +10,20 @@ const {levels}=require('../docs/ants/levels.json')
 const catalog=require('../docs/catalog.json')
 const charts=catalog.flatMap(file=>{
  const {reference,...art}=require('../docs/'+file)
- return art.boards.filter(b=>Math.max(b.w,b.h)<=48).map(board=>({file,art,board,key:chartKey(art,board)}))
+ return art.boards.filter(b=>Math.max(b.w,b.h)<=224).map(board=>({file,art,board,key:chartKey(art,board)}))
 })
 
+// Solve every board below. Repeat the more expensive permutations on the classic set,
+// the layered seaside editions and the largest landscape.
+const extended=charts.filter(({board,key})=>Math.max(board.w,board.h)<=48||
+ key.startsWith('miku-seaside@')||key==='lotr-24-grey-havens@1/176x220')
+const large=b=>Math.max(b.w,b.h)>48
+const binary=key=>antFile(key).replace(/\.json$/,'.bin')
+const asset=file=>fs.readFileSync(path.join(docs,'ants',file))
+
 test('difficulty uses the long side and the save key keeps same-size variants distinct',()=>{
- for(const [edge,tier] of [[8,'入门'],[16,'入门'],[17,'休闲'],[24,'休闲'],[25,'进阶'],[32,'进阶'],[33,'挑战'],[48,'挑战'],[49,null]]){
+ for(const [edge,tier] of [[8,'入门'],[16,'入门'],[17,'休闲'],[24,'休闲'],[25,'进阶'],[32,'进阶'],[33,'挑战'],[48,'挑战'],[49,'高手'],
+  [96,'高手'],[97,'大师'],[160,'大师'],[161,'史诗'],[224,'史诗'],[225,null],[7,null],[12.5,null]]){
   for(const b of [{w:edge,h:8},{w:8,h:edge}]){
    assert.equal(antDifficulty(b),tier)
    assert.equal(playableChart(b),!!tier)
@@ -29,7 +38,9 @@ test('every eligible edition has one lazy level and its complete workshop previe
  const {flatten}=await engine
  assert.deepEqual(levels.map(l=>l.key).sort(),charts.map(c=>c.key).sort())
  assert.deepEqual(fs.readdirSync(path.join(docs,'ants/levels')).sort(),charts.map(c=>antFile(c.key)).sort())
- const covers=fs.readFileSync(path.join(docs,'ants/covers.png'))
+ assert.deepEqual(fs.readdirSync(path.join(docs,'ants/packed')).sort(),charts.filter(c=>large(c.board)).map(c=>binary(c.key)).sort())
+ assert.deepEqual(JSON.parse(inflateSync(asset('catalog.bin'))),{...require('../docs/ants/levels.json'),css:asset('game.css').toString()})
+ const covers=asset('covers.png')
  assert.equal(crc32(covers),require('../docs/ants/levels.json').covers)
  assert.equal(covers.readUInt32BE(20),16*levels.length)
  for(const {art,board,key,file} of charts){
@@ -44,6 +55,11 @@ test('every eligible edition has one lazy level and its complete workshop previe
   assert.equal(data.key,key)
   const {cells}=flatten(art,board)
   assert.deepEqual(Buffer.from(data.cells,'base64'),Buffer.from(cells))
+  if(large(board)){
+   const packed=inflateSync(asset('packed/'+binary(key)))
+   assert.deepEqual(packed.subarray(0,cells.length),Buffer.from(cells))
+   assert.deepEqual(JSON.parse(packed.subarray(cells.length)),data.palette)
+  }
   assert.equal(meta.pattern,antPattern(cells))
   assert.equal(meta.count,new Set(cells).size)
   assert.deepEqual(data.palette,[...new Set(cells)].map(i=>[i,art.palette[i][1],art.palette[i][2]]))
@@ -89,7 +105,8 @@ for(const {art,board,key} of charts)test(key+' can be cleared using only exposed
    open[i]=255
   }
   assert.deepEqual(open,next.grid)
-  assert.deepEqual(replay(level,next.history),next)
+  if(!large(board)||next.moved===source.length||next.history.length%512===0)
+   assert.deepEqual(replay(level,next.history),next)
   state=next
  }
  assert.equal(state.moved,board.w*board.h)
@@ -150,7 +167,7 @@ test('a waiting team cannot take a second box, but three or four waiting teams c
 test('a 256-ant team takes one whole box, and only a true dead end loses',async()=>{
  const {flatten,plan,start,front,dispatch,hint,replay,stalled}=await engine
  const {schedule}=await import('../docs/ants/board.js')
- const {art,board}=charts.find(c=>c.board.w===48)
+ const {art,board}=charts.find(c=>c.key==='deepseek-abyssal-light@1/48x48')
  const chart=flatten(art,board)
  const l=plan(chart,antPattern(chart.cells),null,256)
  const s=start(l)
@@ -178,7 +195,7 @@ test('a 256-ant team takes one whole box, and only a true dead end loses',async(
 
 test('every configured box limit is respected and a cleared chart never loses',async()=>{
  const {flatten,plan,start,dispatch,hint,stalled}=await engine
- for(const {art,board} of charts){
+ for(const {art,board} of extended){
   const chart=flatten(art,board)
   for(const limit of [7,32,64,128,256]){
    const level=plan(chart,123,null,limit)
@@ -215,15 +232,39 @@ test('the generated solution also works for custom sizes, solid colours and scat
  }
 })
 
-test('even the largest cold start fits in 64 KiB uncompressed',()=>{
- const folder=path.join(docs,'ants')
- const files=fs.readdirSync(folder,{withFileTypes:true}).filter(f=>f.isFile()).map(f=>path.join(folder,f.name))
- files.push(path.join(docs,'程序/art-store.js'))
- // Conservatively count the picker strip too, although it is fetched separately.
- const base=files.reduce((sum,file)=>sum+fs.statSync(file).size,0)
+test('a 224-square, 128-colour, 32-layer personal chart can be completed and restored',async()=>{
+ const {flatten,plan,start,dispatch,hint,replay}=await engine
+ const art={format:'bead-art-1',palette:Array.from({length:128},(_,i)=>[i,String(i),i.toString(16).padStart(6,'0')])}
+ const cells=Buffer.from(Uint8Array.from({length:224*224},(_,i)=>i%128))
+ const board={w:224,h:224,layers:[cells.toString('base64'),...Array(31).fill(Buffer.alloc(cells.length,255).toString('base64'))]}
+ for(const invalid of [{w:225},{h:225},{layers:[...board.layers,board.layers[0]]}])
+  assert.throws(()=>flatten(art,{...board,...invalid}))
+ const level=plan(flatten(art,board),123,null,256)
+ let state=start(level)
+ while(state.moved<cells.length)state=dispatch(level,state,hint(level,state)).next
+ assert.equal(state.moved,50176)
+ assert.deepEqual(replay(level,state.history),state)
+})
+
+test('the published bundle is current and each direct game load fits in 64 KiB',()=>{
+ const {stamp}=require('../build-ants.cjs')
+ assert.ok(asset('play.js').toString().startsWith(stamp+'\n'))
+ const html=asset('index.html').toString()
+ const scripts=[...html.matchAll(/<script [^>]*src="([^"?]+)/g)].map(m=>m[1])
+ assert.deepEqual(scripts,['../程序/art-store.js','play.js'])
+ const files=['index.html',...scripts].map(asset)
+ const base=files.reduce((n,b)=>n+b.length,asset('catalog.bin').length)
+ const zipped=files.reduce((n,b)=>n+gzipSync(b).length,0)
+ const fallback=zipped+gzipSync(asset('levels.json')).length+gzipSync(asset('game.css')).length
+ const covers=asset('covers.png').length
+ assert.ok(covers<=20*1024)
  for(const l of levels){
-  const size=base+fs.statSync(path.join(folder,'levels',antFile(l.key))).size
-  assert.ok(size<=64*1024,l.key+' first load grew to '+size+' bytes')
+  const json=asset('levels/'+antFile(l.key))
+  const payload=large(l)?asset('packed/'+binary(l.key)):json
+  // The direct path fits even without HTTP compression. Covers load on demand.
+  assert.ok(base+payload.length<=64*1024,l.key+' first load grew to '+(base+payload.length)+' bytes')
+  assert.ok(zipped+asset('catalog.bin').length+payload.length+covers<=64*1024,l.key+' with picker')
+  assert.ok(fallback+gzipSync(json).length<=64*1024,l.key+' on a browser without a decompressor')
  }
 })
 
@@ -231,7 +272,7 @@ test('trips start below each column and only enter empty or already lifted cells
  const {schedule,pace}=await import('../docs/ants/board.js')
  const {plan,start,dispatch,hint,flatten}=await engine
  assert.equal(pace,.154*2)
- for(const {art,board} of charts){
+ for(const {art,board} of extended){
   const l=plan(flatten(art,board)),{w,h}=l
   const unit=948/(Math.max(w,h)+2)
   const clear=new Float64Array(l.cells.length).fill(Infinity)
@@ -366,7 +407,7 @@ test('ants stay one cell wide and lifted beads keep their board size',async t=>{
 
 test('each new deal varies its counts but has reproducible lanes and a complete solution',async()=>{
  const {plan,start,dispatch,flatten,hint,front}=await engine
- for(const {art,board} of charts){
+ for(const {art,board} of extended){
   const chart=flatten(art,board)
   const first=plan(chart,123)
   assert.deepEqual(first.lanes,plan(chart,123).lanes)

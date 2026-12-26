@@ -7,7 +7,7 @@ const {identity,chartKey,playableChart,antPattern,antFile}=require('./docs/程�
 const {flatten}=require('./docs/ants/puzzle.js')
 const root=path.join(__dirname,'docs')
 const game=path.join(root,'ants')
-const levels=[],payloads=new Map(),works=new Map(),preview={}
+const levels=[],payloads=new Map(),packed=new Map(),works=new Map(),preview={}
 const previous=fs.existsSync(path.join(root,'preview.json'))?require('./docs/preview.json'):{}
 
 for(const file of require('./docs/catalog.json')){
@@ -31,6 +31,12 @@ for(const file of require('./docs/catalog.json')){
   const palette=[...new Set(cells)].map(i=>[i,art.palette[i][1],art.palette[i][2]])
   const body=JSON.stringify({key,cells:Buffer.from(cells).toString('base64'),palette})
   payloads.set(filename,body)
+  // Decoded layout: exactly w*h colour indices, followed by a UTF-8 palette.
+  // Plain JSON stays available for browsers without DecompressionStream.
+  if(Math.max(w,h)>48){
+   const bytes=Buffer.concat([cells,Buffer.from(JSON.stringify(palette))])
+   packed.set(filename.replace(/\.json$/,'.bin'),deflateSync(bytes,{level:9}))
+  }
   const title=art.title+(b.variant||art.boards.some(other=>other!==b&&other.w===w&&other.h===h)?' · '+b.name:'')
   levels.push({key,title,w,h,count:palette.length,pattern:antPattern(cells),version:crc32(body)})
  }
@@ -62,18 +68,23 @@ function covers(){
   chunk('IDAT',deflateSync(pixels)),chunk('IEND',Buffer.alloc(0))])
 }
 
-function emit(folder,files){
+function emit(folder,files,ext='.json'){
  fs.mkdirSync(folder,{recursive:true})
  for(const [name,data] of files)fs.writeFileSync(path.join(folder,name),data)
- // Only prune generated files in these two dedicated output directories.
+ // Only prune generated files in these dedicated output directories.
  for(const name of fs.readdirSync(folder)){
-  if(/^[a-z0-9_-]+@\d+(-[a-z0-9-]+)?\.json$/.test(name)&&!files.has(name))
+  if(name.endsWith(ext)&&/^[a-z0-9_-]+@\d+(-[a-z0-9-]+)?\.(json|bin)$/.test(name)&&!files.has(name))
    fs.unlinkSync(path.join(folder,name))
  }
 }
 const strip=levels.length?covers():null
 emit(path.join(game,'levels'),payloads)
+emit(path.join(game,'packed'),packed,'.bin')
 emit(path.join(root,'previews'),works)
 if(strip)fs.writeFileSync(path.join(game,'covers.png'),strip)
-fs.writeFileSync(path.join(game,'levels.json'),JSON.stringify({covers:strip&&crc32(strip),levels}))
+const manifest={covers:strip&&crc32(strip),levels}
+fs.writeFileSync(path.join(game,'levels.json'),JSON.stringify(manifest))
+// One small static request installs both the theme and the level directory.
+const css=fs.readFileSync(path.join(game,'game.css'),'utf8')
+fs.writeFileSync(path.join(game,'catalog.bin'),deflateSync(JSON.stringify({...manifest,css}),{level:9}))
 fs.writeFileSync(path.join(root,'preview.json'),JSON.stringify(preview))

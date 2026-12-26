@@ -1,4 +1,4 @@
-import {LANES} from './puzzle.js?v=8'
+import {LANES} from './puzzle.js'
 
 const reduced=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')||{matches:false}
 const ink='#30202a'
@@ -116,19 +116,22 @@ export function schedule(level,targets,port,now,workers=32,clear=openings(level.
   const x=n%stride-1,y=Math.floor(n/stride)-1
   return x<0||x>=w||y<0||y>=h?-1:y*w+x
  }
+ // One breadth-first tree serves the whole box. A solid neighbour is
+ // reachable as a destination, but can only become a step after its pickup.
+ parent.fill(-1)
+ parent[base]=base
+ const queue=new Int32Array(parent.length)
+ queue[0]=base
+ let head=0,tail=1
  const ready=[],gap=targets.length>32?500/targets.length:spacing
  return targets.map((target,i)=>{
   const goal=(Math.floor(target/w)+1)*stride+target%w+1
-  parent.fill(-1)
-  parent[base]=base
-  const queue=[base]
-  for(const a of queue){
-   if(parent[goal]>=0)break
+  while(parent[goal]<0&&head<tail){
+   const a=queue[head++]
    for(const b of [a-stride,a-1,a+1,a+stride]){
     if(parent[b]!==-1||Math.abs(b%stride-a%stride)>1)continue
-    if(b!==goal&&clear[cell(b)]===Infinity)continue
     parent[b]=a
-    queue.push(b)
+    if(clear[cell(b)]!==Infinity)queue[tail++]=b
    }
   }
   if(parent[goal]<0)throw Error('豆子尚未露出')
@@ -147,6 +150,7 @@ export function schedule(level,targets,port,now,workers=32,clear=openings(level.
   }
   const pickup=departure+travel,arrival=pickup+lift+travel
   clear[target]=pickup+lift
+  queue[tail++]=goal
   ready[slot]=arrival+drop
   return {points,travel,target,pickup,arrival,start,free}
  })
@@ -169,7 +173,7 @@ function sprite(step){
  return copy
 }
 
-export function display(canvas,progress,changed,prefs={speed:1,size:1,teams:LANES}){
+export function display(canvas,progress,changed,prefs={speed:1,size:1,teams:LANES},zoomButton){
  const g=canvas.getContext('2d')
  const art=document.createElement('canvas')
  const tiles=art.getContext('2d')
@@ -182,6 +186,45 @@ export function display(canvas,progress,changed,prefs={speed:1,size:1,teams:LANE
  let teams=[]
  const queue=[]
  let level,unit,homeY,center,clear,delivered,now=0
+ let zoom=1,offsetX=0,offsetY=0,drag
+ function pan(x,y){
+  offsetX=Math.round(Math.min(0,Math.max(size*(1-zoom),x)))
+  offsetY=Math.round(Math.min(0,Math.max((homeY-24)*(1-zoom),y)))
+ }
+ function magnify(x=size/2,y=(homeY-24)/2){
+  zoom=zoom===1?Math.max(2,Math.ceil(16/unit)):1
+  pan(size/2-x*zoom,(homeY-24)/2-y*zoom)
+  zoomButton.setAttribute('aria-pressed',String(zoom>1))
+  zoomButton.querySelector('span').textContent=zoom>1?'全图':'放大'
+  canvas.classList.toggle('panning',zoom>1)
+  draw(time())
+ }
+ if(zoomButton){
+  zoomButton.onclick=()=>magnify()
+  canvas.onpointerdown=e=>{
+   if(!e.isPrimary||e.button||zoomButton.hidden||paused)return
+   const rect=canvas.getBoundingClientRect(),scale=size/rect.width
+   const y=(e.clientY-rect.top)*scale
+   if(y>=homeY-24)return
+   canvas.setPointerCapture(e.pointerId)
+   drag={id:e.pointerId,x:e.clientX,y:e.clientY,cx:(e.clientX-rect.left)*scale,cy:y,scale,offsetX,offsetY}
+  }
+  canvas.onpointermove=e=>{
+   if(e.pointerId!==drag?.id)return
+   const dx=e.clientX-drag.x,dy=e.clientY-drag.y
+   if(Math.hypot(dx,dy)>5)drag.moved=true
+   if(drag.moved&&zoom>1){
+    pan(drag.offsetX+dx*drag.scale,drag.offsetY+dy*drag.scale)
+    draw(time())
+   }
+  }
+  canvas.onpointerup=e=>{
+   if(e.pointerId!==drag?.id)return
+   if(!drag.moved)magnify(drag.cx,drag.cy)
+   drag=null
+  }
+  canvas.onpointercancel=()=>{drag=null}
+ }
  let anchor=0,elapsed=0,paused=false
  const time=(t=performance.now())=>elapsed+Math.max(0,t-anchor)*prefs.speed
  function pause(){
@@ -197,10 +240,24 @@ export function display(canvas,progress,changed,prefs={speed:1,size:1,teams:LANE
  function tile(i,c){
   const [x,y]=center(i%level.w,Math.floor(i/level.w))
   const a=x-unit/2,b=y-unit/2
-  if(c===255)tiles.clearRect(a,b,unit,unit)
+  // Dense grids need solid, pixel-aligned cells at phone scale.
+  if(unit<13){
+   const X=Math.round(a),Y=Math.round(b),w=Math.round(a+unit)-X,h=Math.round(b+unit)-Y
+   if(c===255)tiles.clearRect(X,Y,w,h)
+   else{tiles.fillStyle=level.colors[c];tiles.fillRect(X,Y,w,h)}
+  }else if(c===255)tiles.clearRect(a,b,unit,unit)
   else bead(tiles,a,b,unit,level.colors[c])
  }
  function set(chart,state){
+  if(zoomButton&&level!==chart){
+   zoomButton.hidden=Math.max(chart.w,chart.h)<=48
+   canvas.classList.toggle('detail',!zoomButton.hidden)
+   canvas.classList.remove('panning')
+   zoomButton.setAttribute('aria-pressed','false')
+   zoomButton.querySelector('span').textContent='放大'
+   zoom=1
+   drag=null
+  }
   level=chart
   teams=state.waiting.map(box=>crew(box,box.count))
   queue.length=0
@@ -287,8 +344,12 @@ export function display(canvas,progress,changed,prefs={speed:1,size:1,teams:LANE
    Math.max(travel+t-pickup,Math.min(t-task.start,task.free))
   if(u<0)return
   function at(d){
-   let i=1
-   while(i<points.length-1&&points[i][2]<d)i++
+   let i=1,end=points.length-1
+   while(i<end){
+    const m=(i+end)>>>1
+    if(points[m][2]<d)i=m+1
+    else end=m
+   }
    const [ax,ay,a]=points[i-1],[bx,by,b]=points[i],f=(d-a)/(b-a)
    return [ax+(bx-ax)*f,ay+(by-ay)*f,bx<ax]
   }
@@ -328,16 +389,28 @@ export function display(canvas,progress,changed,prefs={speed:1,size:1,teams:LANE
   if(finished){teams=teams.filter(v=>v.left);launch(t)}
   if(delivered!==previous)label()
   g.clearRect(0,0,size,canvas.height)
+  if(zoom>1){
+   g.save()
+   g.beginPath()
+   g.rect(0,0,size,homeY-24)
+   g.clip()
+   g.setTransform(zoom,0,0,zoom,offsetX,offsetY)
+   g.imageSmoothingEnabled=false
+  }
   const w=level.w*unit,h=level.h*unit
   rounded(g,(size-w)/2-pad,unit,w+2*pad,h+2*pad,12,'#754528')
   rounded(g,(size-w)/2-2,unit+pad-2,w+4,h+4,8,'#ead2a2')
-  for(let i=0;i<LANES;i++)nest(i,t)
+  if(zoom===1)for(let i=0;i<LANES;i++)nest(i,t)
   for(const loaded of [false,true])for(const team of teams)if(team.tasks){
    for(const task of team.tasks)
     if(!task.done&&(t>=task.pickup)===loaded)worker(task,t,team.color)
   }
   // Intact beads stay above oversized sprites.
   g.drawImage(art,0,0)
+  if(zoom>1){
+   g.restore()
+   for(let i=0;i<LANES;i++)nest(i,t)
+  }
   if(finished)changed()
  }
  function tick(t){

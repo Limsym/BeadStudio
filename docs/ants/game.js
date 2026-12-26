@@ -1,11 +1,11 @@
-import {LANES,stalled,flatten,plan,front,start,dispatch,replay,hint} from './puzzle.js?v=8'
-import {logo,thumbnail,display} from './board.js?v=8'
+import {LANES,stalled,flatten,plan,front,start,dispatch,replay,hint} from './puzzle.js'
+import {logo,thumbnail,display} from './board.js'
 import {meadow} from './meadow.js'
 
 const $=id=>document.getElementById(id),make=tag=>document.createElement(tag)
 const prefix='BeadStudio:ants:1:'
 const prefs={}
-const board=display($('board'),progress,teamFinished,prefs)
+const board=display($('board'),progress,teamFinished,prefs,$('zoom'))
 let levels=[],level,state,busy=false,audio
 let sound=read('sound')!=='off'
 const params=new URLSearchParams(location.search)
@@ -39,6 +39,7 @@ function save(){
  const {key,pattern,seed,keep,limit}=level,{history,moved}=state
  write(key,JSON.stringify({pattern,seed,keep,limit,history,moved}))
 }
+const previews=new WeakMap()
 let strip, builtins=0
 function addPersonal(art,b){
  if(!playableChart(b))return
@@ -49,23 +50,53 @@ function addPersonal(art,b){
  levels.push({...chart,title:art.title+variant,key,pattern:antPattern(chart.cells),count:new Set(chart.cells).size,
   colors:art.palette.map(c=>'#'+c[2]),names:art.palette.map(c=>c[1])})
 }
-async function json(url,cache='default'){
+let packed=typeof DecompressionStream==='function'
+async function load(url,cache='default'){
  const response=await fetch(url,{cache,signal:window.AbortSignal?.timeout?.(15000)})
  if(!response.ok)throw Error('HTTP '+response.status)
- return response.json()
+ return response
+}
+async function unpack(url,cache){
+ const res=await load(url,cache)
+ return new Response(res.body.pipeThrough(new DecompressionStream('deflate')))
+}
+async function catalog(){
+ if(packed)try{
+  const data=await (await unpack('./catalog.bin','no-cache')).json()
+  const style=make('style')
+  style.textContent=data.css
+  document.head.append(style)
+  return data
+ }catch{packed=false}
+ const style=make('link')
+ style.rel='stylesheet'
+ style.href='./game.css?v=9'
+ document.head.append(style)
+ return (await load('./levels.json','no-cache')).json()
 }
 // Cache each grid on first use.
 async function materialize(entry){
  if(entry.cells)return
- const data=await json('./levels/'+antFile(entry.key)+'?v='+entry.version)
- const cells=Uint8Array.from(atob(data.cells),v=>v.charCodeAt(0))
+ const file=antFile(entry.key),query='?v='+entry.version,n=entry.w*entry.h
+ let palette,cells
+ if(packed&&Math.max(entry.w,entry.h)>48){
+  const res=await unpack('./packed/'+file.replace(/\.json$/,'.bin')+query)
+  const bytes=new Uint8Array(await res.arrayBuffer())
+  cells=bytes.subarray(0,n)
+  palette=JSON.parse(new TextDecoder().decode(bytes.subarray(n)))
+ }else{
+  const data=await (await load('./levels/'+file+query)).json()
+  if(data.key!==entry.key)throw Error('关卡不匹配')
+  cells=Uint8Array.from(atob(data.cells),v=>v.charCodeAt(0))
+  palette=data.palette
+ }
  const colors=[],names=[]
- for(const [i,name,hex] of data.palette){
+ for(const [i,name,hex] of palette){
   if(!Number.isInteger(i)||i<0||i>=128||!/^([0-9a-f]{6})$/i.test(hex))throw Error('色卡有误')
   colors[i]='#'+hex
   names[i]=name
  }
- if(data.key!==entry.key||cells.length!==entry.w*entry.h||antPattern(cells)!==entry.pattern||
+ if(cells.length!==n||antPattern(cells)!==entry.pattern||
     !cells.every(i=>colors[i]))throw Error('关卡版本已改变')
  Object.assign(entry,{cells,colors,names})
 }
@@ -77,11 +108,12 @@ async function init(){
  showSound()
  const personal=userArt().catch(()=>{warn('本机作品库暂时无法读取，仍可玩内置关卡。');return []})
  try{
-  const manifest=await json('./levels.json','no-cache')
+  const manifest=await catalog()
   levels=manifest.levels.filter(playableChart)
   strip=manifest.covers
   builtins=levels.length
  }catch{warn('无法读取关卡目录，请检查网络后刷新。')}
+ document.body.classList.add('ready')
  for(const a of await personal){
   try{for(const b of a.boards)addPersonal(a,b)}
   catch{warn('一张自制图纸格式有误，已跳过。')}
@@ -185,6 +217,7 @@ function controls(message){
   stuck?'没有可派的队伍，请撤回或重来':
   !left?'已搬空画板，去工坊拼出这幅画吧！':
   level.limit!==prefs.workers?'本局上限 '+level.limit+' 颗，重来换成 '+prefs.workers+' 颗':
+  !state.history.length&&!$('zoom').hidden?'点图放大，点首排盒子派队':
   !state.history.length?'点第一排，最多 '+prefs.teams+' 队同时搬':
   waiting.length?'先搬别的颜色，缺豆的队伍会自动继续':'先选能碰到画面边缘的颜色')
 }
@@ -285,14 +318,29 @@ function outcome(){
 }
 function picker(){
  if(busy)return
- const list=$('levels')
+ const list=$('levels'),query=$('query')
+ let tier=0
+ query.value=''
+ function filter(){
+  const term=query.value.trim().toLowerCase().replace(/\s/g,'').replace(/(\d)[x*](?=\d)/g,'$1×')
+  let matches=0
+  for(const [i,item] of [...list.children].entries()){
+   const chart=levels[i]
+   const title=chart.title.toLowerCase().replace(/\s/g,'')+' '+chart.w+'×'+chart.h
+   item.hidden=!!tier&&item.dataset.tier!==antTiers[tier-1]||!title.includes(term)
+   if(!item.hidden)matches++
+  }
+  $('empty').hidden=!!matches
+  list.scrollTop=0
+ }
+ query.oninput=filter
  const filters=['全部',...antTiers].map((label,index)=>{
   const button=make('button')
   button.textContent=label
   button.onclick=()=>{
+   tier=index
    for(const other of filters)other.setAttribute('aria-pressed',String(button===other))
-   for(const item of list.children)item.hidden=!!index&&item.dataset.tier!==label
-   list.scrollTop=0
+   filter()
   }
   return button
  })
@@ -303,9 +351,13 @@ function picker(){
   const current=chart.key===level?.key
   let moved=0
   try{moved=current?state.moved:previous(chart)?.moved||0}catch{}
-  const preview=make(chart.cells?'canvas':'span')
-  if(chart.cells)thumbnail(preview,chart)
-  else{
+  let preview=previews.get(chart)
+  if(!preview&&chart.cells){
+   preview=make('canvas')
+   thumbnail(preview,chart)
+   previews.set(chart,preview)
+  }else if(!preview){
+   preview=make('span')
    preview.className='cover'
    preview.style.backgroundImage='url(./covers.png?v='+strip+')'
    preview.style.backgroundPositionY=100*i/Math.max(1,builtins-1)+'%'
@@ -426,6 +478,7 @@ document.addEventListener('keydown',e=>{
  else if(e.key.toLowerCase()==='z')undo()
 })
 init().catch(error=>{
+ document.body.classList.add('ready')
  console.error(error)
  $('notice').hidden=false
  $('notice').textContent='游戏加载失败，请刷新重试'
