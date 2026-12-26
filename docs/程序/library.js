@@ -410,6 +410,7 @@ function tiles(group=shelfGroup){
 }
 function openShelf(group='allWorks',target,recent=null){
  if(!ready||op||touches.size||navigating!==null)return
+ if(online)loadShelfArt?.()
  resetShelf();shelfGroup=group;shelfKind='allKinds';shelfRecent=recent
  // A size link opens the matching covers without changing the active chart.
  const size=/^\d+x\d+$/.test(target)?target.replace('x','×'):''

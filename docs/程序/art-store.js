@@ -49,3 +49,6 @@ const antCharts=new Map([
 ])
 const chartKey=(art,board)=>identity(art)+'/'+sizeID(board)
 const playableChart=(art,board)=>(antCharts.has(art.id)||personalCharts.has(art))&&Math.max(board.w,board.h)<=48
+
+// The build uses the same allowlist as the two web entry points.
+if(typeof module!=='undefined'&&module.exports)module.exports={antCharts}

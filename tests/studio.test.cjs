@@ -7354,3 +7354,28 @@ if(process.env.BEAD_TEST_BACKUP)test('round trip a local QA download against the
  assert.equal(run('z'),board.workspace.view.zoom)
  assert.ok(run('recovery.has(workID)&&!webDirty&&!webBlocked'))
 })
+
+test('ant return links defer the gallery and never download full artwork when previews are unavailable',async()=>{
+ const run=studio()
+ run('value=>globalThis.URLSearchParams=value')(URLSearchParams)
+ await run(`
+  const links=[]
+  const fetch=async url=>{
+   links.push(url)
+   const data=url==='./ants/charts.json'?${JSON.stringify(require('../docs/ants/charts.json'))}:
+    url==='./catalog.json'?${JSON.stringify(require('../docs/catalog.json'))}:null
+   return {ok:!!data,json:async()=>data}
+  }
+  const create=document.createElement
+  document.createElement=name=>Object.assign(create(name),{toDataURL:()=>art.reference})
+  location.search='?ant=orange-cat-nap%401%2F24x24'
+  personalArt=async()=>({published:false,works:[]})
+  ART=null;catalog.clear();ready=false;loading=true
+  webStart()
+ `)
+ assert.ok(run('ready&&workID==="orange-cat-nap@1"&&catalog.size===2'))
+ assert.deepEqual([...run('links')],['./ants/charts.json'])
+ await run('openShelf();webRemainder')
+ assert.deepEqual([...run('links')],['./ants/charts.json','./catalog.json'])
+ assert.ok(run('!webRemainder&&catalog.size===2&&workID==="orange-cat-nap@1"'))
+})

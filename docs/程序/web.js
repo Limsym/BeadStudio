@@ -3,7 +3,9 @@ const webKey='BeadStudio:online:1'
 const deferredArt=new WeakMap()
 async function quickBoard(raw,file){
  const stream=new Blob([decode(raw)]).stream().pipeThrough(new DecompressionStream('gzip'))
- const art=await new Response(stream).json()
+ return boardPreview(await new Response(stream).json(),file)
+}
+function boardPreview(art,file){
  const b=art.boards[art.defaultSize],canvas=make(b.w,b.h)
  paintGrid(canvas,b.layers.map(decode),colorBytes(art.palette))
  art.reference=canvas.toDataURL()
@@ -141,7 +143,19 @@ $('refreshBook').onclick=()=>{
  webDirty=false
  location.reload()
 }
-async function publishedArt(){
+async function gameArt(){
+ const works=[]
+ try{
+  const response=await fetch('./ants/charts.json')
+  if(!response.ok)throw Error('HTTP '+response.status)
+  const charts=await response.json()
+  for(const [id,file] of antCharts){
+   if(charts[file]?.id===id)works.push(boardPreview(charts[file],file))
+  }
+ }catch{} // Personal artwork is still available when this request fails.
+ return {published:true,works,warning:works.length===antCharts.size?'':'部分搬豆图纸未能载入。'}
+}
+async function publishedArt(previewsOnly=false){
  const result={published:true,works:[],warning:''}
  try{
   const [paths,fast]=await Promise.all([getWebJSON('./catalog.json'),
@@ -150,6 +164,8 @@ async function publishedArt(){
   const files=await Promise.allSettled(paths.map(async file=>{
    if(!/^作品\/[^/]+\.bead\.json$/.test(file))throw Error('Invalid artwork path')
    if(fast?.[file])try{return await quickBoard(fast[file],file)}catch{}
+   // In a game session a failed preview must not trigger a full library download.
+   if(previewsOnly)throw Error('Preview unavailable')
    return verifyArt(await getWebJSON('./'+file))
   }))
   for(const f of files)if(f.status==='fulfilled')result.works.push(f.value)
@@ -171,7 +187,7 @@ async function personalArt(){
  }
  return result
 }
-let webRemainder=null
+let webRemainder=null,loadShelfArt=null
 async function webStart(){
  $('linktitle').textContent='正在打开拼豆工坊'
  $('linkdesc').textContent='正在读取图纸和本机进度…'
@@ -227,30 +243,41 @@ async function webStart(){
   }
   // Start as soon as the last used board is available. For a first visit,
   // start with the published default. A slower source only fills the shelf.
-  const onlineWorks=publishedArt(),myWorks=personalArt()
+  const target=location.search?.startsWith('?ant=')&&new URLSearchParams(location.search).get('ant')
+  const onlineWorks=target?gameArt():publishedArt(),myWorks=personalArt()
   const first=await Promise.race([onlineWorks,myWorks])
   const resume=first.works.some(a=>identity(a)===book.active)
-  // A game link may refer to either source, including a just-made picture.
-  const target=location.search?.startsWith('?ant=')&&new URLSearchParams(location.search).get('ant')
   const early=!target&&(resume||!book.active&&first.published&&first.works.length>0)
-  if(early){
-   addSource(first)
-   webRemainder=(first.published?myWorks:onlineWorks).then(source=>{
-    addSource(source)
+  function loadRest(source){
+   webRemainder=source.then(rest=>{
+    addSource(rest)
     if($('shelf').open)tiles()
     $('galleryHint').textContent=[hint,...notices].join(' ')
     webRemainder=null
    })
+  }
+  if(early){
+   addSource(first)
+   loadRest(first.published?myWorks:onlineWorks)
   }else{
    addSource(await onlineWorks)
    addSource(await myWorks)
+   if(target){
+    // Only browsing other works or checking an unknown import needs the full index.
+    loadShelfArt=()=>{
+     loadShelfArt=null
+     $('galleryHint').textContent=hint+' 正在载入其余作品…'
+     loadRest(publishedArt(true))
+    }
+    $('openUpdates').addEventListener('click',()=>loadShelfArt?.(),{capture:true,once:true})
+   }
   }
   if(!catalog.size)throw Error('Missing artwork')
   const [artID,size]=target?target.split('/'):[]
   const requested=catalog.get(artID)
   const board=requested?.boards.find(b=>sizeID(b)===size)
   const active=board?requested:catalog.get(book.active)
-  const fallback=book.active&&!active
+  const fallback=!target&&book.active&&!active
   selectWork(active||catalog.values().next().value,board?size:undefined)
   $('galleryHint').textContent=[hint,...notices,early?'正在载入其余作品…':''].join(' ').trim()
   document.body.classList.add('connected');loading=false;ready=true

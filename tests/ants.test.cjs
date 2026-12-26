@@ -107,3 +107,21 @@ test('the generated solution also works for custom sizes, solid colours and scat
   assert.equal(s.waiting.length,0)
  }
 })
+
+test('game charts match the selected workshop boards and ship no original images',()=>{
+ const bundle=require('../docs/ants/charts.json')
+ assert.deepEqual(Object.keys(bundle),[...antCharts.values()])
+ for(const art of charts){
+  const {reference,...board}=art
+  assert.deepEqual(bundle[antCharts.get(art.id)],board,'Rebuild with node build-preview.cjs')
+ }
+ assert.doesNotMatch(JSON.stringify(bundle),/data:image/i)
+})
+
+test('the entire game plus shared runtime fits in 64 KiB before HTTP compression',()=>{
+ const folder=path.join(docs,'ants')
+ const files=fs.readdirSync(folder).map(name=>path.join(folder,name))
+ files.push(path.join(docs,'程序/art-store.js'))
+ const bytes=files.reduce((sum,file)=>sum+fs.statSync(file).size,0)
+ assert.ok(bytes<=64*1024,'Game grew to '+bytes+' bytes. Load extra charts on demand.')
+})

@@ -52,19 +52,17 @@ async function init(){
  showSound()
  const personal=userArt().catch(()=>{warn('本机作品库暂时无法读取，仍可玩内置关卡。');return []})
  try{
-  const catalog=await loadJSON('catalog.json')
-  const ready=await Promise.allSettled([...antCharts].map(async ([id,path])=>{
-   if(!catalog.includes(path))throw Error('未上架')
-   const art=await loadJSON(path)
-   if(art.id!==id)throw Error('图纸编号有误')
-   return art
-  }))
-  for(const item of ready){
-   if(item.status==='rejected'){warn('有图纸未能加载，刷新后可重试。');continue}
-   const a=item.value
-   for(const b of a.boards)addChart(a,b)
+  const response=await fetch('./charts.json')
+  if(!response.ok)throw Error('HTTP '+response.status)
+  const charts=await response.json()
+  for(const [id,file] of antCharts){
+   try{
+    const art=charts[file]
+    if(art?.id!==id)throw Error('图纸编号有误')
+    for(const b of art.boards)addChart(art,b)
+   }catch{warn('有图纸未能加载，刷新后可重试。')}
   }
- }catch{warn('无法读取工坊目录，请检查网络后刷新。')}
+ }catch{warn('无法读取搬豆图纸，请检查网络后刷新。')}
  for(const a of await personal){
   try{for(const b of a.boards)addChart(a,b)}
   catch{warn('一张自制图纸格式有误，已跳过。')}
@@ -77,11 +75,6 @@ async function init(){
  const selected=levels.find(l=>l.key===requested)
  if(params.has('chart')&&!selected)warn('当前浏览器找不到指定图纸，已打开第一关。')
  choose(selected||levels[0])
-}
-async function loadJSON(path){
- const response=await fetch('../'+path,{cache:'no-cache'})
- if(!response.ok)throw Error('图纸未能加载')
- return response.json()
 }
 function choose(chart){
  level=plan(chart)

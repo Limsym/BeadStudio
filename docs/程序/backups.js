@@ -102,7 +102,10 @@ async function readBackupFile(file){
  // An imported ID may belong to the other collection still being read.
  // Compare it with the existing board before offering a replacement.
  const incoming=value?.format===backupFormat?value.art:value?.format==='bead-art-1'?value:null
- if(online&&webRemainder&&incoming&&!catalog.has(identity(incoming)))await webRemainder
+ if(online&&incoming&&!catalog.has(identity(incoming))){
+  loadShelfArt?.()
+  if(webRemainder)await webRemainder
+ }
  if(value?.format===backupFormat)await recognizeTrial(incoming)
  return value
 }
