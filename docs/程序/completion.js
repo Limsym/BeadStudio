@@ -38,7 +38,10 @@ const completionLines=new Map([
  ['orange-cat-nap','嘘，团子睡着了。你把小爪子和毛茸茸的尾巴都安顿好了。'],
  ['deepseek-abyssal-light','你在深蓝里点亮了一圈微光，小鲸鱼游进了光里。'],
  ['deepseek-abyssal-light/32x32','从鲸首到尾鳍，你拼出了一头正要跃起的小蓝鲸。'],
- ['deepseek-abyssal-light/16x16','小小一片深蓝，你在里面藏下了一整头鲸。']
+ ['deepseek-abyssal-light/16x16','小小一片深蓝，你在里面藏下了一整头鲸。'],
+ ['strawberry-heartbeat','你拼的小松饼有多甜？看，两边都冒出了爱心。'],
+ ['berry-wreath','一颗蓝莓，一瓣草莓，你把花环绕回了起点。'],
+ ['berry-pancake-tower','你把这滴莓酱留住了，正好从塔顶淌到盘边的草莓。']
 ])
 function completionLine(id,size){
  return completionLines.get(id+'/'+size)??completionLines.get(id)??'从第一颗到最后一颗，你把心里的画面拼成了自己的作品。'

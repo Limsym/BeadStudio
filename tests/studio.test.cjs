@@ -7405,3 +7405,69 @@ test('each playable studio size links to its own ant level even with a larger co
  run('$("shelfQuery").value="16x16";tiles()')
  assert.deepEqual([...run('playLinks()')].sort(),links(manifest.levels.filter(l=>l.w===16&&l.h===16)))
 })
+
+const pancakes=[
+ ['草莓心跳','strawberry-heartbeat',48,17,389,5],
+ ['莓果花环','berry-wreath',85,20,550,5],
+ ['莓酱松饼塔','berry-pancake-tower',96,21,4064,10]
+]
+test('strawberry pancakes are listed from smallest to largest with matching full and fast artwork',()=>{
+ const files=require('../docs/catalog.json').filter(file=>file.startsWith('作品/草莓松饼-'))
+ assert.deepEqual(files,pancakes.map(([title])=>'作品/草莓松饼-'+title+'.bead.json'))
+ for(const [i,file] of files.entries()){
+  const [title,id,side,colors]=pancakes[i],work=require('../docs/'+file)
+  const {reference,...chart}=work,[board]=work.boards
+  assert.equal(studio()('a=>identity(verifyArt(a))')(structuredClone(work)),id+'@1')
+  assert.deepEqual([work.series,work.title,work.boards.length,work.lessons.length],['草莓松饼',title,1,1])
+  assert.deepEqual([board.w,board.h,work.palette.length],[side,side,colors])
+  assert.deepEqual(JSON.parse(gunzipSync(Buffer.from(preview[file],'base64'))),chart)
+  const png='草莓松饼-'+title+'.png'
+  assert.equal(reference,'data:image/png;base64,'+fs.readFileSync(path.join(__dirname,'../artwork',png),'base64'))
+  assertGalleryPreview(work,board,png)
+ }
+})
+for(const [title,id,side,colors,first,length] of pancakes)test(id+' completes in numbered order using only full-view guided strokes',()=>{
+ const run=studio(1,true)
+ run('a=>{loading=false;pixel=true;ui=updateWorkbench;openGuided(a,a.boards[0]);paint()}')(chartOnly('作品/草莓松饼-'+title+'.bead.json'))
+ assert.equal(run('focus.join()'),first+','+(first+length-1))
+ assert.equal(run('Object.keys(stepNumbers).length'),colors)
+ const result=run(`(()=>{
+  const centre=([a,b])=>[(a%w+b%w)/2,(Math.floor(a/w)+Math.floor(b/w))/2]
+  let last,maxGap=0,changes=0
+  while(filled[1]<total){
+   if(!focus||z!==1||tool!==0)throw Error('Missing full-view guide')
+   const point=centre(focus)
+   if(counts[1][sel]===nums[1][sel]){
+    const [code,name,start]=ART.boards[0].route[changes++]
+    if(P[sel][0]!==code||chartCode(sel)!==pad(changes)||!inRun(focus,start))throw Error('Wrong step '+name)
+    if(last)maxGap=Math.max(maxGap,Math.hypot(point[0]-last[0],point[1]-last[1]))
+   }
+   const expected=filled[1]+runCount(focus)
+   last=point
+   placeTarget();paint()
+   if(filled[1]!==expected)throw Error('Missed a guided stroke')
+  }
+  return {changes,maxGap,done:m.every(Boolean)&&valid(snapshot())&&filled[1]}
+ })()`)
+ assert.equal(result.done,side*side)
+ assert.equal(result.changes,colors)
+ assert.ok(result.maxGap<=8,'Colour change moved '+result.maxGap+' cells')
+})
+
+test('returning from a large ant level keeps the loaded preview in catalogue order',async()=>{
+ const run=studio()
+ run('value=>globalThis.URLSearchParams=value')(URLSearchParams)
+ const works=pancakes.map(([title])=>chartOnly('作品/草莓松饼-'+title+'.bead.json'))
+ await run(`async works=>{
+  location.search='?ant=berry-pancake-tower%401%2F96x96'
+  personalArt=async()=>({published:false,works:[]})
+  gameArt=async()=>({published:true,works:[{...works[2]}]})
+  publishedArt=async()=>({published:true,works})
+  ART=null;catalog.clear();ready=false;loading=true
+  await webStart()
+ }`)(works)
+ assert.ok(run('catalog.size===1&&workID==="berry-pancake-tower@1"'))
+ await run('openShelf();webRemainder')
+ assert.deepEqual([...run('catalog.keys()')],pancakes.map(([,id])=>id+'@1'))
+ assert.ok(run('catalog.get(workID)===ART&&workID==="berry-pancake-tower@1"'))
+})

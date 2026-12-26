@@ -225,11 +225,19 @@ async function webStart(){
    warning=lastWebText===null?storageUnavailable:'本机存档无法读取，已保留原数据并暂停写入。请先导出当前进度，检查原存档后再继续。'
   }
   const notices=[],hint=$('galleryHint').textContent
-  function addSource(source){
+  function addSource(source,fromGame){
    if(source.warning)notices.push(source.warning)
    for(const a of source.works){
     const id=identity(a)
-    if(catalog.has(id))continue
+    if(catalog.has(id)){
+     // Put the single preloaded preview back in catalogue order. Keep its
+     // live object, including any original already fetched for this visit.
+     if(catalog.get(id)===fromGame){
+      catalog.delete(id)
+      catalog.set(id,fromGame)
+     }
+     continue
+    }
     try{verifyEntry(a,book.works[id])}
     catch{
      if(ready){
@@ -252,9 +260,9 @@ async function webStart(){
   const first=await Promise.race([onlineWorks,myWorks])
   const resume=first.works.some(a=>identity(a)===book.active)
   const early=!target&&(resume||!book.active&&first.published&&first.works.length>0)
-  function loadRest(source){
+  function loadRest(source,fromGame){
    webRemainder=source.then(rest=>{
-    addSource(rest)
+    addSource(rest,fromGame)
     if($('shelf').open)tiles()
     $('galleryHint').textContent=[hint,...notices].join(' ')
     webRemainder=null
@@ -264,14 +272,15 @@ async function webStart(){
    addSource(first)
    loadRest(first.published?myWorks:onlineWorks)
   }else{
-   addSource(await onlineWorks)
+   const published=await onlineWorks
+   addSource(published)
    addSource(await myWorks)
    if(linked){
     // Only browsing other works or checking an unknown import needs the full index.
     loadShelfArt=()=>{
      loadShelfArt=null
      $('galleryHint').textContent=hint+' 正在载入其余作品…'
-     loadRest(publishedArt(true))
+     loadRest(publishedArt(true),published.works[0])
     }
     $('openUpdates').addEventListener('click',()=>loadShelfArt?.(),{capture:true,once:true})
    }
