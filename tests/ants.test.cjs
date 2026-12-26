@@ -66,8 +66,8 @@ test('topmost nontransparent bead wins without mutating any workshop layer',asyn
   assert.throws(()=>flatten(art,{...board,layers:[bad]}))
 })
 
-for(const {art,board,key} of charts)test(key+' can be cleared from the real chart with valid ant paths',async()=>{
- const {flatten,plan,start,dispatch,front,hint,trails,replay}=await engine
+for(const {art,board,key} of charts)test(key+' can be cleared using only exposed beads from the real chart',async()=>{
+ const {flatten,plan,start,dispatch,front,hint,replay}=await engine
  const level=plan(flatten(art,board))
  assert.equal(level.lanes.length,5)
  assert.ok(level.lanes.every(lane=>lane.length>=3))
@@ -82,18 +82,12 @@ for(const {art,board,key} of charts)test(key+' can be cleared from the real char
   const open=state.grid.slice()
   const {w,h}=level,port=front(level,state,lane).port
   assert.equal(port,lane)
-  trails(level,state,taken,port).forEach((trail,k)=>{
-   assert.deepEqual(trail[0],[Math.floor((port+.5)*w/5),h])
-   assert.deepEqual(trail.at(-1),[taken[k]%w,Math.floor(taken[k]/w)])
-   for(let j=1;j<trail.length;j++){
-    const [x,y]=trail[j-1],[tx,ty]=trail[j]
-    assert.ok(x>=-1&&x<=w&&y>=-1&&y<=h)
-    if(x>=0&&x<w&&y>=0&&y<h)assert.equal(open[y*w+x],255)
-    assert.equal(Math.abs(tx-x)+Math.abs(ty-y),1)
-   }
-   assert.equal(open[taken[k]],front(level,state,lane).color)
-   open[taken[k]]=255
-  })
+  for(const i of taken){
+   const x=i%w,y=Math.floor(i/w)
+   assert.ok(!x||!y||x===w-1||y===h-1||[i-1,i+1,i-w,i+w].some(j=>open[j]===255))
+   assert.equal(open[i],front(level,state,lane).color)
+   open[i]=255
+  }
   assert.deepEqual(open,next.grid)
   assert.deepEqual(replay(level,next.history),next)
   state=next
@@ -178,46 +172,31 @@ test('even the largest cold start fits in 64 KiB uncompressed',()=>{
  }
 })
 
-test('teams start below the picture, travel twice as fast and respect scheduled pickups',async()=>{
+test('each lane travels directly from its nest to the enlarged grid at double speed',async()=>{
  const {schedule,pace}=await import('../docs/ants/board.js')
  const {plan,start,dispatch,hint,flatten}=await engine
  assert.equal(pace,.154*2)
  for(const {art,board} of charts){
-  const l=plan(flatten(art,board)),cleared=new Float64Array(l.cells.length)
-  const unit=760/Math.max(l.w,l.h)
-  let s=start(l),time=100,ends=[]
+  const l=plan(flatten(art,board))
+  const unit=948/Math.max(l.w,l.h)
+  let s=start(l)
   while(s.moved<l.cells.length){
-   if(ends.length===5){
-    time=Math.min(...ends)
-    ends=ends.filter(t=>t>time)
-   }
-   const {next,taken}=dispatch(l,s,hint(l,s))
-   const tasks=schedule(l,s.grid,taken,ends.length,time,cleared)
+   const lane=hint(l,s),{next,taken}=dispatch(l,s,lane)
+   const tasks=schedule(l,taken,lane,100)
    assert.deepEqual(tasks.map(task=>task.target),taken)
-   assert.equal(tasks.filter(task=>task.lead===time).length,1)
-   ends.push(Math.max(...tasks.map(task=>task.arrival))+115)
-   for(const task of tasks){
-    const {points,pickup,travel,arrival,target}=task
-    const start=pickup-travel
-    assert.ok(start>=time-.001)
-    assert.ok(points[0][1]>65+760)
+   assert.ok(Math.abs(tasks[0].pickup-tasks[0].travel-100)<.001)
+   for(const {ax,ay,bx,by,pickup,travel,arrival,target} of tasks){
+    assert.equal(ax,960*(lane+.5)/5)
+    assert.ok(ay>6+unit*l.h)
+    assert.ok(pickup-travel>=100-.001)
     assert.ok(Math.abs(arrival-pickup-travel-160)<.001)
-    assert.equal(cleared[target],pickup+160)
-    for(let i=1;i<points.length;i++){
-     const [x,y,t]=points[i],[a,b,prev]=points[i-1]
-     assert.ok(Math.abs((t-prev)*pace-Math.hypot(x-a,y-b))<.001)
-     const col=Math.floor((x-480)/unit+l.w/2),row=Math.floor((y-445)/unit+l.h/2)
-     if(i===points.length-1)assert.equal(row*l.w+col,target)
-     else if(col>=0&&col<l.w&&row>=0&&row<l.h){
-      const safe=cleared[row*l.w+col]
-      assert.ok(start+t-unit/pace/2>=safe-.001)
-      if(task.lead!==undefined&&task.free>=t)assert.ok(time+t-unit/pace/2>=safe-.001)
-     }
-    }
+    assert.ok(Math.abs(travel*pace-Math.hypot(bx-ax,by-ay))<.001)
+    assert.ok(bx>0&&bx<960&&by>0&&by<ay)
+    assert.ok(Math.abs(bx-480-(target%l.w+.5-l.w/2)*unit)<.001)
+    assert.ok(Math.abs(by-6-(Math.floor(target/l.w)+.5)*unit)<.001)
    }
    s=next
   }
-  assert.ok(cleared.every(t=>t>0))
  }
 })
 
@@ -250,10 +229,10 @@ for(const seed of [1589352149,0])test('five dispatches credit on return and rese
  assert.equal(view.active(),4)
  assert.equal(view.full(4),false)
  send(4)
- // The fixed-capacity deal has an earlier refill queued at port 3.
- assert.equal(view.active(),seed?5:4)
+ // A queued refill on port 3 must leave port 5 free to start.
+ assert.equal(view.active(),5)
  assert.equal(view.full(4),true)
- assert.equal(view.full(),!!seed)
+ assert.equal(view.full(),true)
  tick(performance.now()+200)
  assert.deepEqual(counts,[])
  tick(performance.now()+1e6)
@@ -288,8 +267,8 @@ test('ants stay one cell wide and lifted beads keep their board size',async t=>{
  const view=display(canvas(),()=>{},()=>{})
  for(const w of [8,16,24,32,48]){
   const l=plan({w,h:w,colors:[color],cells:new Uint8Array(w*w)})
-  const s=start(l),target=w*(w-1)+Math.floor(w/8)
-  const [trip]=schedule(l,s.grid,[target],0,100,new Float64Array(w*w))
+  const s=start(l),target=w*(w-1)+Math.floor(w/10)
+  const [trip]=schedule(l,[target],0,100)
   original=null
   widths.length=0
   view.set(l,s)
@@ -301,7 +280,7 @@ test('ants stay one cell wide and lifted beads keep their board size',async t=>{
    assert.deepEqual(carried,original)
   }
   assert.ok(widths.length>=16)
-  for(const width of widths)assert.ok(Math.abs(width-760/w)<.001)
+  for(const width of widths)assert.ok(Math.abs(width-948/w)<.001)
  }
 })
 
@@ -335,8 +314,8 @@ test('worker limits cap simultaneous trips, including the return and deposit',as
  const l=plan(flatten(art,board),0),s=start(l)
  const {taken}=dispatch(l,s,0)
  for(const workers of [1,2,5,12,32,256]){
-  const trips=schedule(l,s.grid,taken,0,100,new Float64Array(l.cells.length),workers)
-  const events=trips.flatMap(t=>[[t.lead??(t.pickup-t.travel),1],[t.arrival+115,-1]])
+  const trips=schedule(l,taken,0,100,workers)
+  const events=trips.flatMap(t=>[[t.pickup-t.travel,1],[t.arrival+115,-1]])
   let active=0
   for(const [,change] of events.sort(([x,i],[y,j])=>Math.abs(x-y)<.001?i-j:x-y)){
    active+=change

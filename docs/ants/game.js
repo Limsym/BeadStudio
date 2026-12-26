@@ -1,5 +1,5 @@
-import {LANES,SLOTS,flatten,plan,front,start,dispatch,replay,hint} from './puzzle.js?v=6'
-import {logo,thumbnail,display} from './board.js?v=6'
+import {LANES,SLOTS,flatten,plan,front,start,dispatch,replay,hint} from './puzzle.js?v=7'
+import {logo,thumbnail,display} from './board.js?v=7'
 import {meadow} from './meadow.js'
 
 const $=id=>document.getElementById(id),make=tag=>document.createElement(tag)
@@ -188,6 +188,8 @@ function controls(message){
 }
 function render(message){
  board.set(level,state)
+ const canvas=$('board')
+ canvas.closest('.shell').style.setProperty('--ratio',canvas.height/canvas.width)
  progress(state.moved)
  controls(message)
 }

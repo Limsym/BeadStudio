@@ -6,9 +6,9 @@
 <meta name="theme-color" content="#91dafa">
 <title>蚂蚁搬豆 · 拼豆工坊</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Crect width='20' height='20' fill='%2345281d' rx='5'/%3E%3Crect x='2' y='2' width='16' height='16' fill='%23ffa32b' rx='3'/%3E%3Cpath stroke='%23ffdc65' stroke-width='3' d='M4 5h12'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="game.css?v=6">
+<link rel="stylesheet" href="game.css?v=7">
 <script src="../程序/art-store.js?v=2"></script>
-<script type="module" src="game.js?v=6"></script>
+<script type="module" src="game.js?v=7"></script>
 </head>
 <body>
 <canvas id="scene" aria-hidden="true"></canvas>
@@ -16,7 +16,7 @@
  <header>
   <h1><canvas id="mascot" width="32" height="28" aria-hidden="true"></canvas><span>蚂蚁<b>搬豆</b></span></h1>
   <nav>
-   <a id="studio" href="../" class="btn"><svg viewBox="0 0 24 24"><g stroke-width="3.8"><circle cx="6" cy="6" r="3.5" stroke="#249280"/><circle cx="18" cy="6" r="3.5" stroke="#f5a04d"/><circle cx="6" cy="18" r="3.5" stroke="#61c8aa"/><circle cx="18" cy="18" r="3.5" stroke="#235660"/></g></svg>拼豆工坊</a>
+   <a id="studio" href="../" class="btn" aria-label="拼豆工坊"><svg viewBox="0 0 24 24"><g stroke-width="3.8"><circle cx="6" cy="6" r="3.5" stroke="#249280"/><circle cx="18" cy="6" r="3.5" stroke="#f5a04d"/><circle cx="6" cy="18" r="3.5" stroke="#61c8aa"/><circle cx="18" cy="18" r="3.5" stroke="#235660"/></g></svg>拼豆工坊</a>
    <button class="btn round" id="sound" aria-label="音效" aria-pressed="true" title="音效"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M3 9h4l5-5v16l-5-5H3Z"/><path id="speaker"/></svg></button>
    <button class="btn round" id="settings" aria-label="蚂蚁设置" title="蚂蚁设置" disabled><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5" stroke-width="3"/><circle cx="12" cy="12" r="2.4"/><path stroke-width="3.5" d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button>
    <button class="btn round" id="rules" aria-label="玩法说明" title="玩法说明">?</button>
@@ -25,7 +25,7 @@
  <main id="controls" inert>
   <section class="panel machine" aria-label="画板和搬运盒">
    <div id="frame">
-    <canvas id="board" role="img" aria-label="正在读取拼豆图纸"></canvas>
+    <canvas id="board" width="960" height="1056" role="img" aria-label="正在读取拼豆图纸"></canvas>
     <div id="notice" role="status">正在读取图纸…</div>
    </div>
    <div class="supply">
@@ -69,7 +69,7 @@
   <div class="actions"><button type="button" class="btn" id="defaults">恢复默认</button><button class="btn gold">保存设置</button></div>
  </form>
  <section id="help" hidden>
-  <p><b>① 五队搬豆</b>点首排彩盒，蚂蚁从同列洞口出发，后排向上补位。蚂蚁沿边缘和空格搬回同色豆子。</p>
+  <p><b>① 五队搬豆</b>点首排彩盒，蚂蚁从同列洞口出发，后排向上补位。蚂蚁直奔画面边缘或空格旁的同色豆子，原路搬回。</p>
   <p><b>② 看洞口</b>「搬 8」还要送回 8 颗，「缺 3」还差 3 颗。搬走其他颜色，露出同色豆子后会自动补齐。三盒缺豆时可撤回或重来。</p>
   <p><b>③ 搬空画板</b>跳过动画可立即收完已派出的豆子。通关后可去拼豆工坊拼同一幅画。两边分别存档。</p>
   <p><b>按长边选难度</b>入门 ≤16 格，休闲 17–24 格，进阶 25–32 格，挑战 33–48 格。</p>
