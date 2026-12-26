@@ -36,6 +36,8 @@
 
 [《北境游侠》48 × 60](https://limsym.github.io/BeadStudio/#lotr-01) 有两张中图。B2 插画从银剑起笔，顺着发梢接到唇边，再点亮蓝眼睛。A2 写实先画眼神和长发，再铺出脸侧的暖光。旧中图的已拼位置保留在 B2，A2 单独存档。可回看[首轮四稿](https://limsym.github.io/BeadStudio/studies/aragorn-48/v1.html)、[下颌修改](https://limsym.github.io/BeadStudio/studies/aragorn-48/)和[两张定稿的拼制过程](作品设计/案例研究/002-北境游侠.md#定稿后的拼法)。
 
+[拖动对照 B2 的两条拼法](https://limsym.github.io/BeadStudio/studies/aragorn-48/routes.html)，看同样拼到第 167 笔时，哪一边更早有了神情。[发布后的复盘](作品设计/案例研究/002-北境游侠复盘.md)区分了回放记录、读图判断和仍待试拼的问题。
+
 ## 指环王 · 中洲行旅
 
 第一辑共 **12 位人物、12 处场景，50 套图纸**。想先试一张小图，可以打开 [7 张 16 × 16 入门图](https://limsym.github.io/BeadStudio/#lotr-16x16)，每张 256 颗。也可以[下载 A4 图纸](docs/图纸/中洲行旅-七张入门图纸.pdf)，按 100% 原始尺寸打印，每格 5 毫米。
