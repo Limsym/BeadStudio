@@ -1,0 +1,46 @@
+name: Sync Pixel Garden to ModelScope
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['docs/**']
+permissions:
+  contents: read
+concurrency:
+  group: modelscope-static
+  cancel-in-progress: false
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Verify static entry points
+        run: |
+          test -s docs/index.html
+          test -s docs/ants/index.html
+          test -s docs/catalog.json
+          test -z "$(find docs -type l -print -quit)"
+      - name: Publish docs contents to Studio Git
+        env:
+          MS_TOKEN: ${{ secrets.MODELSCOPE_TOKEN }}
+          GIT_TERMINAL_PROMPT: '0'
+        run: |
+          set -eu
+          if [ -z "$MS_TOKEN" ]; then echo "::error::Configure MODELSCOPE_TOKEN in Actions secrets"; exit 1; fi
+          export GIT_ASKPASS="$RUNNER_TEMP/ms-askpass"
+          printf '%s\n' '#!/bin/sh' 'printf "%s\n" "$MS_TOKEN"' > "$GIT_ASKPASS"
+          chmod 700 "$GIT_ASKPASS"
+          trap 'rm -f "$GIT_ASKPASS"' EXIT
+          dest="$RUNNER_TEMP/studio"
+          git clone --depth 1 https://oauth2@www.modelscope.cn/studios/limsym/ipixelgarden.git "$dest"
+          test -z "$(find "$dest" -type l -print -quit)"
+          rsync -a --exclude='.git' docs/ "$dest/"
+          cd "$dest"
+          git add --all
+          if git diff --cached --quiet; then echo "Already synced"; exit 0; fi
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Sync BeadStudio docs $GITHUB_SHA"
+          git push origin HEAD
