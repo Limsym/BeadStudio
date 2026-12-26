@@ -1,5 +1,4 @@
-// Pure board logic. A move is just a column number, so a save can be replayed
-// against its source chart without storing a second copy of the picture.
+// Save the seed and column history to replay a board.
 export const LANES=4, SLOTS=3
 const EMPTY=255
 
@@ -35,8 +34,7 @@ function geometry(w,h){
  return {adjacent}
 }
 
-// Grow a connected patch before moving to a different exposed patch. Every
-// collected square can be reached by walking through previously empty ones.
+// Exposed seeds grow through adjacent beads of the same color.
 function collect(grid,shape,color,limit,visit){
  const queued=new Set(),seeds=[]
  for(let i=0;i<grid.length;i++){
@@ -63,9 +61,16 @@ function collect(grid,shape,color,limit,visit){
  return count
 }
 
-// Build a witness by actually clearing the chart. Split this sequence into
-// queues without changing the relative order in any column.
-export function plan(chart){
+// Deal a valid clearing sequence without reordering any column.
+// Seed zero replays the original fixed-capacity saves exactly.
+export function plan(chart,seed=chart.pattern||1){
+ let rng=seed
+ function quota(max){
+  if(!seed)return max
+  rng=(Math.imul(rng,1664525)+1013904223)>>>0
+  const low=Math.ceil(max*.55),high=Math.min(32,Math.ceil(max*1.3))
+  return low+Math.floor(rng/4294967296*(high-low+1))
+ }
  const {w,h,cells}=chart,shape=geometry(w,h),grid=cells.slice()
  const lanes=Array.from({length:LANES},()=>[])
  const capacity=Math.max(8,Math.min(32,Math.ceil(cells.length/24)))
@@ -82,19 +87,18 @@ export function plan(chart){
    const weight=c===last&&exposed.size>1?0:n
    if(weight>score){score=weight;color=c}
   }
-  const count=collect(grid,shape,color,capacity)
+  const count=collect(grid,shape,color,quota(capacity))
   if(!count)throw Error('无法生成关卡')
-  // Keep early repeated background packets together so the other queues
-  // reveal upcoming colours. Let long queues spill over later.
+  // Group early repeats before balancing the queues.
   const unused=lanes.find(l=>!l.length)
   const same=lanes.find(l=>l.at(-1)?.color===color)
   const short=lanes.reduce((a,b)=>a.length<=b.length?a:b)
   const lane=same&&(unused||same.length<short.length+2)?same:unused||short
-  lane.push({color,count,order:order++})
+  lane.push({color,count,order:order++,port:lanes.indexOf(lane)})
   remaining-=count
   last=color
  }
- return {...chart,shape,lanes}
+ return {...chart,shape,lanes,seed}
 }
 
 export function start(level){
@@ -135,8 +139,7 @@ export function replay(level,history){
  return history.reduce((state,lane)=>dispatch(level,state,lane).next,start(level))
 }
 
-// Prefer the generated solution. After a detour, prefer an immediately
-// fillable box over using another slot on a blocked colour.
+// Prefer a fillable box in the generated solution order.
 export function hint(level,state){
  if(state.waiting.length===SLOTS||state.moved===state.grid.length)return null
  const options=level.lanes.map((_,i)=>i).filter(i=>front(level,state,i))
@@ -144,8 +147,7 @@ export function hint(level,state){
  return options.find(i=>dispatch(level,state,i).next.waiting.length<=state.waiting.length)??options[0]
 }
 
-// Add one walkable lane around the picture. Each team starts directly
-// below its quarter of the board and may take shortcuts through empty cells.
+// The outer lane and vacated cells are walkable from each port.
 export function trails(level,state,taken,port=0){
  const {w,h}=level,stride=w+2,len=stride*(h+2)
  const square=i=>(1+Math.floor(i/w))*stride+i%w+1

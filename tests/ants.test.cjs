@@ -78,7 +78,8 @@ for(const {art,board,key} of charts)test(key+' can be cleared from the real char
   assert.equal(taken.length,front(level,state,lane).count)
   assert.equal(next.waiting.length,0)
   const open=state.grid.slice()
-  const {w,h}=level,port=state.history.length%4
+  const {w,h}=level,port=front(level,state,lane).port
+  assert.equal(port,lane)
   trails(level,state,taken,port).forEach((trail,k)=>{
    assert.deepEqual(trail[0],[Math.floor((port+.5)*w/4),h])
    assert.deepEqual(trail.at(-1),[taken[k]%w,Math.floor(taken[k]/w)])
@@ -105,7 +106,7 @@ for(const {art,board,key} of charts)test(key+' can be cleared from the real char
 test('blocked boxes wait, auto-fill when exposed, and undo after a loss is exact',async()=>{
  const {flatten,plan,start,dispatch,hint,replay}=await engine
  const cat=charts.find(c=>c.key==='orange-cat-nap@1/24x24')
- const l=plan(flatten(cat.art,cat.board))
+ const l=plan(flatten(cat.art,cat.board),0)
  const waiting=dispatch(l,start(l),1).next
  assert.equal(waiting.moved,0)
  assert.equal(waiting.waiting.length,1)
@@ -195,9 +196,9 @@ test('teams start below the picture, travel twice as fast and respect scheduled 
 
 test('four concurrent deliveries credit the right total only on return and reset safely',async t=>{
  const {display}=await import('../docs/ants/board.js')
- const {plan,start,dispatch,flatten,hint}=await engine
+ const {plan,start,dispatch,flatten,hint,front}=await engine
  const {art,board}=charts.find(c=>c.key==='orange-cat-nap@1/24x24')
- const level=plan({...flatten(art,board),title:art.title,colors:art.palette.map(c=>'#'+c[2])})
+ const level=plan({...flatten(art,board),title:art.title,colors:art.palette.map(c=>'#'+c[2])},0)
  const ctx=new Proxy({},{get:()=>()=>{}})
  const canvas=()=>({getContext:()=>ctx,setAttribute(){}})
  let tick
@@ -210,19 +211,20 @@ test('four concurrent deliveries credit the right total only on return and reset
  view.set(level,s)
  const send=lane=>{
   const {next,taken,deliveries}=dispatch(level,s,lane)
-  view.play(next,taken,deliveries)
+  view.play(next,taken,deliveries,front(level,s,lane))
   s=next
  }
  send(1)
  assert.equal(view.active(),0)
  send(0)
  assert.equal(view.active(),2)
- send(hint(level,s))
- send(hint(level,s))
+ send(2)
+ send(3)
  assert.equal(view.active(),4)
  tick(performance.now()+200)
  assert.deepEqual(counts,[])
  tick(performance.now()+1e6)
+ tick(performance.now()+2e6)
  assert.equal(view.active(),0)
  assert.deepEqual(counts,Array.from({length:s.moved},(_,i)=>i+1))
  const total=s.moved
@@ -259,7 +261,7 @@ test('ants stay one cell wide and lifted beads keep their board size',async t=>{
   widths.length=0
   view.set(l,s)
   assert.ok(original)
-  view.play(s,[target],[0])
+  view.play(s,[target],[0],{order:0,count:1,color:0,port:0})
   for(const ms of [trip.pickup+80,(trip.pickup+160+trip.arrival)/2,trip.arrival]){
    carried=null
    tick(ms)
@@ -267,5 +269,46 @@ test('ants stay one cell wide and lifted beads keep their board size',async t=>{
   }
   assert.ok(widths.length>=16)
   for(const width of widths)assert.ok(Math.abs(width-760/w)<.001)
+ }
+})
+
+test('each new deal varies its counts but has reproducible lanes and a complete solution',async()=>{
+ const {plan,start,dispatch,flatten,hint,front}=await engine
+ for(const {art,board} of charts){
+  const chart=flatten(art,board)
+  const first=plan(chart,123)
+  assert.deepEqual(first.lanes,plan(chart,123).lanes)
+  assert.notDeepEqual(first.lanes,plan(chart,456).lanes)
+  for(const seed of [123,456,0xffffffff]){
+   const level=plan(chart,seed),boxes=level.lanes.flat()
+   assert.ok(new Set(boxes.map(b=>b.count)).size>2)
+   assert.equal(boxes.reduce((n,b)=>n+b.count,0),chart.cells.length)
+   let s=start(level)
+   while(s.moved<chart.cells.length){
+    const lane=hint(level,s),b=front(level,s,lane)
+    assert.equal(b.port,lane)
+    assert.ok(b.count>0&&b.count<=32)
+    s=dispatch(level,s,lane).next
+    assert.equal(s.waiting.length,0)
+   }
+  }
+ }
+})
+
+test('worker limits cap simultaneous trips, including the return and deposit',async()=>{
+ const {plan,start,dispatch,flatten}=await engine
+ const {schedule}=await import('../docs/ants/board.js')
+ const {art,board}=charts.find(c=>c.key==='orange-cat-nap@1/24x24')
+ const l=plan(flatten(art,board),0),s=start(l)
+ const {taken}=dispatch(l,s,0)
+ for(const workers of [1,2,5,12,32]){
+  const trips=schedule(l,s.grid,taken,0,100,new Float64Array(l.cells.length),workers)
+  const events=trips.flatMap(t=>[[t.lead??(t.pickup-t.travel),1],[t.arrival+115,-1]])
+  let active=0
+  for(const [,change] of events.sort(([x,i],[y,j])=>Math.abs(x-y)<.001?i-j:x-y)){
+   active+=change
+   assert.ok(active<=workers&&active>=0)
+  }
+  assert.equal(active,0)
  }
 })

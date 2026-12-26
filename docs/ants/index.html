@@ -6,9 +6,9 @@
 <meta name="theme-color" content="#91dafa">
 <title>蚂蚁搬豆 · 拼豆工坊</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Crect width='20' height='20' fill='%2345281d' rx='5'/%3E%3Crect x='2' y='2' width='16' height='16' fill='%23ffa32b' rx='3'/%3E%3Cpath stroke='%23ffdc65' stroke-width='3' d='M4 5h12'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="game.css?v=3">
+<link rel="stylesheet" href="game.css?v=5">
 <script src="../程序/art-store.js?v=2"></script>
-<script type="module" src="game.js?v=4"></script>
+<script type="module" src="game.js?v=5"></script>
 </head>
 <body>
 <canvas id="scene" aria-hidden="true"></canvas>
@@ -21,7 +21,6 @@
  <symbol id="quiet" viewBox="0 0 24 24"><path fill="currentColor" d="M3 9h4l5-5v16l-5-5H3Z"/><path d="m16 9 6 6m-6 0 6-6"/></symbol>
  <symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></symbol>
  <symbol id="cube" viewBox="0 0 24 24"><path fill="#ffb339" d="m12 1 10 5v12l-10 5-10-5V6Z"/><path fill="#ffdc69" d="M2 6l10 5 10-5-10-5Z"/><path d="M12 11v12l10-5V6Z" fill="#f3872c"/></symbol>
- <symbol id="shelf" viewBox="0 0 24 24"><path d="M3 5h18l1 6-2 1v8H4v-8l-2-1ZM4 12h16m-10 3h4"/></symbol>
  <symbol id="beads" viewBox="0 0 24 24"><g stroke-width="3.8"><circle cx="6" cy="6" r="3.5" stroke="#249280"/><circle cx="18" cy="6" r="3.5" stroke="#f5a04d"/><circle cx="6" cy="18" r="3.5" stroke="#61c8aa"/><circle cx="18" cy="18" r="3.5" stroke="#235660"/></g></symbol>
 </svg>
 <div class="shell">
@@ -30,6 +29,7 @@
   <nav>
    <a id="studio" href="../" class="btn"><svg><use href="#beads"/></svg>拼豆工坊<svg class="arrow" viewBox="0 0 24 24"><path d="M5 19 19 5M7 5h12v12"/></svg></a>
    <button class="btn round" id="sound" aria-label="音效" aria-pressed="true" title="音效"><svg><use id="speaker" href="#loud"/></svg></button>
+   <button class="btn round" id="settings" aria-label="蚂蚁设置" title="蚂蚁设置" disabled><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5" stroke-width="3"/><circle cx="12" cy="12" r="2.4"/><path stroke-width="3.5" d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button>
    <button class="btn round" id="rules" aria-label="玩法说明" title="玩法说明">?</button>
   </nav>
  </header>
@@ -47,14 +47,11 @@
     </div>
     <div class="meter"><svg><use href="#cube"/></svg><progress id="progress" value="0" max="576" aria-label="已搬运"></progress><span><b id="moved">0</b> / <span id="total">576</span></span></div>
    </div>
-   <div class="depot">
-    <div class="label"><svg><use href="#shelf"/></svg>中转槽<small id="space">0 / 3</small></div>
-    <div id="waiting" class="row"></div>
-   </div>
    <div class="supply">
     <div class="label">选择搬运盒<span class="rule"></span><small id="amount"></small></div>
     <div id="boxes" class="row"></div>
-    <div id="later" class="row" aria-label="下一排预告"></div>
+    <div id="later" class="row" aria-label="第二排"></div>
+    <div id="third" class="row" aria-label="第三排"></div>
    </div>
    <div id="tip" role="status" aria-live="polite"></div>
    <div class="actions">
@@ -70,9 +67,14 @@
 <dialog id="dialog" class="panel" aria-labelledby="heading">
  <button id="closeDialog" class="btn round" aria-label="关闭"><svg><use href="#close"/></svg></button>
  <h2 id="heading"></h2>
+ <form id="tuning" hidden>
+  <div id="sliders"></div>
+  <p class="fine">保存后速度和大小立即生效，数量从下次派队起生效。色块保持原尺寸。</p>
+  <div class="actions"><button type="button" class="btn" id="defaults">恢复默认</button><button class="btn gold">保存设置</button></div>
+ </form>
  <section id="help" hidden>
-  <p><b>① 最多四队同时搬</b>点第一排的彩盒就能派出一队，接着点还能再派队。蚂蚁从画下方出发，沿边缘和空格找到同色豆子，举起豆子搬回洞口。</p>
-  <p><b>② 看洞口和中转槽</b>洞口显示这队还要搬回的颗数。盒子没装满会占一个中转槽，等同色豆子露出来就会自动接着搬。三个槽都占满时，需要撤回或重来。</p>
+  <p><b>① 最多四队同时搬</b>点第一排的彩盒，第几列就从第几个洞口出发。下面两排会向上补位。蚂蚁从画下方出发，沿边缘和空格找到同色豆子，举起豆子搬回洞口。</p>
+  <p><b>② 看洞口的数字</b>「搬 8」表示这盒还要送回 8 颗，「缺 3」表示还差 3 颗。先搬别的颜色，露出需要的豆子后，这队会自动继续。三盒都缺豆时，需要撤回或重来。</p>
   <p><b>③ 搬空画板</b>点「跳过动画」可以立即收完已派出的豆子。把整幅画搬完就能通关。点「拼豆工坊」可以去拼同一幅画，两边各自保存进度。</p>
   <p><b>按长边选难度</b>入门 16 格以内，休闲 17–24 格，进阶 25–32 格，挑战 33–48 格。</p>
   <small>键盘 1–4 选择搬运盒，H 提示，Z 撤回。</small>
