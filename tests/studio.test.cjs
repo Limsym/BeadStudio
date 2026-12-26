@@ -6985,16 +6985,67 @@ test('whale stripes respect a partial column, skips, viewport edges and manual b
  run('tool=1')
  assert.equal(run('smallWhaleGuide()'),false)
 })
-for(const width of [16,32])test(width+'-cell whale numbers match the colour list, preview and printable key without renumbering the shared palette',()=>{
+test('fresh 48-cell halo swatches start on their named arc, while eyedropper and partial strokes stay local',()=>{
+ const run=studio(1,true)
+ run('a=>{loading=false;pixel=true;ui=updateWorkbench;openGuided(a,a.boards.find(b=>b.w===48));paint()}')(chartOnly(abyssalFile))
+ for(const step of [9,10,11,12]){
+  run('$("colors").children['+step+'].click();paint()')
+  assert.ok(run('inRun(focus,recipe['+step+'].starts[0])'))
+ }
+ run('chooseColor(recipe[9].color,1061);paint()')
+ assert.equal(run('focus.join()'),'1061,1349')
+ run('m[1061]=1;completeStroke([1061],"已拼");paint()')
+ assert.equal(run('focus.join()'),'1109,1349')
+ run('locate();paint();previousSpot();paint()')
+ assert.equal(run('focus.join()'),'1109,1349')
+})
+test('48-cell whale traces each inner arc clockwise, returns outside and lights four stars before the ground',()=>{
+ const run=studio(1,true)
+ run('a=>{loading=false;pixel=true;ui=updateWorkbench;openGuided(a,a.boards.find(b=>b.w===48));paint()}')(chartOnly(abyssalFile))
+ assert.ok(run('z===1&&focus.join()==="920,1400"'))
+ const result=run(`(()=>{
+  let strokes=0,turns=0,prior=null,largest=0
+  const order=[],arcs=[]
+  while(filled[1]<total&&strokes++<total){
+   if(!focus||z!==1)throw Error('Missing guide')
+   const code=P[sel][0],[i,j]=focus
+   const x=(i%w+j%w)/2-23.5,y=(Math.floor(i/w)+Math.floor(j/w))/2-23.5
+   const inner=Math.hypot(x,y)<18,angle=Math.atan2(y,x)
+   if(code!==prior?.code)order.push(code)
+   if(['S','Q','M','G'].includes(code)){
+    if(prior.code===code){
+     largest=Math.max(largest,Math.hypot(x-prior.x,y-prior.y))
+     if(inner!==prior.inner){
+      if(inner||x>=0)throw Error('Turned away from the head')
+      turns++
+     }else if(inner?angle<prior.angle:angle>prior.angle)throw Error('Changed direction mid-arc')
+    }else arcs.push(filled[1])
+   }
+   prior={code,x,y,inner,angle}
+   const next=tour.only?null:tour.next.join(),n=filled[1]+runCount(focus)
+   placeTarget();paint()
+   if(filled[1]!==n||next&&next!==focus?.join())throw Error('Preview drift')
+  }
+  return {order:order.join(),arcs:arcs.join(),turns,largest,strokes,done:boardComplete()&&valid(snapshot())}
+ })()`)
+ assert.equal(result.order,'07,T,U,X,J,01,Z,02,03,S,Q,M,G,05,C')
+ assert.equal(result.arcs,'903,1070,1189,1379')
+ assert.equal(result.turns,3)
+ assert.ok(result.done&&result.largest<17&&result.strokes<=580)
+})
+
+for(const width of [16,32,48])test(width+'-cell whale numbers match the colour list, preview and printable key without renumbering the shared palette',()=>{
  const run=studio(),art=chartOnly(abyssalFile),palette=structuredClone(art.palette)
  const board=art.boards.find(b=>b.w===width)
  run('(a,key)=>{loading=false;pixel=true;ui=updateWorkbench;selectWork(a,key);locate();paint()}')(art,width+'x'+width)
- assert.equal(run('$("colors").children.map(b=>b.children[1].textContent).join()'),width===16?'01,02,03,04,05,06,07,08,09,10':'01,02,03,04,05,06,07,08,09,10,11,12')
- assert.ok(run('$("hint").textContent.startsWith("01 深靛")&&$("colors").firstChild.title.includes("色号 06")'))
+ assert.equal(run('$("colors").children.map(b=>b.children[1].textContent).join()'),Array.from({length:board.route.length},(_,i)=>String(i+1).padStart(2,'0')).join())
+ const first=width===48?'钴蓝':'深靛'
+ assert.ok(run('$("hint").textContent').startsWith('01 '+first))
+ assert.ok(run('$("colors").firstChild.title').includes('色号 '+board.route[0][0]))
  assert.equal(run('$("all").textContent'),'整幅步骤图')
  run('$("colors").children[2].click();paint()')
- assert.match(run('$("focusLayer").title'),/推荐还差第 1 步 01 深靛/)
- assert.match(run('$("lesson").textContent'),/点色卡 01 深靛/)
+ assert.match(run('$("focusLayer").title'),new RegExp('推荐还差第 1 步 01 '+first))
+ assert.match(run('$("lesson").textContent'),new RegExp('点色卡 01 '+first))
  run('$("colors").children[0].click();paint()')
  const labels=run(`(()=>{
   const create=document.createElement,labels=[]
@@ -7018,7 +7069,7 @@ for(const width of [16,32])test(width+'-cell whale numbers match the colour list
  for(const [i,other] of art.boards.entries()){
   if(other===board)continue
   run('load('+i+');paint()')
-  if([16,32].includes(other.w)){
+  if([16,32,48].includes(other.w)){
    assert.ok(run('smallWhaleGuide()&&Object.keys(stepNumbers).length===colorCount'))
    continue
   }
@@ -7118,7 +7169,7 @@ test('Abyssal Light explains each size on its own and keeps the small whale free
    else assert.match(board.route.find(r=>r[0]==='05')[1],/四角星心/)
   }
   if(board.w===48||board.w===64){
-   assert.equal(board.route.find(r=>r[0]==='02')[1],'接起双尾与环光')
+   assert.equal(board.route.find(r=>r[0]==='02')[1],board.w===48?'从左下弧线接到尾鳍':'接起双尾与环光')
    assert.equal(board.route.find(r=>r[0]==='J')[1],'勾出眼睛与暗影')
   }
   run('selectWork('+JSON.stringify(work)+','+JSON.stringify(board.w+'x'+board.h)+')')
@@ -7164,19 +7215,19 @@ test('Abyssal Light labels hand-picked colours separately and returns to the unf
  assert.match(state.start,/开始拼/)
  run('$("start").click();paint()')
  state=run('({mode,title:$("title").textContent,sel:P[sel][0],step:$("place").textContent,focus:focus&&runPosition(focus,true),number:$("number").textContent})')
- assert.equal(state.mode,3);assert.equal(state.title,'点亮四角星心');assert.equal(state.sel,'05');assert.equal(state.step,'拼 1 颗')
+ assert.equal(state.mode,3);assert.equal(state.title,'沿鲸首勾出下颌');assert.equal(state.sel,'07');assert.equal(state.step,'拼 11 颗')
  assert.equal(state.number,'推荐拼法 · 第 1 / 15 步')
  run('$("place").click();paint()')
  state=run('({filled:filled[1],title:$("title").textContent,focus:focus&&runPosition(focus,true),place:$("place").textContent})')
- assert.equal(state.filled,1);assert.equal(state.title,'点亮四角星心');assert.equal(state.place,'拼 1 颗')
+ assert.equal(state.filled,11);assert.equal(state.title,'沿鲸首勾出下颌');assert.equal(state.place,'拼 8 颗')
  run(`(()=>{const sw=code=>[...$('colors').children].find(b=>+b.dataset.color===P.findIndex(p=>p[0]===code));sw('02').click();paint();return 1})()`)
  state=run(`(()=>{const sw=code=>[...$('colors').children].find(b=>+b.dataset.color===P.findIndex(p=>p[0]===code));return {
   sel:P[sel][0],title:$("title").textContent,focus:focus&&runPosition(focus,true),place:$("place").textContent,
-  number:$("number").textContent,lesson:$("lesson").textContent,next:sw('05').dataset.upcoming,nextText:sw('05').lastChild.textContent}})()`)
- assert.equal(state.sel,'02');assert.equal(state.title,'接起双尾与环光');assert.ok(state.focus);assert.match(state.place,/拼 \d+ 颗/)
- assert.equal(state.number,'手选第 3 / 15 步 · 推荐还差第 1 步')
- assert.match(state.lesson,/点色卡 05 霜白可回到推荐第 1 步。/)
- assert.equal(state.next,'1');assert.equal(state.nextText,'推荐 · 3 颗')
+  number:$("number").textContent,lesson:$("lesson").textContent,next:sw('07').dataset.upcoming,nextText:sw('07').lastChild.textContent}})()`)
+ assert.equal(state.sel,'02');assert.equal(state.title,'从左下弧线接到尾鳍');assert.ok(state.focus);assert.match(state.place,/拼 \d+ 颗/)
+ assert.equal(state.number,'手选第 8 / 15 步 · 推荐还差第 1 步')
+ assert.match(state.lesson,/点色卡 01 钴蓝可回到推荐第 1 步。/)
+ assert.equal(state.next,'1');assert.equal(state.nextText,'推荐 · 49 颗')
  run(`$('size').onchange({target:{value:String(work.boards.findIndex(b=>b.w===16))}});paint()`)
  assert.ok(run('key==="16x16"&&mode===1&&z===1&&filled[1]===5'))
  run('switchTo(3);paint()')

@@ -557,6 +557,23 @@ test('the size-search release lists all unread designs once without displacing t
  assert.deepEqual(nodes.releaseList.children,articles)
 })
 
+test('the halo badge opens from updates alongside editions without a painting button',()=>{
+ const articles=articleTree('2026122703').slice(0,2),local=storage()
+ local.setItem(key,'2026122701')
+ const {context,nodes,document}=launch({articles,local,ready:false})
+ const opened=[]
+ context.sizeID=b=>b.w+'x'+b.h
+ context.studyButton=(button,art,board)=>button.onclick=()=>opened.push(board.w)
+ context.catalog.set('deepseek-abyssal-light@1',{title:'蓝鲸',boards:[{w:16,h:16},{w:48,h:48}]})
+ context.catalog.set('christmas-fireplace-cat@1',{title:'炉火与猫',boards:[{w:80,h:100}]})
+ context.ready=true;context.ART={};document.other=false;document.fire('close')
+ nodes.openUpdates.onclick()
+ const [whale,cat]=nodes.releaseList.querySelectorAll('button[data-edition]')
+ assert.ok(!whale.hidden&&!cat.hidden&&!cat.more)
+ whale.onclick();cat.onclick()
+ assert.deepEqual(opened,[48,80])
+})
+
 test('a new edition opens that exact chart and its painting without counting another work',async()=>{
  const articles=articleTree('2026122039'),local=storage()
  local.setItem(key,'2026122038')

@@ -134,9 +134,11 @@
    const refresh=()=>{
     const art=catalog.get(start.dataset.edition)
     const board=art?.boards.find(b=>sizeID(b)===start.dataset.size)
-    start.hidden=print.hidden=!board
+    start.hidden=!board
+    if(print)print.hidden=!board
     if(!board)return
     studyButton(start,art,board,dialog)
+    if(!print)return
     print.setAttribute('aria-label','查看《'+art.title+'》原画')
     print.onclick=()=>viewPrint(art)
    }

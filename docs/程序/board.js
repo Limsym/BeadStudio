@@ -754,7 +754,10 @@ function chooseColor(c,anchor){
  if(anchor==null)syncPendingTarget()
  const point=anchor??palettePoint()
  sel=c;tool=0;guide=true
- suggestTarget(point)
+ // When the whole badge is visible, an untouched halo colour should
+ // start on the arc its lesson names. Picking a cell still follows it.
+ const arcStart=anchor==null&&z===1&&w===48&&smallWhaleGuide()&&haloBand(P[c][0])&&counts[st][c]===nums[st][c]
+ suggestTarget(point,null,arcStart)
  rememberColorPoint(point)
  ui();rememberView()
  if(!focus&&z>1)boardNote(chartCode(c)+' 在画面外，点「定位下一处」')
