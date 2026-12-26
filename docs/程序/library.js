@@ -160,9 +160,11 @@ function sizeUsage(art,board,saved){
  const started=full.placed>0||shown>0
  const state=!started?'未开始':trim&&!correct&&!shown?'叠画有进度':correct>=meta.total?'已完成':progressText(correct,meta.total)
  const mode=id==='miku-seaside@1'?(trim?'精简':'叠画'):''
- return {total:meta.total,colors:meta.colors,trim,mode,any:full.placed,shown,correct,started,state}
+ return {rounds:saved?.rounds,total:meta.total,colors:meta.colors,trim,mode,any:full.placed,shown,correct,started,state}
 }
 function usageStateText(u){
+ if(u.rounds&&!u.rounds.credited)return '第 '+fmt(u.rounds.count+1)+' 轮 · '+progressText(u.correct,u.total)
+ if(u.state==='已完成'&&u.rounds?.count>1)return '已完成 '+fmt(u.rounds.count)+' 次'
  return !u.started?'未开始':u.state==='已完成'||u.state==='叠画有进度'?u.state:'已拼 '+u.state
 }
 function sizeAction(u){

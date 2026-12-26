@@ -92,3 +92,12 @@
 }
 @keyframes unveil{from{opacity:.55}}
 @keyframes twinkle{from{transform:scale(0)}60%{transform:scale(1.25)}}
+
+#viewer.finished .viewActions{flex-wrap:wrap}
+#roundInfo{margin-top:6px;color:var(--green);gap:4px;flex-wrap:wrap}
+#undoRound{padding:3px 6px;color:inherit;background:var(--soft);font-size:12px}
+.expanded #roundInfo{display:none}
+@media(max-width:815px){
+ .painting #kit #roundInfo{display:flex;grid-column:1/-1;grid-row:4;margin:0;font-size:12px}
+ .painting.expanded #kit #roundInfo{display:none}
+}

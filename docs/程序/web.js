@@ -68,6 +68,9 @@ function blockWebSave(reason){
 // A camera change is not a drawing conflict. On a write from another tab,
 // keep its other boards and this tab's live view. Never combine two different
 // sets of marks for the current board or drop outstanding local changes.
+function sameProgress(a,b){
+ return sameMarks(a,b)&&JSON.stringify(a?.rounds)===JSON.stringify(b?.rounds)
+}
 function sameMarks(a,b){
  if(a&&b)return a.placed===b.placed&&JSON.stringify(a.offColor)===JSON.stringify(b.offColor)
  return !a&&!b||!decode((a||b).placed).some(Boolean)
@@ -84,8 +87,8 @@ function reconcileWeb(text){
    for(const [size,mine] of Object.entries(entry.boards)){
     const old=previous.works[id]?.boards[size],theirs=remote.works[id]?.boards[size]
     const live=id===workID&&size===key
-    if(!live&&sameMarks(mine,old))continue
-    if(!sameMarks(theirs,old)&&!sameMarks(theirs,mine))return false
+    if(!live&&sameProgress(mine,old))continue
+    if(!sameProgress(theirs,old)&&!sameProgress(theirs,mine))return false
     const next=remote.works[id]??={current:size,boards:{}}
     next.boards[size]=mine
     if(live)next.current=size

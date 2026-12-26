@@ -36,7 +36,7 @@ function save(viewOnly=false){
  book.active=workID;book.works[workID]={current:key,boards:snapshots}
  if(loading)return
  if(online){
-  const changed=!viewOnly&&!sameMarks(previousBoard,snapshots[key])
+  const changed=!viewOnly&&!sameProgress(previousBoard,snapshots[key])
   saveWeb(changed);return
  }
  if(!handle)return

@@ -2752,6 +2752,56 @@ function completionStudio(){
  return run
 }
 
+test('play again keeps one completed board across reloads and credits each round just once',()=>{
+ const run=completionStudio()
+ run('a=>{ui=updateWorkbench;openGuided(a,a.boards.find(b=>b.w===16));paint()}')(chartOnly(abyssalFile))
+ run('const whale=ART;playAgain();bulk(true);finishNow()')
+ assert.ok(run('rounds.count===1&&boardComplete()&&!$("playAgain").hidden&&$("reviewHere").textContent==="再拼一次"'))
+ run('const done=snapshot();$("playAgain").click();paint()')
+ assert.ok(run('!$("viewer").open&&!placedCount()&&mode===3&&focus.join()==="80,144"&&!$("undoRound").hidden&&valid(snapshot())'))
+ run('book=decodeBook(encodeBook());selectWork(whale);paint();$("undoRound").click();paint()')
+ assert.ok(run('boardComplete()&&rounds.count===1&&pack()===done.placed&&!finishTimer'))
+ run('$("reviewHere").click();paint();placeTarget();paint();showSaveOptions()')
+ assert.ok(run('placedCount()===5&&!$("lastRound").hidden&&$("undoRound").hidden'))
+ run('selectWork(whale,"32x32");paint()')
+ assert.ok(run('!rounds&&!placedCount()'))
+ run('book=decodeBook(encodeBook());selectWork(whale,"16x16");paint()')
+ assert.ok(run('placedCount()===5&&rounds.count===1&&rounds.previous.placed===done.placed&&valid(snapshot())'))
+ run('bulk(true);rewind(historyBack,forward);rewind(forward,historyBack);paint()')
+ assert.ok(run('boardComplete()&&rounds.count===2&&usageStateText(sizeUsage(ART,ART.boards.find(b=>b.w===16),snapshot()))==="已完成 2 次"'))
+ run('playAgain();paint();const again=snapshot()')
+ assert.ok(run('valid(again)&&again.rounds.count===2&&!again.rounds.previous.rounds&&again.rounds.previous.placed===done.placed'))
+ assert.ok(run('!valid({...again,rounds:{...rounds,previous:again}})&&!valid({...again,rounds:{...rounds,count:-1}})'))
+})
+
+test('play again restores a legacy layered finish including hidden marks and respects conflicts',()=>{
+ const run=completionStudio()
+ run(`
+  ui=updateWorkbench
+  for(let i=N;i>=1;i--){stage(i,true);bulk(true)}
+  const legacy=snapshot();delete legacy.rounds
+  load(0,legacy);changeProjection();paint()
+  const oldBits=pack()
+  webBlocked=fileBlocked=true
+  playAgain()
+ `)
+ assert.ok(run('boardComplete()&&rounds.count===1&&coveredMarks&&pack()===oldBits'))
+ run('webBlocked=fileBlocked=false;playAgain();paint()')
+ assert.ok(run('!!coveredMarks&&st===1&&!beadCount(snapshot())&&focus&&valid(snapshot())&&rounds.previous.placed===oldBits'))
+ run(`
+  placeTarget();paint()
+  let allow=false
+  const confirm=()=>allow
+  const partial=snapshot()
+  const plan=restorePlan(JSON.parse(JSON.stringify(partial)))
+  dialog(false);$("lastRound").click()
+ `)
+ assert.ok(run('plan.entry.boards[key].rounds.previous.placed===oldBits&&placedCount()>0&&!boardComplete()'))
+ run('allow=true;$("lastRound").click();paint()')
+ assert.ok(run('boardComplete()&&!!coveredMarks&&pack()===oldBits&&rounds.count===1&&!finishTimer'))
+ assert.ok(run('recovery.get(workID).boards[key].placed===partial.placed'))
+})
+
 test('only the final correct stroke celebrates, with no replay on restore, undo or redo',()=>{
  const run=completionStudio()
  run('a=>selectWork(a)')(mint)
