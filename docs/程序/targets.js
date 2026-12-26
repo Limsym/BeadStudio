@@ -198,11 +198,66 @@ function compactRuns(rows){
  return runs.sort((a,b)=>a[0]-b[0])
 }
 
+// Case 001. The small whale has vertical colour bands, a wide sky and
+// floor, and narrow margins alongside the head and tail. These boundaries
+// belong to this drawing only.
+function smallWhaleGuide(){
+ return tool===0&&workID==='deepseek-abyssal-light@1'&&key==='32x32'&&!!stepNumbers
+}
+function whaleRuns(left,top,right,bottom,skip){
+ const background=P[sel][0]==='C',runs=[]
+ const open=i=>d[i]===sel&&!m[i]&&!skip?.[i]
+ // Below the tail, the outer edge spans rows 10–28. If the player has
+ // traced it first, keep three edge columns and sweep the interior in rows.
+ let rightBand=29
+ if(background)for(let y=9;y<28;y++){
+  if(open(y*w+w-1)){rightBand=24;break}
+ }
+ function axis(x,y){
+  if(!background)return w
+  return y>=8&&y<28&&(x<2||x>=rightBand)?w:1
+ }
+ for(let y=top;y<bottom;y++)for(let x=left;x<right;x++){
+  const i=y*w+x
+  if(!open(i))continue
+  const step=axis(x,y),dx=step===1?1:0,dy=1-dx
+  if(x-dx>=left&&y-dy>=top&&axis(x-dx,y-dy)===step&&open(i-step))continue
+  let j=i
+  for(let u=x+dx,v=y+dy;u<right&&v<bottom&&axis(u,v)===step&&open(j+step);u+=dx,v+=dy)j+=step
+  runs.push([i,j])
+ }
+ return runs
+}
+function whaleNext(runs,from){
+ const [a,b]=from
+ if(P[sel][0]==='C'){
+  // Edge distance makes every fragment below a long row equally close.
+  // Follow aligned rows across the open background before changing sides.
+  const x=a%w+b%w,y=Math.floor(a/w)+Math.floor(b/w)
+  let best=null,distance=Infinity
+  for(const run of runs){
+   const [i,j]=run
+   const gap=Math.hypot(i%w+j%w-x,Math.floor(i/w)+Math.floor(j/w)-y)
+   if(gap<distance){best=run;distance=gap}
+  }
+  return best
+ }
+ // At a fork in the tail, two short runs can both touch the last column.
+ // Finish the longer parallel stroke before the isolated tip.
+ if(verticalRun(from)){
+  const adjacent=runs.filter(([i,j])=>Math.abs(i%w-a%w)===1&&
+   Math.floor(i/w)>=Math.floor(a/w)&&Math.floor(j/w)<=Math.floor(b/w))
+  if(adjacent.length>1)return adjacent.reduce((p,q)=>runCount(p)>=runCount(q)?p:q)
+ }
+ return nearestRun(runs,from)
+}
+
 // On the starter's small field reserve long strokes first so
 // approaching a ponytail from the side won't slice it into short rows.
 // Rebuild from real gaps after freehand edits, viewport changes or N skips.
 function strokeRuns(left,top,right,bottom,skip){
  if(!guidedAxes())return runsIn(left,top,right,bottom,skip)
+ if(smallWhaleGuide())return whaleRuns(left,top,right,bottom,skip)
  if(!mintBoard())return compactRuns(runsIn(left,top,right,bottom,skip))
  const open=d.map((c,i)=>c===sel&&!m[i]&&!skip?.[i]&&i%w>=left&&i%w<right&&
   Math.floor(i/w)>=top&&Math.floor(i/w)<bottom)
@@ -371,6 +426,12 @@ function nearbyRun(anchor,unfinished,opening=false){
   if(rest.length)return fitTarget(nearestRun(rest,from),scale,from)
  }
  const visible=strokeRuns(...visibleGrid())
+ // A freehand start in another column signals where to continue. Avoid
+ // pulling the frame sideways when the rest of that column is in reach.
+ if(smallWhaleGuide()&&!opening&&anchor!=null&&m[anchor]){
+  const column=visible.filter(r=>verticalRun(r)&&(r[0]===anchor+w||r[1]===anchor-w))
+  if(column.length)return fitTarget(nearestRun(column,from),scale,from)
+ }
  const first=opening&&openingRun(visible)
  return fitTarget(first||nearestRun(visible,from),scale,from)
 }
@@ -488,6 +549,7 @@ function mintPart(i){
 }
 function afterFrame(from,seen){
  let runs=strokeRuns(0,0,w,h,seen)
+ if(smallWhaleGuide())return whaleNext(runs,containsRun(splitFrame,from)?splitFrame:from)
  if(tool===0&&seasideBoard()){
   const part=seasidePart(from[0])
   if(part){
