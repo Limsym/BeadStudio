@@ -198,9 +198,9 @@ function compactRuns(rows){
  return runs.sort((a,b)=>a[0]-b[0])
 }
 
-// Case 001. Only the two numbered badges have hand-drawn stroke boundaries.
+// Case 001. Only the numbered badges have hand-drawn stroke boundaries.
 function smallWhaleGuide(){
- return tool===0&&workID==='deepseek-abyssal-light@1'&&!!stepNumbers&&(key==='16x16'||key==='32x32')
+ return tool===0&&workID==='deepseek-abyssal-light@1'&&!!stepNumbers&&(key==='16x16'||key==='32x32'||key==='48x48')
 }
 const whale16Eye=8*16+7
 function whale16Axis(code,x,y){
@@ -216,6 +216,44 @@ function whale16Region(i){
  if(x>=12||y===13&&x>=8)return 'right'
  return x<8?'belly':'centre'
 }
+// The 48-cell halo has a break by the flukes and a wider opening
+// at the whale's head. Traverse the inner arc from the head, then
+// return along the outer arc. The solid outer rim has just one lap.
+function haloBand(code){
+ return ['S','Q','M','G'].includes(code)
+}
+function haloPosition([i,j]){
+ const x=(i%w+j%w-w+1)/2,y=(Math.floor(i/w)+Math.floor(j/w)-w+1)/2
+ const inner=x*x+y*y<18*18
+ const turn=(Math.atan2(y,x)+Math.PI)/(2*Math.PI)
+ return inner?turn:2-turn
+}
+function haloNext(runs,from){
+ const start=haloPosition(from)
+ let best=null,distance=Infinity
+ for(const run of runs){
+  const delta=(haloPosition(run)-start+2)%2
+  if(delta<distance){best=run;distance=delta}
+ }
+ return best
+}
+function badge48Next(runs,from){
+ const code=P[sel][0]
+ if(haloBand(code)||code==='C')return haloNext(runs,from)
+ // The bright arcs share beads with the whale and stars. Finish each
+ // motif before jumping to the next one of the same material.
+ if(runs.length&&['Z','02','03'].includes(code)){
+  const part=([i])=>{
+   const x=i%w,y=Math.floor(i/w)
+   if(code==='Z')return x<21?0:x>=36||y>=35?2:1
+   if(code==='03')return x<10?2:x>=42||y<=11?0:1
+   return x<10&&y<25?1:x<25?0:2
+  }
+  const group=Math.min(...runs.map(part))
+  runs=runs.filter(r=>part(r)===group)
+ }
+ return nearestRun(runs,from)
+}
 function whaleRuns(left,top,right,bottom,skip){
  const code=P[sel][0],background=code==='C',runs=[]
  const open=i=>d[i]===sel&&!m[i]&&!skip?.[i]
@@ -226,6 +264,10 @@ function whaleRuns(left,top,right,bottom,skip){
   if(open(y*w+w-1)){rightBand=24;break}
  }
  function axis(x,y){
+  if(w===48){
+   if(code==='07')return x<11?w:1
+   return Math.abs(x-23.5)>Math.abs(y-23.5)?w:1
+  }
   if(w===16)return whale16Axis(code,x,y)
   if(!background)return w
   return y>=8&&y<28&&(x<2||x>=rightBand)?w:1
@@ -242,6 +284,7 @@ function whaleRuns(left,top,right,bottom,skip){
  return runs
 }
 function whaleNext(runs,from){
+ if(w===48)return badge48Next(runs,from)
  const [a,b]=from
  if(P[sel][0]==='C'){
   if(w===16){
@@ -277,7 +320,7 @@ function whaleNext(runs,from){
 // Rebuild from real gaps after freehand edits, viewport changes or N skips.
 function strokeRuns(left,top,right,bottom,skip){
  if(!guidedAxes())return runsIn(left,top,right,bottom,skip)
- if(smallWhaleGuide())return whaleRuns(left,top,right,bottom,skip)
+ if(smallWhaleGuide()&&(w!==48||haloBand(P[sel][0])||['07','C'].includes(P[sel][0])))return whaleRuns(left,top,right,bottom,skip)
  if(!mintBoard())return compactRuns(runsIn(left,top,right,bottom,skip))
  const open=d.map((c,i)=>c===sel&&!m[i]&&!skip?.[i]&&i%w>=left&&i%w<right&&
   Math.floor(i/w)>=top&&Math.floor(i/w)<bottom)
@@ -627,6 +670,10 @@ function nextTarget(){
   tour.arrow=arrowFor(adjacent&&dy?Math.sign(dx):dx,dy)
   if(rest)tour.reason='接完这一段'
   else if(tool===2)tour.reason='最近一块'
+  else if(w===48&&smallWhaleGuide()&&haloBand(P[sel][0])){
+   const inner=haloPosition(focus)<1,nextInner=haloPosition(tour.next)<1
+   tour.reason=P[sel][0]==='G'?'逆时针合环':inner&&!nextInner?'折回外弧':nextInner?'顺时针沿内弧':'逆时针沿外弧'
+  }
   else if(w===16&&smallWhaleGuide()&&P[sel][0]==='C'&&!tour.wrap){
    const next=tour.next[0]
    tour.reason=next===whale16Eye?'点睛':whale16Region(i)===whale16Region(next)?'接着铺底':'下一片底色'
