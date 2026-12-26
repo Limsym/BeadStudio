@@ -41,7 +41,11 @@ const completionLines=new Map([
  ['deepseek-abyssal-light/16x16','小小一片深蓝，你在里面藏下了一整头鲸。'],
  ['strawberry-heartbeat','你拼的小松饼有多甜？看，两边都冒出了爱心。'],
  ['berry-wreath','一颗蓝莓，一瓣草莓，你把花环绕回了起点。'],
- ['berry-pancake-tower','你把这滴莓酱留住了，正好从塔顶淌到盘边的草莓。']
+ ['berry-pancake-tower','你把这滴莓酱留住了，正好从塔顶淌到盘边的草莓。'],
+ ["christmas-fireplace-cat","炉火照着熟睡的小猫，茶几上的热饮还冒着热气。你把一个温暖的冬夜拼完整了。"],
+ ["christmas-dinner","烤鸡金黄，餐盘围坐，你把这一桌圣诞晚餐准备好了。愿每一席都有值得分享的温暖。"],
+ ["christmas-night-reading","书页已经摊开，灯下的小猫仍在酣睡。愿这方冬夜留给你一段不必匆忙的时光。"],
+ ["christmas-eve-door","两盏灯都亮了，红门前的雪还很安静。愿你每个冬夜都有一扇温暖的门。"]
 ])
 function completionLine(id,size){
  return completionLines.get(id+'/'+size)??completionLines.get(id)??'从第一颗到最后一颗，你把心里的画面拼成了自己的作品。'

@@ -7560,3 +7560,123 @@ test('returning from a large ant level keeps the loaded preview in catalogue ord
  assert.deepEqual([...run('catalog.keys()')],pancakes.map(([,id])=>id+'@1'))
  assert.ok(run('catalog.get(workID)===ART&&workID==="berry-pancake-tower@1"'))
 })
+
+/* Approved Christmas winter art: preserve the exact final pixel map, route and keepsake. */
+const christmasRelease=[
+ {
+  "title": "平安夜的门",
+  "id": "christmas-eve-door",
+  "file": "作品/圣诞冬夜-平安夜的门.bead.json",
+  "reference": "圣诞冬夜-平安夜的门.png",
+  "gridHash": "1f28aced71e7e05ebae969ab2ad489f8b194853e7fda46fdd1dcd372a68ff5e3",
+  "w": 60,
+  "h": 80,
+  "colors": 26,
+  "count": 4800,
+  "first": 26,
+  "strokes": 1267,
+  "line": "两盏灯都亮了，红门前的雪还很安静。愿你每个冬夜都有一扇温暖的门。"
+ },
+ {
+  "title": "圣诞晚餐",
+  "id": "christmas-dinner",
+  "file": "作品/圣诞冬夜-圣诞晚餐.bead.json",
+  "reference": "圣诞冬夜-圣诞晚餐.png",
+  "gridHash": "36b406e8f13c29e19bb6e3aa6eaebe8577cca1f1848e7d47f764accf79596446",
+  "w": 96,
+  "h": 72,
+  "colors": 32,
+  "count": 6912,
+  "first": 7,
+  "strokes": 2559,
+  "line": "烤鸡金黄，餐盘围坐，你把这一桌圣诞晚餐准备好了。愿每一席都有值得分享的温暖。"
+ },
+ {
+  "title": "冬夜阅读",
+  "id": "christmas-night-reading",
+  "file": "作品/圣诞冬夜-冬夜阅读.bead.json",
+  "reference": "圣诞冬夜-冬夜阅读.png",
+  "gridHash": "414411e255a925d68ebbfbe82f5ff8cfac48a3c328c0007422c901424186cece",
+  "w": 72,
+  "h": 96,
+  "colors": 32,
+  "count": 6912,
+  "first": 20,
+  "strokes": 2013,
+  "line": "书页已经摊开，灯下的小猫仍在酣睡。愿这方冬夜留给你一段不必匆忙的时光。"
+ },
+ {
+  "title": "炉火与猫",
+  "id": "christmas-fireplace-cat",
+  "file": "作品/圣诞冬夜-炉火与猫.bead.json",
+  "reference": "圣诞冬夜-炉火与猫.png",
+  "gridHash": "9385fc7acb08397185c2dbc94a4ce6f51fa3290b62ef702f039e901ff368b4cf",
+  "w": 80,
+  "h": 100,
+  "colors": 39,
+  "count": 8000,
+  "first": 6,
+  "strokes": 3915,
+  "line": "炉火照着熟睡的小猫，茶几上的热饮还冒着热气。你把一个温暖的冬夜拼完整了。"
+ }
+]
+test('Christmas winter works preserve every approved bead, guide number and embedded artwork',()=>{
+ const files=require('../docs/catalog.json'),hash=require('node:crypto').createHash,run=studio()
+ for(const item of christmasRelease){
+  const a=require('../docs/'+item.file),b=a.boards[0],grid=Buffer.from(b.layers[0],'base64')
+  assert.ok(files.includes(item.file))
+  assert.equal(a.series,'圣诞冬夜')
+  assert.deepEqual([a.id,a.revision,a.title,b.w,b.h,a.palette.length,b.layers.length],[item.id,1,item.title,item.w,item.h,item.colors,1])
+  assert.equal(grid.length,item.count)
+  assert.equal(hash('sha256').update(grid).digest('hex'),item.gridHash)
+  assert.equal(new Set(grid).size,item.colors)
+  assert.ok(b.numberByRoute&&b.route.length===item.colors)
+  assert.equal(new Set(b.route.map(r=>r[0])).size,item.colors)
+  for(const [code,name,start] of b.route){
+   assert.equal(a.palette[grid[start]][0],code)
+   assert.ok(name.length>0&&name.length<=12)
+  }
+  const {reference,...chart}=a
+  assert.equal(reference,'data:image/png;base64,'+fs.readFileSync(path.join(__dirname,'../artwork',item.reference),'base64'))
+  assert.deepEqual(JSON.parse(gunzipSync(Buffer.from(preview[item.file],'base64'))),chart)
+  assert.equal(run('a=>identity(verifyArt(a))')(a),item.id+'@1')
+ }
+})
+test('Christmas winter follows every suggested stroke, resumes the exact frame and shows its own keepsake',()=>{
+ for(const item of christmasRelease){
+  const a=require('../docs/'+item.file),run=completionStudio()
+  const result=run(`(a,item)=>{
+   ui=updateWorkbench;openGuided(a,a.boards[0]);paint()
+   if(!recipe||!focus||z!==1)throw Error('Christmas opening')
+   const first=runCount(focus),colorIds=[]
+   let n=0
+   while(filled[1]<total&&n<total){
+    if(!focus||z!==1)throw Error('Christmas route lost')
+    const color=P[sel][0],before=filled[1],amount=runCount(focus),next=tour.next?.join(),last=tour.only
+    if(colorIds.at(-1)!==color){
+     const [code,,start]=a.boards[0].route[colorIds.length]
+     if(color!==code||!inRun(focus,start)||chartCode(sel)!==String(colorIds.length+1).padStart(2,'0'))throw Error('Christmas colour mismatch')
+     colorIds.push(color)
+    }
+    placeTarget();paint()
+    if(filled[1]!==before+amount||!last&&focus?.join()!==next)throw Error('Christmas incorrect stroke')
+    n++
+   }
+   if(!valid(snapshot())||!m.every(Boolean)||!boardComplete())throw Error('Christmas incomplete')
+   finishNow()
+   if(!showingFinish||!$('viewer').open||$('finishLine').textContent!==item.line||rounds.count!==1)throw Error('Christmas keepsake mismatch')
+   return {first,n,beads:filled[1],colors:colorIds.length}
+  }`)(a,item)
+  assert.deepEqual(JSON.parse(JSON.stringify(result)),{first:item.first,n:item.strokes,beads:item.count,colors:item.colors},item.title)
+  const restored=run(`a=>{
+   $('resume').click();playAgain();paint()
+   for(let i=0;i<12;i++){placeTarget();paint()}
+   const old=snapshot(),frame=focus.join(),color=P[sel][0],before=filled[1]
+   load(0,JSON.parse(JSON.stringify(old)));paint()
+   if(!valid(old)||pack()!==old.placed||focus.join()!==frame||P[sel][0]!==color||filled[1]!==before)throw Error('Christmas restore mismatch')
+   const next=runCount(focus);placeTarget();paint()
+   return filled[1]===before+next
+  }`)(a)
+  assert.ok(restored,item.title)
+ }
+})
