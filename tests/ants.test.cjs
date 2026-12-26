@@ -150,10 +150,10 @@ test('even the largest cold start fits in 64 KiB uncompressed',()=>{
  }
 })
 
-test('teams start below the picture, move at 20% speed and respect scheduled pickups',async()=>{
+test('teams start below the picture, travel twice as fast and respect scheduled pickups',async()=>{
  const {schedule,pace}=await import('../docs/ants/board.js')
  const {plan,start,dispatch,hint,flatten}=await engine
- assert.equal(pace,.77*.2)
+ assert.equal(pace,.154*2)
  for(const {art,board} of charts){
   const l=plan(flatten(art,board)),cleared=new Float64Array(l.cells.length)
   const unit=760/Math.max(l.w,l.h)
@@ -167,14 +167,14 @@ test('teams start below the picture, move at 20% speed and respect scheduled pic
    const tasks=schedule(l,s.grid,taken,ends.length,time,cleared)
    assert.deepEqual(tasks.map(task=>task.target),taken)
    assert.equal(tasks.filter(task=>task.lead===time).length,1)
-   ends.push(Math.max(...tasks.map(task=>task.arrival))+230)
+   ends.push(Math.max(...tasks.map(task=>task.arrival))+115)
    for(const task of tasks){
     const {points,pickup,travel,arrival,target}=task
     const start=pickup-travel
     assert.ok(start>=time-.001)
     assert.ok(points[0][1]>65+760)
-    assert.ok(Math.abs(arrival-pickup-travel-320)<.001)
-    assert.equal(cleared[target],pickup+320)
+    assert.ok(Math.abs(arrival-pickup-travel-160)<.001)
+    assert.equal(cleared[target],pickup+160)
     for(let i=1;i<points.length;i++){
      const [x,y,t]=points[i],[a,b,prev]=points[i-1]
      assert.ok(Math.abs((t-prev)*pace-Math.hypot(x-a,y-b))<.001)
@@ -231,4 +231,41 @@ test('four concurrent deliveries credit the right total only on return and reset
  tick(performance.now()+2e6)
  assert.equal(view.active(),0)
  assert.equal(counts.length,total)
+})
+
+test('ants stay one cell wide and lifted beads keep their board size',async t=>{
+ const {display,schedule}=await import('../docs/ants/board.js')
+ const {plan,start}=await engine
+ let tick,rect,original,carried
+ const widths=[]
+ const color='#145258'
+ const ctx=new Proxy({
+  roundRect(x,y,w,h){rect=[w,h]},
+  fill(){if(this.fillStyle===color)original??=rect},
+  clip(){carried=rect},
+  drawImage(img,x,y,w){if(img.width===66)widths.push(w*58/66)}
+ },{get:(obj,key)=>obj[key]??(()=>{})})
+ const canvas=()=>({getContext:()=>ctx,setAttribute(){}})
+ t.mock.method(performance,'now',()=>100)
+ global.document={createElement:canvas}
+ global.requestAnimationFrame=fn=>{tick=fn}
+ t.after(()=>{delete global.requestAnimationFrame;delete global.document})
+ const view=display(canvas(),()=>{},()=>{})
+ for(const w of [8,16,24,32,48]){
+  const l=plan({w,h:w,colors:[color],cells:new Uint8Array(w*w)})
+  const s=start(l),target=w*(w-1)+Math.floor(w/8)
+  const [trip]=schedule(l,s.grid,[target],0,100,new Float64Array(w*w))
+  original=null
+  widths.length=0
+  view.set(l,s)
+  assert.ok(original)
+  view.play(s,[target],[0])
+  for(const ms of [trip.pickup+80,(trip.pickup+160+trip.arrival)/2,trip.arrival]){
+   carried=null
+   tick(ms)
+   assert.deepEqual(carried,original)
+  }
+  assert.ok(widths.length>=16)
+  for(const width of widths)assert.ok(Math.abs(width-760/w)<.001)
+ }
 })

@@ -1,5 +1,5 @@
 import {LANES,SLOTS,flatten,plan,front,start,dispatch,replay,hint} from './puzzle.js?v=3'
-import {logo,thumbnail,display} from './board.js?v=3'
+import {logo,thumbnail,display} from './board.js?v=4'
 import {meadow} from './meadow.js'
 
 const $=id=>document.getElementById(id)

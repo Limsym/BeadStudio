@@ -76,9 +76,10 @@ export function thumbnail(canvas,level){
 }
 
 const size=960,pad=65,span=760,homeY=883
-// The old march was .77 canvas units/ms. Use the same 20% pace everywhere.
-export const pace=.77*.2
-const lift=320,drop=230
+// Keep the distance between ants and the length of each stride at double speed.
+const speed=2
+export const pace=.154*speed
+const lift=320/speed,drop=230/speed,spacing=350/speed,stepMs=145/speed
 const homeX=port=>100+span*(port+.5)/LANES
 function rounded(g,x,y,w,h,r,color){
  g.fillStyle=color
@@ -86,9 +87,18 @@ function rounded(g,x,y,w,h,r,color){
  g.roundRect(x,y,w,h,r)
  g.fill()
 }
-function bead(g,x,y,s,color){
+function bead(g,x,y,s,color,carried=false){
  const gap=s*.044
  rounded(g,x+gap,y+gap,s-gap*2,s-gap*2,s*.13,color)
+ if(carried){
+  // A highlight inside the original silhouette doesn't enlarge the pixel.
+  g.save()
+  g.clip()
+  g.strokeStyle='#fff7d3'
+  g.lineWidth=s*.1
+  g.stroke()
+  g.restore()
+ }
  rounded(g,x+gap,y+gap,s-gap*2,s*.14,s*.05,'#ffffff28')
  rounded(g,x+gap,y+s*.80,s-gap*2,s*.16,s*.055,'#2010212e')
 }
@@ -120,7 +130,7 @@ export function schedule(level,grid,targets,port,now,clearAt){
   // Fill earlier gaps with independent trips instead of holding an
   // entire colony behind one pixel that has yet to be lifted.
   const busy=slots.flatMap(s=>[s.start,s.end-roundTrip]).sort((a,b)=>a-b)
-  for(const t of busy)if(Math.abs(departure-t)<350)departure=t+350
+  for(const t of busy)if(Math.abs(departure-t)<spacing)departure=t+spacing
   const pickup=departure+travel,arrival=departure+roundTrip
   slots.push({start:departure,end:arrival})
   clearAt[target]=pickup+lift
@@ -157,6 +167,11 @@ export function display(canvas,progress,changed){
  const bg=floor.getContext('2d')
  canvas.width=canvas.height=floor.width=floor.height=size
  const sprites=[sprite(-1),sprite(1)]
+ function drawAnt(step){
+  // The visible sprite spans 58 px including its light outline.
+  const scale=unit/58
+  g.drawImage(sprites[step],-33*scale,-27*scale,66*scale,50*scale)
+ }
  const teams=Array(LANES).fill(null),queue=[]
  let level,unit,x0,y0,routed,clearAt,delivered,now=0
  const center=i=>[x0+(i%level.w+.5)*unit,y0+(Math.floor(i/level.w)+.5)*unit]
@@ -226,7 +241,11 @@ export function display(canvas,progress,changed){
   rounded(g,x-48,homeY-20,96,44,22,'#ebac59')
   rounded(g,x-39,homeY-12,78,32,20,'#573326')
   if(!team){
-   ant(g,x,homeY-5,1.9,port>1,reduced.matches||Math.floor(t/700+port)%2?1:-1)
+   g.save()
+   g.translate(x,homeY-5)
+   g.scale(port>1?-1:1,1)
+   drawAnt(reduced.matches?1:Math.floor(t/700+port)%2)
+   g.restore()
    return
   }
   rounded(g,x-55,homeY+9,110,47,15,'#503324')
@@ -248,25 +267,22 @@ export function display(canvas,progress,changed){
   const [ax,ay,a]=points[i-1],[bx,by,b]=points[i]
   const f=(u-a)/(b-a)
   const x=ax+(bx-ax)*f,y=ay+(by-ay)*f
-  const step=Math.floor((t+task.target*70)/145)%2
+  const step=Math.floor(t/stepMs+task.target*.5)%2
   const flip=(bx===ax?x>size/2:bx<ax)!==loaded
   const sink=Math.max(0,(t-arrival)/drop)
   g.save()
   g.translate(Math.round(x),Math.round(y+sink*12))
   const scale=1-sink
   g.scale(flip?-scale:scale,scale)
-  g.drawImage(sprites[step],-33,-27)
+  drawAnt(step)
   if(loaded){
    const r=Math.min(1,(t-pickup)/lift)
    const raised=r*r*(3-2*r)
-   const s=unit+(38-unit)*raised
-   const top=-s/2-raised*Math.min(y-23,34+step*2)
-   const left=-s/2-raised*7
-   if(r>0){
-    rounded(g,left-3,top-3,s+6,s+6,7,'#fff7d3')
-    rounded(g,left-1,top-1,s+2,s+2,6,ink)
-   }
-   bead(g,left,top,s,color)
+   // At the top edge slide the bead behind the ant instead of clipping it.
+   const rise=unit*(.69+step*.035)
+   const height=Math.min(rise,y-unit/2-1)
+   const back=Math.min(unit*.13+2*(rise-height),unit,(flip?size-x:x)-unit/2-1)
+   bead(g,-unit/2-raised*back,-unit/2-raised*height,unit,color,true)
   }
   g.restore()
  }
