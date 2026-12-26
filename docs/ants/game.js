@@ -1,11 +1,11 @@
-import {LANES,SLOTS,flatten,plan,front,start,dispatch,replay,hint} from './puzzle.js'
-import {logo,thumbnail,display} from './board.js'
+import {LANES,SLOTS,flatten,plan,front,start,dispatch,replay,hint} from './puzzle.js?v=3'
+import {logo,thumbnail,display} from './board.js?v=3'
 import {meadow} from './meadow.js'
 
 const $=id=>document.getElementById(id)
 const prefix='BeadStudio:ants:1:'
-const board=display($('board'),deliver)
-let levels=[],level,state,busy=false,audio,delivery
+const board=display($('board'),progress,teamFinished)
+let levels=[],level,state,busy=false,audio
 let sound=read('sound')!=='off'
 const params=new URLSearchParams(location.search)
 const requested=params.get('chart')||read('last')
@@ -36,14 +36,36 @@ function saved(chart){
 function save(){
  write(level.key,JSON.stringify({pattern:level.pattern,history:state.history,moved:state.moved}))
 }
-function addChart(art,b){
- if(!playableChart(art,b))return
- const chart=flatten(art,b),key=chartKey(art,b)
- // A small checksum catches in-place retouches that keep the same revision.
- const pattern=chart.cells.reduce((n,c)=>Math.imul(n^c,16777619),2166136261)>>>0
+let strip, builtins=0
+function addPersonal(art,b){
+ if(!playableChart(b))return
+ const key=chartKey(art,b)
  if(levels.some(l=>l.key===key))return
+ const chart=flatten(art,b)
  const variant=art.boards.length>1?' · '+(b.name||sizeID(b)):''
- levels.push({...chart,title:art.title+variant,key,pattern,colors:art.palette.map(c=>'#'+c[2]),names:art.palette.map(c=>c[1])})
+ levels.push({...chart,title:art.title+variant,key,pattern:antPattern(chart.cells),count:new Set(chart.cells).size,
+  colors:art.palette.map(c=>'#'+c[2]),names:art.palette.map(c=>c[1])})
+}
+async function json(url,cache='default'){
+ const response=await fetch(url,{cache,signal:window.AbortSignal?.timeout?.(15000)})
+ if(!response.ok)throw Error('HTTP '+response.status)
+ return response.json()
+}
+// An entry is metadata until the player selects it. Keep a successfully
+// verified grid on that entry so retrying or revisiting costs no transfer.
+async function materialize(entry){
+ if(entry.cells)return
+ const data=await json('./levels/'+antFile(entry.key)+'?v='+entry.version)
+ const cells=Uint8Array.from(atob(data.cells),v=>v.charCodeAt(0))
+ const colors=[],names=[]
+ for(const [i,name,hex] of data.palette){
+  if(!Number.isInteger(i)||i<0||i>=128||!/^([0-9a-f]{6})$/i.test(hex))throw Error('色卡有误')
+  colors[i]='#'+hex
+  names[i]=name
+ }
+ if(data.key!==entry.key||cells.length!==entry.w*entry.h||antPattern(cells)!==entry.pattern||
+    !cells.every(i=>colors[i]))throw Error('关卡版本已改变')
+ Object.assign(entry,{cells,colors,names})
 }
 async function init(){
  logo($('mascot'))
@@ -52,19 +74,13 @@ async function init(){
  showSound()
  const personal=userArt().catch(()=>{warn('本机作品库暂时无法读取，仍可玩内置关卡。');return []})
  try{
-  const response=await fetch('./charts.json')
-  if(!response.ok)throw Error('HTTP '+response.status)
-  const charts=await response.json()
-  for(const [id,file] of antCharts){
-   try{
-    const art=charts[file]
-    if(art?.id!==id)throw Error('图纸编号有误')
-    for(const b of art.boards)addChart(art,b)
-   }catch{warn('有图纸未能加载，刷新后可重试。')}
-  }
- }catch{warn('无法读取搬豆图纸，请检查网络后刷新。')}
+  const manifest=await json('./levels.json','no-cache')
+  levels=manifest.levels.filter(playableChart)
+  strip=manifest.covers
+  builtins=levels.length
+ }catch{warn('无法读取关卡目录，请检查网络后刷新。')}
  for(const a of await personal){
-  try{for(const b of a.boards)addChart(a,b)}
+  try{for(const b of a.boards)addPersonal(a,b)}
   catch{warn('一张自制图纸格式有误，已跳过。')}
  }
  if(!levels.length){
@@ -74,15 +90,33 @@ async function init(){
  }
  const selected=levels.find(l=>l.key===requested)
  if(params.has('chart')&&!selected)warn('当前浏览器找不到指定图纸，已打开第一关。')
- choose(selected||levels[0])
+ await choose(selected||levels[0])
 }
-function choose(chart){
- level=plan(chart)
- state=saved(level)
- busy=false
+async function choose(chart){
+ if(busy)return
+ busy=true
+ $('controls').inert=true
+ $('notice').textContent='正在读取图纸…'
+ $('notice').hidden=false
+ try{
+  await materialize(chart)
+  const next=plan(chart)
+  state=saved(next)
+  level=next
+ }catch{
+  $('notice').hidden=!!level
+  $('notice').textContent='关卡加载失败，请重试或选关'
+  result('未能打开关卡','请检查网络后重试。已经玩过的关卡可以在本页继续玩。',[
+   action('选关',picker),action('重试',()=>choose(chart),'gold')])
+  return
+ }finally{
+  busy=false
+  $('controls').inert=!level
+ }
  $('notice').hidden=true
- $('controls').inert=false
- $('number').textContent='第 '+String(levels.indexOf(chart)+1).padStart(2,'0')+' 关'
+ const number=String(levels.indexOf(chart)+1).padStart(2,'0')
+ $('number').textContent=antDifficulty(level)+' · '+number
+ $('number').dataset.tier=antDifficulty(level)
  $('title').textContent=$('title').title=level.title
  $('studio').href='../?ant='+encodeURIComponent(level.key)
  $('studio').title='在拼豆工坊打开《'+level.title+'》'
@@ -106,24 +140,15 @@ function box(b,i){
  node.title=label
  node.setAttribute('aria-label',playable?'第 '+(i+1)+' 列，'+label:label)
  if(playable){
-  node.disabled=busy||state.waiting.length>=SLOTS
+  node.disabled=busy||board.active()===LANES||state.waiting.length>=SLOTS
   node.onclick=()=>move(i)
  }
  return node
 }
-function deliver(n){
- progress(n)
- const order=delivery.orders[n-delivery.before-1]
- const {node,box}=delivery.slots.get(order)
- box.count--
- node.textContent=box.count||'✓'
- node.classList.toggle('full',!box.count)
- node.title=level.names[box.color]+' · '+(box.count?box.count+' 颗':'已装满')
- node.setAttribute('aria-label',node.title)
-}
-function controls(message,waiting=state.waiting){
+function controls(message){
+ const waiting=state.waiting,running=board.active()
  const left=level.lanes.reduce((n,l,i)=>n+l.length-state.heads[i],0)
- $('amount').textContent='剩 '+left+' 盒'
+ $('amount').textContent=running+'/'+LANES+' 队 · 剩 '+left+' 盒'
  $('space').textContent=waiting.length+' / '+SLOTS
  $('waiting').replaceChildren(...Array.from({length:SLOTS},(_,i)=>{
   const slot=document.createElement('div')
@@ -131,19 +156,23 @@ function controls(message,waiting=state.waiting){
   if(waiting[i]){
    const node=box(waiting[i])
    slot.append(node)
-   if(delivery)delivery.slots.set(waiting[i].order,{node,box:waiting[i]})
   }
   return slot
  }))
  $('boxes').replaceChildren(...level.lanes.map((_,i)=>box(front(level,state,i),i)))
  $('later').replaceChildren(...level.lanes.map((_,i)=>box(front(level,state,i,1))))
  $('undo').disabled=busy||!state.history.length
- $('hint').disabled=busy||!left||state.waiting.length===SLOTS
+ $('hint').disabled=busy||running===LANES||!left||state.waiting.length===SLOTS
  $('restart').disabled=busy
- $('choose').disabled=busy
- $('tip').textContent=message||(state.waiting.length===SLOTS?'中转槽已满，撤回一步再试试':
+ $('choose').disabled=busy||!!running
+ $('skip').hidden=!running
+ $('restart').hidden=!!running
+ $('tip').textContent=message||(running===LANES?'四队都在搬运，等一队回来再出发':
+  running&&(state.waiting.length===SLOTS||!left)?'小蚂蚁正在把豆子搬回洞口':
+  running?'已有 '+running+' 队出发，可以继续选盒':
+  state.waiting.length===SLOTS?'中转槽已满，撤回一步再试试':
   !left?'已搬空画板，去工坊拼出这幅画吧！':
-  !state.history.length?'点击第一排的盒子，从外沿开始搬豆':
+  !state.history.length?'点第一排盒子，最多四队同时搬豆':
   state.waiting.length?'露出同色豆子，中转盒就会继续装填':'先选能碰到画面边缘的颜色')
 }
 function render(message){
@@ -151,25 +180,27 @@ function render(message){
  progress(state.moved)
  controls(message)
 }
+function teamFinished(){
+ controls()
+ if(!board.active()){
+  pop(680)
+  outcome()
+ }
+}
 function move(i){
- if(!level||busy||!front(level,state,i)||state.waiting.length===SLOTS||$('dialog').open)return
- const old=state
+ if(!level||busy||board.active()===LANES||!front(level,state,i)||state.waiting.length===SLOTS||$('dialog').open)return
+ // Reserve the entire move synchronously. Later teams plan against the
+ // reservations, while the visible counter only advances on a return.
  const {next,taken,deliveries}=dispatch(level,state,i)
- busy=true
  state=next
  save()
  pop(taken.length?470:180)
- delivery={orders:deliveries,slots:new Map(),before:old.moved}
- const inTransit=[...old.waiting,front(level,old,i)].map(b=>({...b}))
- controls('小蚂蚁正在搬运…',inTransit)
- board.play(old,next,taken,()=>{
-  delivery=null
-  busy=false
+ board.play(next,taken,deliveries)
+ controls(taken.length?undefined:'这个颜色还没露出来，盒子先放中转槽')
+ if(!board.active()){
   progress(state.moved)
-  if(taken.length)pop(680)
-  controls(taken.length?undefined:'这个颜色还没露出来，盒子先放中转槽')
   outcome()
- })
+ }
 }
 function undo(){
  if(busy||!state?.history.length)return
@@ -179,7 +210,7 @@ function undo(){
  pop(300)
 }
 function showHint(){
- if(!level||busy)return
+ if(!level||busy||board.active()===LANES)return
  const i=hint(level,state)
  if(i===null)return
  const b=front(level,state,i)
@@ -224,24 +255,47 @@ function outcome(){
 }
 function picker(){
  if(busy)return
- $('levels').replaceChildren(...levels.map((chart,i)=>{
-  const button=document.createElement('button'),preview=document.createElement('canvas')
+ const list=$('levels')
+ const filters=['全部',...antTiers].map((label,index)=>{
+  const button=document.createElement('button')
+  button.textContent=label
+  button.onclick=()=>{
+   for(const other of filters)other.setAttribute('aria-pressed',String(button===other))
+   for(const item of list.children)item.hidden=!!index&&item.dataset.tier!==label
+   list.scrollTop=0
+  }
+  return button
+ })
+ $('filters').replaceChildren(...filters)
+ list.replaceChildren(...levels.map((chart,i)=>{
+  const button=document.createElement('button')
   const description=document.createElement('span'),detail=document.createElement('small')
   const current=chart.key===level?.key
   let moved=0
   try{moved=current?state.moved:previous(chart)?.moved||0}catch{}
-  thumbnail(preview,chart)
+  const preview=document.createElement(chart.cells?'canvas':'span')
+  if(chart.cells)thumbnail(preview,chart)
+  else{
+   preview.className='cover'
+   preview.style.backgroundImage='url(./covers.png?v='+strip+')'
+   preview.style.backgroundPositionY=100*i/Math.max(1,builtins-1)+'%'
+  }
   button.className='level'
+  button.dataset.tier=antDifficulty(chart)
   button.setAttribute('aria-current',String(current))
-  description.textContent=(i+1)+' · '+chart.title
-  detail.textContent=chart.w+' × '+chart.h+' 格　'+new Set(chart.cells).size+' 色　'+
-   (moved===chart.cells.length?'已通关':moved?'已搬 '+moved+' 颗':'未开始')
+  description.textContent=String(i+1).padStart(2,'0')+' · '+chart.title
+  detail.textContent=chart.w+'×'+chart.h+' · '+chart.count+' 色 · '+
+   (moved===chart.w*chart.h?'已通关':moved?'已搬 '+moved+' 颗':'未开始')
+  const badge=document.createElement('b')
+  badge.textContent=badge.dataset.tier=button.dataset.tier
   description.append(detail)
-  button.append(preview,description)
+  button.append(preview,description,badge)
   button.onclick=()=>{$('dialog').close();choose(chart)}
   return button
  }))
+ filters[0].click()
  modal('picker','选择关卡')
+ list.querySelector('[aria-current=true]')?.scrollIntoView({block:'nearest'})
 }
 function pop(hz){
  if(!sound||!window.AudioContext)return
@@ -264,6 +318,14 @@ $('sound').onclick=()=>{sound=!sound;write('sound',sound?'on':'off');showSound()
 $('rules').onclick=()=>modal('help','怎么玩')
 $('choose').onclick=picker
 $('closeDialog').onclick=()=>$('dialog').close()
+$('dialog').onclose=()=>{
+ if(!level&&!busy&&levels.length&&!$('dialog').open)picker()
+}
+$('skip').onclick=()=>{
+ if(!board.active())return
+ render()
+ outcome()
+}
 $('undo').onclick=undo
 $('hint').onclick=showHint
 $('restart').onclick=()=>{
@@ -273,7 +335,7 @@ $('restart').onclick=()=>{
   action('继续玩',()=>{}),action('重来',restart,'gold')])
 }
 document.addEventListener('keydown',e=>{
- if(!level||$('dialog').open||e.repeat||e.ctrlKey||e.altKey||e.metaKey)return
+ if(!level||busy||$('dialog').open||e.repeat||e.ctrlKey||e.altKey||e.metaKey)return
  if(+e.key>=1&&+e.key<=LANES)move(+e.key-1)
  else if(e.key.toLowerCase()==='h')showHint()
  else if(e.key.toLowerCase()==='z')undo()

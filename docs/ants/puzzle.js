@@ -23,19 +23,16 @@ export function flatten(art,board){
 }
 
 function geometry(w,h){
- const adjacent=[],rim=[]
+ const adjacent=[]
  for(let i=0;i<w*h;i++){
   const x=i%w,y=Math.floor(i/w),neighbors=[]
   if(x)neighbors.push(i-1)
   if(x<w-1)neighbors.push(i+1)
   if(y)neighbors.push(i-w)
   if(y<h-1)neighbors.push(i+w)
-  if(neighbors.length<4)rim.push(i)
   adjacent.push(neighbors)
  }
- // The trail enters at the bottom edge of the tray.
- rim.sort((a,b)=>Math.abs(a-(h-.5)*w)-Math.abs(b-(h-.5)*w))
- return {adjacent,rim}
+ return {adjacent}
 }
 
 // Grow a connected patch before moving to a different exposed patch. Every
@@ -147,27 +144,35 @@ export function hint(level,state){
  return options.find(i=>dispatch(level,state,i).next.waiting.length<=state.waiting.length)??options[0]
 }
 
-// Shortest trails to the rim. Each pickup opens a new walking square.
-export function trails(level,state,taken){
- const {adjacent,rim}=level.shape,grid=state.grid.slice()
- const parent=new Int32Array(grid.length)
- return taken.map(target=>{
-  parent.fill(-2)
-  const queue=[]
-  for(const i of rim)if(grid[i]===EMPTY||i===target){
-   parent[i]=-1
-   queue.push(i)
-  }
-  for(let k=0;k<queue.length&&parent[target]===-2;k++){
-   const i=queue[k]
-   for(const n of adjacent[i])if(parent[n]===-2&&(grid[n]===EMPTY||n===target)){
-    parent[n]=i
-    queue.push(n)
+// Add one walkable lane around the picture. Each team starts directly
+// below its quarter of the board and may take shortcuts through empty cells.
+export function trails(level,state,taken,port=0){
+ const {w,h}=level,stride=w+2,len=stride*(h+2)
+ const square=i=>(1+Math.floor(i/w))*stride+i%w+1
+ const blocked=new Uint8Array(len),parent=new Int32Array(len),queue=new Int32Array(len)
+ state.grid.forEach((c,i)=>{blocked[square(i)]=c!==EMPTY})
+ const base=(h+1)*stride+1+Math.floor((port+.5)*w/LANES)
+ return taken.map(i=>{
+  const goal=square(i)
+  blocked[goal]=0
+  parent.fill(-1)
+  parent[base]=base
+  queue[0]=base
+  let end=1
+  for(let k=0;k<end&&parent[goal]<0;k++){
+   const pos=queue[k]
+   for(const n of [pos-stride,pos-1,pos+1,pos+stride]){
+    if(parent[n]!==-1||blocked[n]||Math.abs(n%stride-pos%stride)>1)continue
+    parent[n]=pos
+    queue[end++]=n
    }
   }
+  if(parent[goal]<0)throw Error('没有可走的搬运路线')
   const path=[]
-  for(let i=target;i>=0;i=parent[i])path.push(i)
-  grid[target]=EMPTY
+  for(let n=goal;;n=parent[n]){
+   path.push([n%stride-1,Math.floor(n/stride)-1])
+   if(n===base)break
+  }
   return path.reverse()
  })
 }

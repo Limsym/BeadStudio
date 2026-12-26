@@ -303,7 +303,7 @@ function tiles(group=shelfGroup){
  let list=$('catalog');list.replaceChildren()
  const game=$('antsLink'),active=ART?.boards.find(b=>sizeID(b)===key)
  game.hidden=!online
- game.href=active&&playableChart(ART,active)?'ants/?chart='+encodeURIComponent(chartKey(ART,active)):'ants/'
+ game.href=active&&playableChart(active)?'ants/?chart='+encodeURIComponent(chartKey(ART,active)):'ants/'
  const design=shelfDesign()
  list.dataset.design=design
  $('dismiss').hidden=!ART
@@ -343,15 +343,6 @@ function tiles(group=shelfGroup){
  coverButton.append(cover)
  const bar=document.createElement('div');bar.className='artBar'
  bar.append(by)
- if(online&&playableChart(a,b)){
-  const play=document.createElement('a')
-  play.className='playAnts'
-  play.textContent='搬豆'
-  play.href='ants/?chart='+encodeURIComponent(chartKey(a,b))
-  play.setAttribute('aria-label','用《'+a.title+'》玩蚂蚁搬豆')
-  play.onclick=e=>e.stopPropagation()
-  bar.append(play)
- }
  if(mark){
   card.classList.add(bu.state==='已完成'?'review':'resume')
   const tag=document.createElement('span')
@@ -378,6 +369,22 @@ function tiles(group=shelfGroup){
  card.onclick=openWork
  coverButton.onclick=e=>{e?.stopPropagation?.();openWork()}
  card.append(coverButton,bar,title,info)
+ // The cover may be a large painting with several playable smaller editions.
+ if(online){
+  const eligible=a.boards.filter(chart=>playableChart(chart)&&(!requested||chart===requested||dimensions(chart)===design))
+   .sort((x,y)=>Math.max(x.w,x.h)-Math.max(y.w,y.h))
+  for(const chart of eligible){
+   const play=document.createElement('a')
+   const multiple=eligible.some(other=>other!==chart&&dimensions(other)===dimensions(chart))
+   const label=antDifficulty(chart)+' · '+chart.w+'×'+chart.h+(multiple?' '+chart.name:'')
+   play.className='playAnts'
+   play.textContent='搬豆 · '+label
+   play.href='ants/?chart='+encodeURIComponent(chartKey(a,chart))
+   play.setAttribute('aria-label','用《'+a.title+'》玩蚂蚁搬豆，'+label)
+   play.onclick=e=>e.stopPropagation()
+   card.append(play)
+  }
+ }
  if(pair){
   const wrap=document.createElement('div')
   wrap.className='collectionPair'

@@ -442,7 +442,7 @@ body:not(.connected) main,body:not(.connected) header{visibility:hidden}body:not
 .shelfFoot{margin-top:15px}
 #antsLink,.playAnts{color:var(--green);background:var(--soft);font-weight:700;border-radius:9px;text-decoration:none;white-space:nowrap}
 #antsLink{margin-left:auto;padding:6px 10px;font-size:13px}
-.playAnts{font-size:11px;padding:3px 7px;background:#ffedc6;color:#82451d}
+.playAnts{font-size:11px;line-height:1.5;padding:7px 3px;background:#ffedc6;color:#82451d;white-space:normal;text-align:center;overflow-wrap:anywhere}
 #antsLink:hover,.playAnts:hover{text-decoration:underline}
 #warning{white-space:pre-line;color:#ac542a;margin-bottom:0}
 #shelf:has(#maker:not([hidden])){width:min(640px,96vw);background:var(--paper)}

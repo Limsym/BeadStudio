@@ -31,24 +31,20 @@ function localRecord(database,table,write,request){
   }
  })
 }
-// Personal charts include both image conversions and imported artwork packs.
-// Remember their provenance without adding fields to the published format.
-const personalCharts=new WeakSet()
-async function userArt(a){
- const data=await localRecord('BeadStudioBrowserArtV1','art',!!a,store=>a?store.add(a,identity(a)):store.getAll())
- if(a)personalCharts.add(a)
- else for(const chart of data)if(chart&&typeof chart==='object')personalCharts.add(chart)
- return data
+function userArt(a){
+ return localRecord('BeadStudioBrowserArtV1','art',!!a,store=>a?store.add(a,identity(a)):store.getAll())
 }
 
-// Only original charts and the maker's own pictures are offered as levels.
-// The two apps use this key for navigation, never as a shared progress record.
-const antCharts=new Map([
- ['orange-cat-nap','作品/橘猫-团子打盹.bead.json'],
- ['lighthouse-after-rain','作品/雨后灯塔.bead.json']
-])
+// Eligibility belongs to an individual board, not to the work or its cover.
 const chartKey=(art,board)=>identity(art)+'/'+sizeID(board)
-const playableChart=(art,board)=>(antCharts.has(art.id)||personalCharts.has(art))&&Math.max(board.w,board.h)<=48
-
-// The build uses the same allowlist as the two web entry points.
-if(typeof module!=='undefined'&&module.exports)module.exports={antCharts}
+const antTiers=['入门','休闲','进阶','挑战']
+function antDifficulty(board){
+ const edge=Math.max(board.w,board.h)
+ return edge<=16?antTiers[0]:edge<=24?antTiers[1]:edge<=32?antTiers[2]:edge<=48?antTiers[3]:null
+}
+const playableChart=board=>antDifficulty(board)!==null
+// Keep the existing per-edition saves, including retouches with unchanged revisions.
+const antPattern=cells=>cells.reduce((n,c)=>Math.imul(n^c,16777619),2166136261)>>>0
+const antFile=key=>key.replace('/','-')+'.json'
+if(typeof module!=='undefined'&&module.exports)
+ module.exports={identity,chartKey,antTiers,antDifficulty,playableChart,antPattern,antFile}

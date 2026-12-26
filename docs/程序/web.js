@@ -143,17 +143,20 @@ $('refreshBook').onclick=()=>{
  webDirty=false
  location.reload()
 }
-async function gameArt(){
- const works=[]
+// The workshop needs every edition of the requested work for save validation.
+// Keep this separate from the single-board payload the game downloads.
+async function gameArt(target,personal){
+ const [id,size]=target.split('/')
+ const result={published:true,works:[],warning:''}
+ if((await personal).works.some(a=>identity(a)===id))return result
  try{
-  const response=await fetch('./ants/charts.json')
-  if(!response.ok)throw Error('HTTP '+response.status)
-  const charts=await response.json()
-  for(const [id,file] of antCharts){
-   if(charts[file]?.id===id)works.push(boardPreview(charts[file],file))
-  }
- }catch{} // Personal artwork is still available when this request fails.
- return {published:true,works,warning:works.length===antCharts.size?'':'部分搬豆图纸未能载入。'}
+  if(!/^[a-z0-9_-]+@[0-9]+$/.test(id))throw Error('Invalid work ID')
+  const {file,art}=await getWebJSON('./previews/'+id+'.json')
+  if(!/^作品\/[^/]+\.bead\.json$/.test(file)||identity(art)!==id||
+     !art.boards.some(b=>sizeID(b)===size&&playableChart(b)))throw Error('Unknown edition')
+  result.works.push(boardPreview(art,file))
+ }catch{result.warning='无法读取这张搬豆图纸。'}
+ return result
 }
 async function publishedArt(previewsOnly=false){
  const result={published:true,works:[],warning:''}
@@ -244,7 +247,8 @@ async function webStart(){
   // Start as soon as the last used board is available. For a first visit,
   // start with the published default. A slower source only fills the shelf.
   const target=location.search?.startsWith('?ant=')&&new URLSearchParams(location.search).get('ant')
-  const onlineWorks=target?gameArt():publishedArt(),myWorks=personalArt()
+  const myWorks=personalArt(),linked=target&&target!=='make'
+  const onlineWorks=linked?gameArt(target,myWorks):publishedArt(target==='make')
   const first=await Promise.race([onlineWorks,myWorks])
   const resume=first.works.some(a=>identity(a)===book.active)
   const early=!target&&(resume||!book.active&&first.published&&first.works.length>0)
@@ -262,7 +266,7 @@ async function webStart(){
   }else{
    addSource(await onlineWorks)
    addSource(await myWorks)
-   if(target){
+   if(linked){
     // Only browsing other works or checking an unknown import needs the full index.
     loadShelfArt=()=>{
      loadShelfArt=null

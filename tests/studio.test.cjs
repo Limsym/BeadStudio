@@ -7362,7 +7362,7 @@ test('ant return links defer the gallery and never download full artwork when pr
   const links=[]
   const fetch=async url=>{
    links.push(url)
-   const data=url==='./ants/charts.json'?${JSON.stringify(require('../docs/ants/charts.json'))}:
+   const data=url==='./previews/orange-cat-nap@1.json'?${JSON.stringify(require('../docs/previews/orange-cat-nap@1.json'))}:
     url==='./catalog.json'?${JSON.stringify(require('../docs/catalog.json'))}:null
    return {ok:!!data,json:async()=>data}
   }
@@ -7373,9 +7373,35 @@ test('ant return links defer the gallery and never download full artwork when pr
   ART=null;catalog.clear();ready=false;loading=true
   webStart()
  `)
- assert.ok(run('ready&&workID==="orange-cat-nap@1"&&catalog.size===2'))
- assert.deepEqual([...run('links')],['./ants/charts.json'])
+ assert.ok(run('ready&&workID==="orange-cat-nap@1"&&catalog.size===1'))
+ assert.deepEqual([...run('links')],['./previews/orange-cat-nap@1.json'])
  await run('openShelf();webRemainder')
- assert.deepEqual([...run('links')],['./ants/charts.json','./catalog.json'])
- assert.ok(run('!webRemainder&&catalog.size===2&&workID==="orange-cat-nap@1"'))
+ assert.deepEqual([...run('links')],['./previews/orange-cat-nap@1.json','./catalog.json'])
+ assert.ok(run('!webRemainder&&catalog.size===1&&workID==="orange-cat-nap@1"'))
+})
+
+test('each playable studio size links to its own ant level even with a larger cover',()=>{
+ const run=studio()
+ const manifest=require('../docs/ants/levels.json')
+ const previews=[...new Set(manifest.levels.map(l=>l.key.split('/')[0]))]
+ for(const id of previews){
+  const {art}=require('../docs/previews/'+id+'.json')
+  run('a=>catalog.set(identity(a),a)')(art)
+ }
+ run(`
+  function playLinks(){
+   const links=[]
+   function scan(node){
+    if(node.className==='playAnts')links.push(node.href)
+    for(const child of node.children||[])scan(child)
+   }
+   for(const entry of $('catalog').children)if(!entry.hidden)scan(entry)
+   return links
+  }
+  tiles()
+ `)
+ const links=items=>items.map(l=>'ants/?chart='+encodeURIComponent(l.key)).sort()
+ assert.deepEqual([...run('playLinks()')].sort(),links(manifest.levels))
+ run('$("shelfQuery").value="16x16";tiles()')
+ assert.deepEqual([...run('playLinks()')].sort(),links(manifest.levels.filter(l=>l.w===16&&l.h===16)))
 })

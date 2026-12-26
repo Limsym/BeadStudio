@@ -1,29 +1,55 @@
 const test=require('node:test')
 const assert=require('node:assert/strict')
 const fs=require('node:fs')
-const vm=require('node:vm')
+const {crc32}=require('node:zlib')
 const path=require('node:path')
 const engine=import('../docs/ants/puzzle.js')
 const docs=path.join(__dirname,'../docs')
-const store=fs.readFileSync(path.join(docs,'程序/art-store.js'),'utf8')
-const {antCharts,chartKey,playableChart,personalCharts}=vm.runInNewContext(store+
- '\n;({antCharts,chartKey,playableChart,personalCharts})')
+const {chartKey,playableChart,antDifficulty,antFile,antPattern}=require('../docs/程序/art-store.js')
+const {levels}=require('../docs/ants/levels.json')
 const catalog=require('../docs/catalog.json')
-const charts=[...antCharts].map(([id,file])=>{
- assert.ok(catalog.includes(file))
- const art=require(path.join(docs,file))
- assert.equal(art.id,id)
- return art
+const charts=catalog.flatMap(file=>{
+ const {reference,...art}=require('../docs/'+file)
+ return art.boards.filter(b=>Math.max(b.w,b.h)<=48).map(board=>({file,art,board,key:chartKey(art,board)}))
 })
 
-test('only selected original and personal workshop charts become levels, with stable edition links',()=>{
- const art={id:'picture',revision:2},b={w:32,h:24,variant:'second'}
- assert.equal(chartKey(art,b),'picture@2/32x24-second')
- assert.ok(!playableChart(art,b))
- personalCharts.add(art)
- assert.ok(playableChart(art,b))
- assert.ok(!playableChart(art,{...b,h:49}))
- for(const original of charts)assert.ok(playableChart(original,original.boards[0]))
+test('difficulty uses the long side and the save key keeps same-size variants distinct',()=>{
+ for(const [edge,tier] of [[8,'入门'],[16,'入门'],[17,'休闲'],[24,'休闲'],[25,'进阶'],[32,'进阶'],[33,'挑战'],[48,'挑战'],[49,null]]){
+  for(const b of [{w:edge,h:8},{w:8,h:edge}]){
+   assert.equal(antDifficulty(b),tier)
+   assert.equal(playableChart(b),!!tier)
+  }
+ }
+ const art={id:'future',revision:2},board={w:32,h:24,variant:'second'}
+ assert.equal(chartKey(art,board),'future@2/32x24-second')
+ assert.equal(antFile(chartKey(art,board)),'future@2-32x24-second.json')
+})
+
+test('every eligible edition has one lazy level and its complete workshop preview',async()=>{
+ const {flatten}=await engine
+ assert.deepEqual(levels.map(l=>l.key).sort(),charts.map(c=>c.key).sort())
+ assert.deepEqual(fs.readdirSync(path.join(docs,'ants/levels')).sort(),charts.map(c=>antFile(c.key)).sort())
+ const covers=fs.readFileSync(path.join(docs,'ants/covers.png'))
+ assert.equal(crc32(covers),require('../docs/ants/levels.json').covers)
+ assert.equal(covers.readUInt32BE(20),16*levels.length)
+ for(const {art,board,key,file} of charts){
+  const meta=levels.find(l=>l.key===key)
+  for(const field of ['cells','palette','layers','boards','reference'])assert.ok(!(field in meta))
+  assert.equal(meta.w,board.w)
+  assert.equal(meta.h,board.h)
+  const raw=fs.readFileSync(path.join(docs,'ants/levels',antFile(key)))
+  assert.equal(crc32(raw),meta.version)
+  const data=JSON.parse(raw)
+  assert.deepEqual(Object.keys(data).sort(),['cells','key','palette'])
+  assert.equal(data.key,key)
+  const {cells}=flatten(art,board)
+  assert.deepEqual(Buffer.from(data.cells,'base64'),Buffer.from(cells))
+  assert.equal(meta.pattern,antPattern(cells))
+  assert.equal(meta.count,new Set(cells).size)
+  assert.deepEqual(data.palette,[...new Set(cells)].map(i=>[i,art.palette[i][1],art.palette[i][2]]))
+  const preview=require('../docs/previews/'+key.split('/')[0]+'.json')
+  assert.deepEqual(preview,{file,art})
+ }
 })
 
 test('topmost nontransparent bead wins without mutating any workshop layer',async()=>{
@@ -40,9 +66,9 @@ test('topmost nontransparent bead wins without mutating any workshop layer',asyn
   assert.throws(()=>flatten(art,{...board,layers:[bad]}))
 })
 
-for(const art of charts)test(art.title+' can be cleared from the real chart with valid ant paths',async()=>{
+for(const {art,board,key} of charts)test(key+' can be cleared from the real chart with valid ant paths',async()=>{
  const {flatten,plan,start,dispatch,front,hint,trails,replay}=await engine
- const level=plan(flatten(art,art.boards[0]))
+ const level=plan(flatten(art,board))
  const source=level.cells.slice()
  let state=start(level)
  while(state.moved<source.length){
@@ -52,12 +78,15 @@ for(const art of charts)test(art.title+' can be cleared from the real chart with
   assert.equal(taken.length,front(level,state,lane).count)
   assert.equal(next.waiting.length,0)
   const open=state.grid.slice()
-  trails(level,state,taken).forEach((trail,k)=>{
-   assert.ok(level.shape.rim.includes(trail[0]))
-   assert.equal(trail.at(-1),taken[k])
+  const {w,h}=level,port=state.history.length%4
+  trails(level,state,taken,port).forEach((trail,k)=>{
+   assert.deepEqual(trail[0],[Math.floor((port+.5)*w/4),h])
+   assert.deepEqual(trail.at(-1),[taken[k]%w,Math.floor(taken[k]/w)])
    for(let j=1;j<trail.length;j++){
-    assert.equal(open[trail[j-1]],255)
-    assert.ok(level.shape.adjacent[trail[j-1]].includes(trail[j]))
+    const [x,y]=trail[j-1],[tx,ty]=trail[j]
+    assert.ok(x>=-1&&x<=w&&y>=-1&&y<=h)
+    if(x>=0&&x<w&&y>=0&&y<h)assert.equal(open[y*w+x],255)
+    assert.equal(Math.abs(tx-x)+Math.abs(ty-y),1)
    }
    assert.equal(open[taken[k]],front(level,state,lane).color)
    open[taken[k]]=255
@@ -66,7 +95,7 @@ for(const art of charts)test(art.title+' can be cleared from the real chart with
   assert.deepEqual(replay(level,next.history),next)
   state=next
  }
- assert.equal(state.moved,576)
+ assert.equal(state.moved,board.w*board.h)
  assert.equal(hint(level,state),null)
  assert.ok(state.grid.every(c=>c===255))
  assert.deepEqual(level.cells,source)
@@ -75,7 +104,8 @@ for(const art of charts)test(art.title+' can be cleared from the real chart with
 
 test('blocked boxes wait, auto-fill when exposed, and undo after a loss is exact',async()=>{
  const {flatten,plan,start,dispatch,hint,replay}=await engine
- const l=plan(flatten(charts[0],charts[0].boards[0]))
+ const cat=charts.find(c=>c.key==='orange-cat-nap@1/24x24')
+ const l=plan(flatten(cat.art,cat.board))
  const waiting=dispatch(l,start(l),1).next
  assert.equal(waiting.moved,0)
  assert.equal(waiting.waiting.length,1)
@@ -108,20 +138,97 @@ test('the generated solution also works for custom sizes, solid colours and scat
  }
 })
 
-test('game charts match the selected workshop boards and ship no original images',()=>{
- const bundle=require('../docs/ants/charts.json')
- assert.deepEqual(Object.keys(bundle),[...antCharts.values()])
- for(const art of charts){
-  const {reference,...board}=art
-  assert.deepEqual(bundle[antCharts.get(art.id)],board,'Rebuild with node build-preview.cjs')
+test('even the largest cold start fits in 64 KiB uncompressed',()=>{
+ const folder=path.join(docs,'ants')
+ const files=fs.readdirSync(folder,{withFileTypes:true}).filter(f=>f.isFile()).map(f=>path.join(folder,f.name))
+ files.push(path.join(docs,'程序/art-store.js'))
+ // Conservatively count the picker strip too, although it is fetched separately.
+ const base=files.reduce((sum,file)=>sum+fs.statSync(file).size,0)
+ for(const l of levels){
+  const size=base+fs.statSync(path.join(folder,'levels',antFile(l.key))).size
+  assert.ok(size<=64*1024,l.key+' first load grew to '+size+' bytes')
  }
- assert.doesNotMatch(JSON.stringify(bundle),/data:image/i)
 })
 
-test('the entire game plus shared runtime fits in 64 KiB before HTTP compression',()=>{
- const folder=path.join(docs,'ants')
- const files=fs.readdirSync(folder).map(name=>path.join(folder,name))
- files.push(path.join(docs,'程序/art-store.js'))
- const bytes=files.reduce((sum,file)=>sum+fs.statSync(file).size,0)
- assert.ok(bytes<=64*1024,'Game grew to '+bytes+' bytes. Load extra charts on demand.')
+test('teams start below the picture, move at 20% speed and respect scheduled pickups',async()=>{
+ const {schedule,pace}=await import('../docs/ants/board.js')
+ const {plan,start,dispatch,hint,flatten}=await engine
+ assert.equal(pace,.77*.2)
+ for(const {art,board} of charts){
+  const l=plan(flatten(art,board)),cleared=new Float64Array(l.cells.length)
+  const unit=760/Math.max(l.w,l.h)
+  let s=start(l),time=100,ends=[]
+  while(s.moved<l.cells.length){
+   if(ends.length===4){
+    time=Math.min(...ends)
+    ends=ends.filter(t=>t>time)
+   }
+   const {next,taken}=dispatch(l,s,hint(l,s))
+   const tasks=schedule(l,s.grid,taken,ends.length,time,cleared)
+   assert.deepEqual(tasks.map(task=>task.target),taken)
+   assert.equal(tasks.filter(task=>task.lead===time).length,1)
+   ends.push(Math.max(...tasks.map(task=>task.arrival))+230)
+   for(const task of tasks){
+    const {points,pickup,travel,arrival,target}=task
+    const start=pickup-travel
+    assert.ok(start>=time-.001)
+    assert.ok(points[0][1]>65+760)
+    assert.ok(Math.abs(arrival-pickup-travel-320)<.001)
+    assert.equal(cleared[target],pickup+320)
+    for(let i=1;i<points.length;i++){
+     const [x,y,t]=points[i],[a,b,prev]=points[i-1]
+     assert.ok(Math.abs((t-prev)*pace-Math.hypot(x-a,y-b))<.001)
+     const col=Math.floor((x-480)/unit+l.w/2),row=Math.floor((y-445)/unit+l.h/2)
+     if(i===points.length-1)assert.equal(row*l.w+col,target)
+     else if(col>=0&&col<l.w&&row>=0&&row<l.h){
+      const safe=cleared[row*l.w+col]
+      assert.ok(start+t-unit/pace/2>=safe-.001)
+      if(task.lead!==undefined&&task.free>=t)assert.ok(time+t-unit/pace/2>=safe-.001)
+     }
+    }
+   }
+   s=next
+  }
+  assert.ok(cleared.every(t=>t>0))
+ }
+})
+
+test('four concurrent deliveries credit the right total only on return and reset safely',async t=>{
+ const {display}=await import('../docs/ants/board.js')
+ const {plan,start,dispatch,flatten,hint}=await engine
+ const {art,board}=charts.find(c=>c.key==='orange-cat-nap@1/24x24')
+ const level=plan({...flatten(art,board),title:art.title,colors:art.palette.map(c=>'#'+c[2])})
+ const ctx=new Proxy({},{get:()=>()=>{}})
+ const canvas=()=>({getContext:()=>ctx,setAttribute(){}})
+ let tick
+ global.document={createElement:canvas}
+ global.requestAnimationFrame=fn=>{tick=fn}
+ t.after(()=>{delete global.requestAnimationFrame;delete global.document})
+ const counts=[]
+ const view=display(canvas(),n=>counts.push(n),()=>{})
+ let s=start(level)
+ view.set(level,s)
+ const send=lane=>{
+  const {next,taken,deliveries}=dispatch(level,s,lane)
+  view.play(next,taken,deliveries)
+  s=next
+ }
+ send(1)
+ assert.equal(view.active(),0)
+ send(0)
+ assert.equal(view.active(),2)
+ send(hint(level,s))
+ send(hint(level,s))
+ assert.equal(view.active(),4)
+ tick(performance.now()+200)
+ assert.deepEqual(counts,[])
+ tick(performance.now()+1e6)
+ assert.equal(view.active(),0)
+ assert.deepEqual(counts,Array.from({length:s.moved},(_,i)=>i+1))
+ const total=s.moved
+ send(hint(level,s))
+ view.set(level,start(level))
+ tick(performance.now()+2e6)
+ assert.equal(view.active(),0)
+ assert.equal(counts.length,total)
 })
