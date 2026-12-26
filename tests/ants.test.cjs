@@ -69,6 +69,8 @@ test('topmost nontransparent bead wins without mutating any workshop layer',asyn
 for(const {art,board,key} of charts)test(key+' can be cleared from the real chart with valid ant paths',async()=>{
  const {flatten,plan,start,dispatch,front,hint,trails,replay}=await engine
  const level=plan(flatten(art,board))
+ assert.equal(level.lanes.length,5)
+ assert.ok(level.lanes.every(lane=>lane.length>=3))
  const source=level.cells.slice()
  let state=start(level)
  while(state.moved<source.length){
@@ -81,7 +83,7 @@ for(const {art,board,key} of charts)test(key+' can be cleared from the real char
   const {w,h}=level,port=front(level,state,lane).port
   assert.equal(port,lane)
   trails(level,state,taken,port).forEach((trail,k)=>{
-   assert.deepEqual(trail[0],[Math.floor((port+.5)*w/4),h])
+   assert.deepEqual(trail[0],[Math.floor((port+.5)*w/5),h])
    assert.deepEqual(trail.at(-1),[taken[k]%w,Math.floor(taken[k]/w)])
    for(let j=1;j<trail.length;j++){
     const [x,y]=trail[j-1],[tx,ty]=trail[j]
@@ -101,6 +103,30 @@ for(const {art,board,key} of charts)test(key+' can be cleared from the real char
  assert.ok(state.grid.every(c=>c===255))
  assert.deepEqual(level.cells,source)
  assert.throws(()=>dispatch(level,state,0))
+})
+
+test('four-column saves keep played boxes and their next row when opening a fifth lane',async()=>{
+ const {flatten,plan,front,replay,hint,dispatch}=await engine
+ const cat=charts.find(c=>c.key==='orange-cat-nap@1/24x24')
+ const chart=flatten(cat.art,cat.board)
+ // These two checkpoints were recorded with the four-column engine.
+ for(const [seed,history,moved,pattern,top] of [
+  [0,[0,1,0,2,0,1,0,3,2,3,1,2,3,1],322,3074010643,[24,12,24,24]],
+  [1589352149,[0,1,0,2,0,2,0,1,0,2,0,1,0,3],270,3374951655,[13,16,16,26]]
+ ]){
+  const keep=[0,1,2,3].map(i=>history.filter(j=>j===i).length)
+  const l=plan(chart,seed,keep)
+  let s=replay(l,history)
+  assert.equal(s.moved,moved)
+  assert.equal(antPattern(s.grid),pattern)
+  assert.deepEqual(top.map((_,i)=>front(l,s,i).count),top)
+  assert.equal(front(l,s,4).port,4)
+  const next=dispatch(l,s,4).next
+  assert.deepEqual(replay(plan(chart,seed,keep),next.history),next)
+  assert.deepEqual(replay(l,next.history.slice(0,-1)),s)
+  while(s.moved<chart.cells.length)s=dispatch(l,s,hint(l,s)).next
+  assert.deepEqual(s.waiting,[])
+ }
 })
 
 test('blocked boxes wait, auto-fill when exposed, and undo after a loss is exact',async()=>{
@@ -129,6 +155,7 @@ test('the generated solution also works for custom sizes, solid colours and scat
  for(const [w,h,n] of [[8,8,1],[12,9,8],[8,48,3],[32,32,10],[48,48,128]]){
   const cells=Uint8Array.from({length:w*h},()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)>>>16)%n)
   const level=plan({w,h,cells})
+  assert.ok(level.lanes.every(lane=>lane.length))
   let s=start(level)
   while(s.moved<w*h){
    const next=dispatch(level,s,hint(level,s)).next
@@ -160,7 +187,7 @@ test('teams start below the picture, travel twice as fast and respect scheduled 
   const unit=760/Math.max(l.w,l.h)
   let s=start(l),time=100,ends=[]
   while(s.moved<l.cells.length){
-   if(ends.length===4){
+   if(ends.length===5){
     time=Math.min(...ends)
     ends=ends.filter(t=>t>time)
    }
@@ -194,11 +221,11 @@ test('teams start below the picture, travel twice as fast and respect scheduled 
  }
 })
 
-test('four concurrent deliveries credit the right total only on return and reset safely',async t=>{
+for(const seed of [1589352149,0])test('five dispatches credit on return and reset safely, seed '+seed,async t=>{
  const {display}=await import('../docs/ants/board.js')
  const {plan,start,dispatch,flatten,hint,front}=await engine
  const {art,board}=charts.find(c=>c.key==='orange-cat-nap@1/24x24')
- const level=plan({...flatten(art,board),title:art.title,colors:art.palette.map(c=>'#'+c[2])},0)
+ const level=plan({...flatten(art,board),title:art.title,colors:art.palette.map(c=>'#'+c[2])},seed)
  const ctx=new Proxy({},{get:()=>()=>{}})
  const canvas=()=>({getContext:()=>ctx,setAttribute(){}})
  let tick
@@ -221,6 +248,12 @@ test('four concurrent deliveries credit the right total only on return and reset
  send(2)
  send(3)
  assert.equal(view.active(),4)
+ assert.equal(view.full(4),false)
+ send(4)
+ // The fixed-capacity deal has an earlier refill queued at port 3.
+ assert.equal(view.active(),seed?5:4)
+ assert.equal(view.full(4),true)
+ assert.equal(view.full(),!!seed)
  tick(performance.now()+200)
  assert.deepEqual(counts,[])
  tick(performance.now()+1e6)
@@ -301,7 +334,7 @@ test('worker limits cap simultaneous trips, including the return and deposit',as
  const {art,board}=charts.find(c=>c.key==='orange-cat-nap@1/24x24')
  const l=plan(flatten(art,board),0),s=start(l)
  const {taken}=dispatch(l,s,0)
- for(const workers of [1,2,5,12,32]){
+ for(const workers of [1,2,5,12,32,256]){
   const trips=schedule(l,s.grid,taken,0,100,new Float64Array(l.cells.length),workers)
   const events=trips.flatMap(t=>[[t.lead??(t.pickup-t.travel),1],[t.arrival+115,-1]])
   let active=0

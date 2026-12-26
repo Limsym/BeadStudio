@@ -1,8 +1,8 @@
-import {LANES,SLOTS,flatten,plan,front,start,dispatch,replay,hint} from './puzzle.js?v=5'
-import {logo,thumbnail,display} from './board.js?v=5'
+import {LANES,SLOTS,flatten,plan,front,start,dispatch,replay,hint} from './puzzle.js?v=6'
+import {logo,thumbnail,display} from './board.js?v=6'
 import {meadow} from './meadow.js'
 
-const $=id=>document.getElementById(id)
+const $=id=>document.getElementById(id),make=tag=>document.createElement(tag)
 const prefix='BeadStudio:ants:1:'
 const prefs={}
 const board=display($('board'),progress,teamFinished,prefs)
@@ -25,6 +25,8 @@ function write(key,value){
 }
 function previous(chart){
  const record=JSON.parse(read(chart.key))
+ if(record&&record.keep===undefined)
+  record.keep=[0,1,2,3].map(i=>record.history.filter(j=>j===i).length)
  return record?.pattern===chart.pattern?record:null
 }
 function saved(chart,record){
@@ -34,7 +36,8 @@ function saved(chart,record){
  return start(chart)
 }
 function save(){
- write(level.key,JSON.stringify({pattern:level.pattern,seed:level.seed,history:state.history,moved:state.moved}))
+ const {key,pattern,seed,keep}=level,{history,moved}=state
+ write(key,JSON.stringify({pattern,seed,keep,history,moved}))
 }
 let strip, builtins=0
 function addPersonal(art,b){
@@ -84,7 +87,7 @@ async function init(){
  }
  if(!levels.length){
   $('notice').textContent='没有可用的图纸，请刷新重试'
-  $('controls').hidden=true
+  $('notice').hidden=false
   return
  }
  const selected=levels.find(l=>l.key===requested)
@@ -101,7 +104,7 @@ async function choose(chart){
   await materialize(chart)
   let record
   try{record=previous(chart)}catch{warn('存档无法读取，已从头开始。')}
-  const next=plan(chart,record?record.seed??0:undefined)
+  const next=plan(chart,record?record.seed??0:undefined,record?.keep)
   state=saved(next,record)
   level=next
  }catch{
@@ -112,13 +115,15 @@ async function choose(chart){
   return
  }finally{
   busy=false
-  $('controls').inert=!level
+  $('controls').inert=$('settings').disabled=!level
  }
  $('notice').hidden=true
  const number=String(levels.indexOf(chart)+1).padStart(2,'0')
  $('number').textContent=antDifficulty(level)+' · '+number
  $('number').dataset.tier=antDifficulty(level)
  $('title').textContent=$('title').title=level.title
+ thumbnail($('picture'),level)
+ $('detail').textContent=level.w+' × '+level.h+' 格 · '+level.count+' 色'
  $('studio').href='../?ant='+encodeURIComponent(level.key)
  $('studio').title='在拼豆工坊打开《'+level.title+'》'
  $('total').textContent=$('progress').max=level.cells.length
@@ -132,7 +137,7 @@ function progress(n){
 }
 function box(b,i){
  const playable=i!==undefined&&b
- const node=document.createElement(playable?'button':'div')
+ const node=make(playable?'button':'div')
  if(!b){node.className='vacant';return node}
  node.className='box'
  node.style.setProperty('--c',level.colors[b.color])
@@ -178,7 +183,7 @@ function controls(message){
   running?'已有 '+running+' 队出发，可以继续选盒':
   waiting.length===SLOTS?'三盒都缺豆，撤回一步再试试':
   !left?'已搬空画板，去工坊拼出这幅画吧！':
-  !state.history.length?'点第一排盒子，最多 '+prefs.teams+' 队同时搬豆':
+  !state.history.length?'点第一排，最多 '+prefs.teams+' 队同时搬':
   waiting.length?'先搬别的颜色，缺豆的队伍会自动继续':'先选能碰到画面边缘的颜色')
 }
 function render(message){
@@ -244,7 +249,7 @@ function modal(id,title){
  if(!$('dialog').open)$('dialog').showModal()
 }
 function action(text,fn,style=''){
- const btn=document.createElement('button')
+ const btn=make('button')
  btn.className='btn '+style
  btn.textContent=text
  btn.onclick=()=>{$('dialog').close();fn()}
@@ -278,7 +283,7 @@ function picker(){
  if(busy)return
  const list=$('levels')
  const filters=['全部',...antTiers].map((label,index)=>{
-  const button=document.createElement('button')
+  const button=make('button')
   button.textContent=label
   button.onclick=()=>{
    for(const other of filters)other.setAttribute('aria-pressed',String(button===other))
@@ -289,12 +294,12 @@ function picker(){
  })
  $('filters').replaceChildren(...filters)
  list.replaceChildren(...levels.map((chart,i)=>{
-  const button=document.createElement('button')
-  const description=document.createElement('span'),detail=document.createElement('small')
+  const button=make('button')
+  const description=make('span'),detail=make('small')
   const current=chart.key===level?.key
   let moved=0
   try{moved=current?state.moved:previous(chart)?.moved||0}catch{}
-  const preview=document.createElement(chart.cells?'canvas':'span')
+  const preview=make(chart.cells?'canvas':'span')
   if(chart.cells)thumbnail(preview,chart)
   else{
    preview.className='cover'
@@ -307,7 +312,7 @@ function picker(){
   description.textContent=String(i+1).padStart(2,'0')+' · '+chart.title
   detail.textContent=chart.w+'×'+chart.h+' · '+chart.count+' 色 · '+
    (moved===chart.w*chart.h?'已通关':moved?'已搬 '+moved+' 颗':'未开始')
-  const badge=document.createElement('b')
+  const badge=make('b')
   badge.textContent=badge.dataset.tier=button.dataset.tier
   description.append(detail)
   button.append(preview,description,badge)
@@ -333,19 +338,20 @@ function pop(hz){
 }
 function showSound(){
  $('sound').setAttribute('aria-pressed',String(sound))
- $('speaker').setAttribute('href',sound?'#loud':'#quiet')
+ $('speaker').setAttribute('d',sound?'M16 8q4 4 0 8m3-12q7 8 0 16':'m16 9 6 6m-6 0 6-6')
 }
 let editing=false
 function settings(){
  let saved
  try{saved=JSON.parse(read('settings'))}catch{}
+ if(saved?.teams===4&&!saved.lanes)saved.teams=LANES
  for(const [key,title,min,max,step,value,suffix] of [
   ['speed','移动速度',.25,4,.25,1,' 倍'],
   ['size','蚂蚁大小',.5,2,.1,1,' 格'],
-  ['teams','同时搬运的队伍',1,LANES,1,4,' 队'],
-  ['workers','每队同时搬运上限',1,32,1,32,' 只']
+  ['teams','同时搬运的队伍',1,LANES,1,LANES,' 队'],
+  ['workers','每队同时搬运上限',1,256,1,32,' 只']
  ]){
-  const row=document.createElement('label'),slider=document.createElement('input'),out=document.createElement('output')
+  const row=make('label'),slider=make('input'),out=make('output')
   Object.assign(slider,{type:'range',id:key,min,max,step,defaultValue:value})
   slider.setAttribute('aria-label',title)
   if(Number.isFinite(saved?.[key]))slider.value=saved[key]
@@ -374,7 +380,7 @@ function settings(){
  $('tuning').onsubmit=e=>{
   e.preventDefault()
   for(const s of sliders)prefs[s.id]=s.valueAsNumber
-  write('settings',JSON.stringify(prefs))
+  write('settings',JSON.stringify({...prefs,lanes:LANES}))
   $('dialog').close()
  }
 }

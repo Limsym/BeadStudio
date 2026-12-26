@@ -1,5 +1,5 @@
 // Save the seed and column history to replay a board.
-export const LANES=4, SLOTS=3
+export const LANES=5, SLOTS=3
 const EMPTY=255
 
 export function flatten(art,board){
@@ -63,7 +63,7 @@ function collect(grid,shape,color,limit,visit){
 
 // Deal a valid clearing sequence without reordering any column.
 // Seed zero replays the original fixed-capacity saves exactly.
-export function plan(chart,seed=chart.pattern||1){
+export function plan(chart,seed=chart.pattern||1,keep=null){
  let rng=seed
  function quota(max){
   if(!seed)return max
@@ -72,7 +72,8 @@ export function plan(chart,seed=chart.pattern||1){
   return low+Math.floor(rng/4294967296*(high-low+1))
  }
  const {w,h,cells}=chart,shape=geometry(w,h),grid=cells.slice()
- const lanes=Array.from({length:LANES},()=>[])
+ const lanes=Array.from({length:keep?4:LANES},()=>[])
+ const group=keep||new Set(cells).size>=LANES
  const capacity=Math.max(8,Math.min(32,Math.ceil(cells.length/24)))
  let remaining=grid.length,order=0,last=-1
  while(remaining){
@@ -91,14 +92,20 @@ export function plan(chart,seed=chart.pattern||1){
   if(!count)throw Error('无法生成关卡')
   // Group early repeats before balancing the queues.
   const unused=lanes.find(l=>!l.length)
-  const same=lanes.find(l=>l.at(-1)?.color===color)
+  const same=group&&lanes.find(l=>l.at(-1)?.color===color)
   const short=lanes.reduce((a,b)=>a.length<=b.length?a:b)
   const lane=same&&(unused||same.length<short.length+2)?same:unused||short
   lane.push({color,count,order:order++,port:lanes.indexOf(lane)})
   remaining-=count
   last=color
  }
- return {...chart,shape,lanes,seed}
+ // Preserve played boxes and the current row of a four-column save.
+ if(keep){
+  const extra=lanes.flatMap((l,i)=>l.splice(keep[i]+1,Math.ceil((l.length-keep[i]-1)/LANES)))
+  for(const b of extra)b.port=4
+  lanes.push(extra.sort((a,b)=>a.order-b.order))
+ }
+ return {...chart,shape,lanes,seed,keep}
 }
 
 export function start(level){

@@ -1,4 +1,4 @@
-import {trails,LANES} from './puzzle.js?v=5'
+import {trails,LANES} from './puzzle.js?v=6'
 
 const reduced=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')||{matches:false}
 const ink='#30202a'
@@ -157,7 +157,7 @@ function sprite(step){
  return copy
 }
 
-export function display(canvas,progress,changed,prefs={speed:1,size:1,teams:4,workers:32}){
+export function display(canvas,progress,changed,prefs={speed:1,size:1,teams:LANES,workers:32}){
  const g=canvas.getContext('2d')
  const floor=document.createElement('canvas')
  const bg=floor.getContext('2d')
