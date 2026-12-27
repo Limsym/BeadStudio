@@ -7,7 +7,7 @@ const path=require('node:path')
 const {gunzipSync}=require('node:zlib')
 const preview=require('../docs/preview.json')
 const art=JSON.parse(gunzipSync(Buffer.from(Object.values(preview)[0],'base64')))
-const scripts=['art-store','board','seaside','targets','view','surface','paint','inspection','controls','keyboard','guide','completion','output','library','pixel-art','picture','web','backups','session'].map(name=>
+const scripts=['art-store','board','seaside','targets','view','surface','paint','inspection','controls','keyboard','guide','completion','features','output','library','pixel-art','picture','web','backups','session'].map(name=>
  fs.readFileSync(path.join(__dirname,'../docs/程序',name+'.js'),'utf8').replace(/\nbegin\(\)\s*$/,'')
 ).join('\n;\n')
 
@@ -7503,7 +7503,7 @@ test('ant return links defer the gallery and never download full artwork when pr
   const fetch=async url=>{
    links.push(url)
    const data=url==='./previews/orange-cat-nap@1.json'?${JSON.stringify(require('../docs/previews/orange-cat-nap@1.json'))}:
-    url==='./catalog.json'?${JSON.stringify(require('../docs/catalog.json'))}:null
+    null
    return {ok:!!data,json:async()=>data}
   }
   const create=document.createElement
@@ -7516,7 +7516,7 @@ test('ant return links defer the gallery and never download full artwork when pr
  assert.ok(run('ready&&workID==="orange-cat-nap@1"&&catalog.size===1'))
  assert.deepEqual([...run('links')],['./previews/orange-cat-nap@1.json'])
  await run('openShelf();webRemainder')
- assert.deepEqual([...run('links')],['./previews/orange-cat-nap@1.json','./catalog.json'])
+ assert.deepEqual([...run('links')],['./previews/orange-cat-nap@1.json','./previews/miku-mint@1.json'])
  assert.ok(run('!webRemainder&&catalog.size===1&&workID==="orange-cat-nap@1"'))
 })
 
@@ -7730,4 +7730,88 @@ test('Christmas winter follows every suggested stroke, resumes the exact frame a
   }`)(a)
   assert.ok(restored,item.title)
  }
+})
+
+// Use the actual online startup and the small static shelf. Only the DOM,
+// IndexedDB, and fetch boundary are simulated.
+function shelfStudio(streams=true){
+ const run=studio()
+ run(fs.readFileSync(path.join(__dirname,'../docs/shelf.js'),'utf8'))
+ const requests=[]
+ const failures=new Set()
+ const fetch=async url=>{
+  requests.push(url)
+  assert.match(url,/^\.\/previews\/[a-z0-9_-]+@\d+\.json\?v=[a-f0-9]{12}$/)
+  return {ok:!failures.has(url.split('?')[0]),json:async()=>JSON.parse(
+   fs.readFileSync(path.join(__dirname,'../docs',url.split('?')[0]),'utf8'))}
+ }
+ run('environment=>Object.assign(globalThis,environment)')({
+  Blob,Response,TextEncoder,fetch,DecompressionStream:streams?DecompressionStream:undefined
+ })
+ run(`
+  const create=document.createElement
+  document.createElement=name=>Object.assign(create(name),{toDataURL:()=>art.reference})
+  personalArt=async()=>({published:false,works:[]})
+  ART=null;catalog.clear();ready=false;loading=true
+ `)
+ return {run,requests,failures}
+}
+test('on-demand startup reads one work and opens the shelf without requesting the entire library',async()=>{
+ for(const streams of [true,false]){
+  const {run,requests}=shelfStudio(streams)
+  await run('webStart()')
+  assert.ok(run('ready&&workID===identity(gardenShelf.works[0])'))
+  assert.equal(run('catalog.size'),require('../docs/catalog.json').length)
+  assert.equal(run('[...catalog.values()].filter(a=>a.palette).length'),1)
+  run('openShelf()')
+  assert.equal(requests.length,streams?0:1)
+  assert.ok(requests.every(url=>url.startsWith('./previews/miku-seaside@1.json?')))
+ }
+})
+test('on-demand previews coalesce, preserve variants, and retry a broken work without fetching originals',async()=>{
+ const {run,requests,failures}=shelfStudio()
+ await run('webStart()')
+ const file='./previews/lotr-01-aragorn@1.json'
+ failures.add(file)
+ await assert.rejects(run('const stub=catalog.get("lotr-01-aragorn@1");ensureArtwork(stub)'))
+ assert.ok(run('catalog.get(identity(stub))===stub'))
+ failures.clear()
+ await run('Promise.all([ensureArtwork(stub),ensureArtwork(stub)])')
+ assert.ok(run('catalog.get(identity(stub)).boards.some(b=>sizeID(b)==="48x60-a2")'))
+ assert.equal(requests.length,2)
+ assert.ok(requests.every(url=>url.startsWith(file+'?v=')))
+})
+test('on-demand startup resumes a saved edition, preserving its progress even on a failed load',async()=>{
+ const {run,requests,failures}=shelfStudio()
+ const id='christmas-eve-door@1'
+ await run(`webStart()`)
+ await run(`(async()=>{const a=await ensureArtwork(catalog.get("${id}"));selectWork(a);bulk(false);await saveWeb(true)})()`)
+ const text=run('localStorage.getItem(webKey)')
+ assert.ok(text&&JSON.parse(text).active===id)
+ for(const fail of [false,true]){
+  const target=shelfStudio()
+  if(fail)target.failures.add('./previews/'+id+'.json')
+  target.run('s=>localStorage.setItem(webKey,s)')(text)
+  await target.run('webStart()')
+  assert.equal(target.requests.length,1)
+  assert.ok(target.run('ready'))
+  assert.equal(target.run('workID')===id,!fail)
+  assert.ok(target.run('beadCount(book.works["'+id+'"].boards["60x80"])>0'))
+ }
+})
+test('on-demand startup can hydrate all existing editions with at most three concurrent requests',async()=>{
+ const {run,requests}=shelfStudio()
+ await run('webStart()')
+ await run(`
+  let concurrent=0,peak=0
+  const fetchPreview=readPreview
+  readPreview=async stub=>{
+   peak=Math.max(peak,++concurrent)
+   try{return await fetchPreview(stub)}finally{concurrent--}
+  }
+  Promise.all([...catalog.values()].map(ensureArtwork))
+ `)
+ assert.equal(run('peak'),3)
+ assert.equal(requests.length,run('catalog.size')-1)
+ assert.ok(run('[...catalog.values()].every(a=>a.palette)'))
 })

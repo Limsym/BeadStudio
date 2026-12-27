@@ -1,22 +1,41 @@
 name: Sync Pixel Garden to ModelScope
 on:
   workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths: ['docs/**', 'tests/**', 'tools/**', 'build-*.cjs', '.github/workflows/modelscope.yml']
   push:
     branches: [main]
     paths: ['docs/**', '.github/workflows/modelscope.yml']
 permissions:
   contents: read
 concurrency:
-  group: modelscope-static
+  group: modelscope-static-${{ github.ref }}
   cancel-in-progress: false
 jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Check shelf, artwork and game data
+        run: node tools/build-assets.cjs --check
+      - name: Run regression suite
+        run: node --test tests/*.test.cjs
   sync:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: verify
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: main
+          ref: ${{ github.sha }}
           persist-credentials: false
       - name: Verify static entry points
         run: |
@@ -39,31 +58,8 @@ jobs:
           git clone --depth 1 https://oauth2@www.modelscope.cn/studios/limsym/ipixelgarden.git "$dest"
           test -z "$(find "$dest" -type l -print -quit)"
           rsync -a --exclude='.git' docs/ "$dest/"
-          python3 - "$dest" <<'PY'
-          import json, sys, gzip, base64, hashlib
-          from pathlib import Path
-          root = Path(sys.argv[1])
-          web = root / '程序/web.js'
-          code = web.read_text()
-          paths = json.loads((root / 'catalog.json').read_text())
-          preview = json.loads((root / 'preview.json').read_text())
-          for name in paths:
-              assert (root / name).is_file()
-              assert json.loads(gzip.decompress(base64.b64decode(preview[name])))['boards']
-          print('Verified preview and original pairs:', len(paths))
-          marker = 'async function getWebJSON(url){'
-          assert code.count(marker) == 1
-          bundle = json.dumps({'./catalog.json':paths, './preview.json':preview}, separators=(',',':'))
-          code = 'const pixelGardenAssets='+bundle+';\n'+code.replace(marker, marker+'\n if(Object.hasOwn(pixelGardenAssets,url))return pixelGardenAssets[url]')
-          web.write_text(code)
-          html = root / 'index.html'
-          import re
-          url = '程序/web.js?v='+hashlib.sha256(code.encode()).hexdigest()[:12]
-          page, count = re.subn(r'程序/web\.js\?v=[\w.-]+',url,html.read_text())
-          assert count == 1
-          html.write_text(page)
-          PY
           node --check "$dest/程序/web.js"
+          node --check "$dest/shelf.js"
           cd "$dest"
           git add --all
           if git diff --cached --quiet; then echo "Already synced"; exit 0; fi

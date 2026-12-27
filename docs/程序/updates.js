@@ -121,11 +121,15 @@
    const refresh=()=>{
     const art=catalog.get(mintID)
     mint.hidden=!art
-    if(art)mint.querySelector('img').src=art.reference
+    if(art)mint.querySelector('img').src=art.reference||art.boards[art.defaultSize].thumb
    }
    refresh()
    if(mint.hidden&&webRemainder)webRemainder.then(refresh)
-   mint.onclick=()=>{dialog.close();openMint()}
+   mint.onclick=()=>{
+    const art=catalog.get(mintID)
+    if(art?.file&&!art.palette)openMint(dialog,mint)
+    else{dialog.close();openMint()}
+   }
   }
   // Additional charts belong to existing works. Keep them out of the
   // new-work count and hide their actions in older offline collections.

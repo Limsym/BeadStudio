@@ -107,7 +107,12 @@ async function readBackupFile(file){
   loadShelfArt?.()
   if(webRemainder)await webRemainder
  }
- if(value?.format===backupFormat)await recognizeTrial(incoming)
+ if(value?.format===backupFormat){
+  const match=incoming&&catalog.get(identity(incoming))
+  // Compare real layers before offering to replace any local progress.
+  if(online&&match?.file&&!match.palette)await ensureArtwork(match)
+  await recognizeTrial(incoming)
+ }
  return value
 }
 function restorePlan(value){

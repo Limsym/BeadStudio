@@ -1,40 +1,6 @@
 let photo=null,draft=null,resizeSource=null,existingSize=null,mergedDraft=false
 let picView=null,mergePanelOpen=false,mergeFocus=0
 let retouchPanelOpen=false,retouchSelected=null,pendingPicture=null
-// Each size and colour setting gets its own palette and progress. Link versions without
-// rewriting an older artwork, including versions made before resizing.
-function isPicture(a){
- return a?.series==='图片制版'&&a.id.startsWith('pic-')&&a.lessons.length===1&&a.boards.length===1
-}
-function samePicture(a,b){
- return isPicture(a)&&isPicture(b)&&(a.pictureRoot||a.id)===(b.pictureRoot||b.id)&&a.reference===b.reference
-}
-function pictureSizes(a){
- return [...catalog.values()].filter(b=>samePicture(a,b)).sort((a,b)=>longEdge(a)-longEdge(b)||pictureLimit(a)-pictureLimit(b))
-}
-function longEdge(a){
- const b=a.boards[0]
- return Math.max(b.w,b.h)
-}
-function pictureSizeLabel(art,progress){
- const b=art.boards[0],t=pictureTolerance(art),meta=measureBoard(b)
- const colors=meta.colors+'色'+(t==null?'':' · '+mergeLevels[t].label)
- const placed=progress?progress.placed:0,correct=progress?progress.correct:0
- const state=!placed?'未开始':correct>=meta.total?'已完成':'已拼 '+progressText(correct,meta.total)
- return b.w+'×'+b.h+'　'+colors+(art.pixelTidy?' · 已整理':'')+' · '+state
-}
-function pictureSaved(art,saved){
- return saved??book?.works?.[identity(art)]?.boards?.[sizeID(art.boards[0])]
-}
-function addPictureSizes(a){
- const menu=$('size')
- menu.children[0].textContent=pictureSizeLabel(a,savedProgress(pictureSaved(a)))
- for(const other of pictureSizes(a)){
-  if(identity(a)===identity(other))continue
-  menu.append(new Option(pictureSizeLabel(other,savedProgress(pictureSaved(other))),'picture:'+identity(other)))
- }
- menu.append(new Option('调整长边格数和颜色…','resize'))
-}
 function pictureValue(id){
  const value=$(id).value
  if(id==='limit'&&value==='auto')return mergeLevels[+$('tolerance').value].max
@@ -59,15 +25,6 @@ function setPictureValue(id,value){
  }
  customField()
 }
-function pictureLimit(a){
- if(Number.isInteger(a.colorLimit)&&a.colorLimit>=a.palette.length&&a.colorLimit<=128)return a.colorLimit
- // The first picture maker had only three choices and stored no ceiling.
- return [16,32,48].find(n=>n>=a.palette.length)||a.palette.length
-}
-function pictureTolerance(a){
- const t=a.colorTolerance
- return Number.isInteger(t)&&mergeLevels[t]&&a.colorLimit===mergeLevels[t].max?t:null
-}
 function pictureControlsState(){
  return {length:$('length').value,customLength:$('customLength').value,limit:$('limit').value,
   customLimit:$('customLimit').value,tolerance:$('tolerance').value,tidy:$('tidy').checked}
@@ -85,7 +42,7 @@ function syncPictureControls(a){
  setPictureValue('limit',level==null?pictureLimit(a):'auto')
  setPictureValue('length',longEdge(a))
 }
-async function resizePicture(){
+async function editPictureSize(){
  if(!isPicture(ART)||!ready||$('shelf').open)return
  resetShelf()
  const source=resizeSource=ART
@@ -216,13 +173,6 @@ function mergeTwoColors(palette,indices,from,to){
  }
  return {palette:outPalette,indices:out,changed}
 }
-// These are craft defaults, not visibility thresholds. The RMS error
-// controls the whole chart. The peak error protects small accents.
-const mergeLevels=[
- {label:'细致',rms:.032,peak:.105,max:12},
- {label:'均衡',rms:.052,peak:.16,max:8},
- {label:'精简',rms:.085,peak:.19,max:6}
-]
 function autoPalette(rows,level,tidy){
  const {rms,peak,max:cap}=mergeLevels[level]
  // On an already small palette the budget can afford a distinct accent
@@ -365,7 +315,7 @@ function clearSample(){
  fillMergeCard('Keep',null,0);fillMergeCard('Change',null,0)
  for(const id of ['mergeCompare','mergeUndo','retouchCompare','retouchUndo'])$(id).hidden=true
 }
-function clearPicture(){
+function resetPictureEditor(){
  const edge=pictureValue('length')
  if(!Number.isInteger(edge)||edge<8||edge>224)setPictureValue('length',32)
  $('tolerance').value='1'
@@ -1047,11 +997,7 @@ $('mergeBox').onkeydown=e=>{
  e.preventDefault?.();e.stopPropagation?.()
  closeMergePanel()
 }
-$('fromPicture').onclick=$('replacePic').onclick=()=>$('picture').click()
-$('picture').onchange=async e=>{
- const file=e.target.files[0]
- e.target.value=''
- if(!file||!$('shelf').open)return
+async function openPictureFile(file){
  const current=shelfTask()
  photo=null;clearSample()
  $('gallery').hidden=true
