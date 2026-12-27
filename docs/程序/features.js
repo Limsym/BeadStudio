@@ -71,7 +71,12 @@ function dialog(help){
  $('caption').textContent=help?'新手指南':'存档与导出'
  $('how').hidden=!help
  $('manage').hidden=help
- if(help){resetPractice();$('how').scrollTop=0}
+ if(help){
+  resetPractice();$('how').scrollTop=0
+  const active=ART?.boards.find(b=>sizeID(b)===key)
+  $('antsOption').hidden=!online
+  $('antsLink').href=active&&playableChart(active)?'ants/?chart='+encodeURIComponent(chartKey(ART,active)):'ants/'
+ }
  else showSaveOptions()
  $('modal').showModal();$('modal').scrollTop=0
 }

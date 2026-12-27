@@ -7520,7 +7520,7 @@ test('ant return links defer the gallery and never download full artwork when pr
  assert.ok(run('!webRemainder&&catalog.size===1&&workID==="orange-cat-nap@1"'))
 })
 
-test('each playable studio size links to its own ant level even with a larger cover',()=>{
+test('gallery stays painting-only and help links to the active ant level',()=>{
  const run=studio()
  const manifest=require('../docs/ants/levels.json')
  const previews=[...new Set(manifest.levels.map(l=>l.key.split('/')[0]))]
@@ -7532,7 +7532,7 @@ test('each playable studio size links to its own ant level even with a larger co
   function playLinks(){
    const links=[]
    function scan(node){
-    if(node.className==='playAnts')links.push(node.href)
+    if(node.href?.startsWith('ants/'))links.push(node.href)
     for(const child of node.children||[])scan(child)
    }
    for(const entry of $('catalog').children)if(!entry.hidden)scan(entry)
@@ -7540,10 +7540,14 @@ test('each playable studio size links to its own ant level even with a larger co
   }
   tiles()
  `)
- const links=items=>items.map(l=>'ants/?chart='+encodeURIComponent(l.key)).sort()
- assert.deepEqual([...run('playLinks()')].sort(),links(manifest.levels))
+ assert.deepEqual([...run('playLinks()')],[])
  run('$("shelfQuery").value="16x16";tiles()')
- assert.deepEqual([...run('playLinks()')].sort(),links(manifest.levels.filter(l=>l.w===16&&l.h===16)))
+ assert.deepEqual([...run('playLinks()')],[])
+ for(const level of manifest.levels){
+  const [id,size]=level.key.split('/')
+  run('(id,size)=>{ART=catalog.get(id);key=size;dialog(true);$("modal").close()}')(id,size)
+  assert.equal(run('$("antsLink").href'),'ants/?chart='+encodeURIComponent(level.key))
+ }
 })
 
 const pancakes=[
