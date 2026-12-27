@@ -9,6 +9,8 @@ function shelfTask(){
 }
 function resetShelf(){
  shelfRevision++
+ cancelTile()
+ shelfObserver?.disconnect()
  clearPicture()
 }
 function verifyArt(a){
@@ -38,7 +40,16 @@ function verifyArt(a){
 }
 function verifyEntry(art,entry){
  if(!entry)return
- if(!entry.boards||!entry.boards[entry.current]||!Object.entries(entry.boards).every(([k,v])=>valid(v,art)&&k===v.size))throw Error('进度与图纸版本不符')
+ // A listing knows the dimensions but does not contain the colour layers.
+ // Full cell-by-cell validation is repeated when the work is fetched.
+ function matches([k,v]){
+  if(!v||k!==v.size)return false
+  if(!shelfStub(art))return valid(v,art)
+  const b=art.boards.find(x=>sizeID(x)===k)
+  return b&&v.project===identity(art)&&typeof v.placed==='string'&&
+   decode(v.placed).length===b.w*b.h*Math.ceil(art.lessons.length/8)
+ }
+ if(!entry.boards||!entry.boards[entry.current]||!Object.entries(entry.boards).every(matches))throw Error('进度与图纸版本不符')
 }
 async function scan(dir,store,current=()=>true){
  const cards=new Map(),warnings=[]
@@ -80,9 +91,43 @@ function openGuided(art,board){
  // A returning maker should keep the precise frame they left on screen.
  if(mode===1&&!filled[st])locate()
 }
-function openMint(){
+function shelfStub(art){return !!art?.file&&!art.palette}
+let tileNotice=null
+function cancelTile(){
+ tileNotice?.remove?.()
+ tileNotice=null
+}
+// Keep the dialog open until the requested edition has passed validation.
+// A stale response may populate the cache but must not change the board.
+async function chooseBoard(art,board,dialog,button){
+ cancelTile()
+ if(shelfStub(art)){
+  const label=document.createElement('span')
+  label.setAttribute('role','status')
+  label.textContent='正在读取图纸…'
+  button.append(label)
+  tileNotice=label
+  const visit=dialog===$('shelf')?shelfTask():()=>button.isConnected!==false
+  const current=()=>tileNotice===label&&dialog.open&&visit()
+  try{
+   art=await ensureArtwork(art)
+   if(!current())return
+   const selected=art.boards.find(b=>sizeID(b)===sizeID(board))
+   if(!selected)throw Error('图纸版本不匹配')
+   board=selected
+  }catch{
+   if(current())label.textContent='未能打开，请再点一次重试'
+   return
+  }
+  cancelTile()
+ }
+ openGuided(art,board)
+ dialog?.close()
+}
+$('updates').addEventListener('close',()=>{if(!$('updates').open&&!$('shelf').open)cancelTile()})
+function openMint(dialog,button){
  const art=catalog.get(mintID)
- if(art)openGuided(art,art.boards[art.defaultSize])
+ if(art)return chooseBoard(art,art.boards[art.defaultSize],dialog,button)
 }
 function collectionNumber(art){
  return art.series==='指环王'&&art.id.match(/^lotr-(\d{2})-[a-z-]+$/)?.[1]
@@ -96,6 +141,7 @@ function studyBoard(art){
 // their own design and progress. Browsing the original must not switch works.
 let printVisit=0
 async function viewPrint(art){
+ cancelTile()
  const dialog=$('printView'),status=$('printInfo'),frame=$('printFrame'),download=$('printDownload')
  const visit=++printVisit,current=()=>dialog.open&&visit===printVisit
  $('printTitle').textContent=art.title
@@ -110,6 +156,10 @@ async function viewPrint(art){
   status.textContent='未能加载原画，仍可继续拼图。'
   $('printRetry').hidden=false
   $('printRetry').onclick=()=>viewPrint(art)
+ }
+ if(shelfStub(art)){
+  try{art=await ensureArtwork(art)}catch{return failed()}
+  if(!current())return
  }
  if(!await loadOriginal(art))return failed()
  if(!current())return
@@ -153,8 +203,13 @@ function progressText(num,sum){
 // topmost bead after switching to simplified layers. Colours come from the
 // cells actually used, not from the work's whole palette.
 function sizeUsage(art,board,saved){
- const id=identity(art),meta=boardUsage(board,saved,id),trim=trimmedSaved(id,saved)
+ const id=identity(art),trim=trimmedSaved(id,saved)
+ const meta=shelfStub(art)?(trim?board.visible:board):boardUsage(board,saved,id)
  const full=saved?savedProgress(saved):{placed:0,correct:0}
+ if(trim&&shelfStub(art)){
+  return {total:meta.total,colors:meta.colors,mode:'精简',started:!!full.placed,
+   state:full.placed?'有进度':'未开始'}
+ }
  const shown=saved?(trim?visibleProgress(board,saved,true):full.placed):0
  const correct=saved?(trim?visibleProgress(board,saved):full.correct):0
  const started=full.placed>0||shown>0
@@ -163,6 +218,7 @@ function sizeUsage(art,board,saved){
  return {rounds:saved?.rounds,total:meta.total,colors:meta.colors,trim,mode,any:full.placed,shown,correct,started,state}
 }
 function usageStateText(u){
+ if(u.state==='有进度')return u.state
  if(u.rounds&&!u.rounds.credited)return '第 '+fmt(u.rounds.count+1)+' 轮 · '+progressText(u.correct,u.total)
  if(u.state==='已完成'&&u.rounds?.count>1)return '已完成 '+fmt(u.rounds.count)+' 次'
  return !u.started?'未开始':u.state==='已完成'||u.state==='叠画有进度'?u.state:'已拼 '+u.state
@@ -179,14 +235,32 @@ function usageText(u,board){
 }
 // Each size can have its own design. Show the chart's actual cells even
 // after the high-resolution painting has replaced the quick reference.
-function chartThumbnail(art,board){
+let shelfObserver
+const pendingThumbs=new WeakMap()
+function chartThumbnail(art,board,lazy=false){
  const icon=make(board.w,board.h)
- paintGrid(icon,board.layers.map(decode),colorBytes(art.palette))
+ function drawThumb(){
+  if(!shelfStub(art)){
+   paintGrid(icon,board.layers.map(decode),colorBytes(art.palette))
+   return
+  }
+  const img=new Image()
+  img.onload=()=>{
+   const g=icon.getContext('2d')
+   g.imageSmoothingEnabled=false
+   g.drawImage(img,0,0,board.w,board.h)
+  }
+  img.src=board.thumb
+ }
+ if(lazy&&shelfObserver){
+  pendingThumbs.set(icon,drawThumb)
+  shelfObserver.observe(icon)
+ }else drawThumb()
  icon.setAttribute('aria-hidden','true')
  return icon
 }
 function studyButton(button,art,study,dialog){
- const size=sizeID(study),icon=chartThumbnail(art,study)
+ const size=sizeID(study),icon=chartThumbnail(art,study,dialog===$('shelf'))
  const data=book?.works?.[identity(art)]?.boards?.[size]
  const u=sizeUsage(art,study,data)
  const fine=study.w>32||study.h>32
@@ -211,7 +285,7 @@ function studyButton(button,art,study,dialog){
   box.append(name,meta)
  }
  button.replaceChildren(icon,box)
- button.onclick=()=>{dialog.close();openGuided(art,study)}
+ button.onclick=()=>chooseBoard(art,study,dialog,button)
 }
 // All of an illustration's sizes count as one work. Changing the
 // filter never selects a chart or writes a save.
@@ -241,9 +315,39 @@ function shelfButtons(labels,counts,active){
   button.setAttribute('aria-pressed',id===active)
  }
 }
+// Search the entire directory, but never need to construct 1,000 cards
+// (and their canvases and action buttons) just to show the first page.
+let shelfRows=[],shelfJump=''
+const shelfBatch=24
+function showShelfPage(rows){
+ const list=$('catalog')
+ list.replaceChildren()
+ shelfObserver?.disconnect()
+ const jump=shelfJump
+ shelfJump=''
+ const target=rows.findIndex(({dataset:d})=>jump?d.number===jump:d.work===workID)
+ if(target>=shelfBatch)rows.unshift(...rows.splice(target,1))
+ let next=0
+ function appendPage(){
+  for(const row of rows.slice(next,next+shelfBatch))appendTile(row)
+  next+=shelfBatch
+  if(next>=rows.length)return
+  const more=document.createElement('button')
+  more.type='button'
+  more.textContent='查看更多 · 还有 '+(rows.length-next)+' 幅'
+  more.onclick=()=>{
+   const first=list.children.length-1
+   more.remove()
+   appendPage()
+   list.children[first]?.querySelector?.('.artCover')?.focus?.()
+  }
+  list.append(more)
+ }
+ appendPage()
+}
 function filterShelf(id=shelfGroup){
- const list=$('catalog'),cards=[...list.children]
- const works=cards.filter(card=>card.dataset.work)
+ const paged=shelfRows.length>2*shelfBatch
+ const works=paged?shelfRows:[...$('catalog').children].filter(card=>card.dataset.work)
  const includes=(card,group)=>{
   if(group==='recentWorks')return shelfRecent?.has(card.dataset.work)
   if(group==='middleWorks')return card.dataset.number
@@ -281,8 +385,10 @@ function filterShelf(id=shelfGroup){
  $('shelfPrint').hidden=term!=='16x16'||!small
  $('shelfEmpty').hidden=!works.length||shown>0
  $('shelfMatches').textContent=term?'找到 '+shown+' 幅':''
+ if(paged)showShelfPage(works.filter(row=>!row.hidden))
 }
 function browseShelf(id=shelfGroup){
+ cancelTile()
  // Keep the canvases while typing. Rebuild only when the cover changes.
  if($('catalog').dataset.design!==shelfDesign())tiles(id)
  else filterShelf(id)
@@ -301,8 +407,19 @@ $('showEveryWork').onclick=()=>{
  browseShelf('allWorks')
  $('shelfQuery').focus?.()
 }
-function tiles(group=shelfGroup){
+function tiles(group=shelfGroup,jump=''){
  let list=$('catalog');list.replaceChildren()
+ shelfObserver?.disconnect()
+ if(typeof IntersectionObserver==='function'&&!shelfObserver){
+  shelfObserver=new IntersectionObserver(entries=>{
+   for(const {target,isIntersecting} of entries){
+    if(!isIntersecting)continue
+    shelfObserver.unobserve(target)
+    pendingThumbs.get(target)?.()
+    pendingThumbs.delete(target)
+   }
+  },{root:list,rootMargin:'180px'})
+ }
  const game=$('antsLink'),active=ART?.boards.find(b=>sizeID(b)===key)
  game.hidden=!online
  game.href=active&&playableChart(active)?'ants/?chart='+encodeURIComponent(chartKey(ART,active)):'ants/'
@@ -310,9 +427,30 @@ function tiles(group=shelfGroup){
  list.dataset.design=design
  $('dismiss').hidden=!ART
  if(!catalog.size){let t=document.createElement('p');t.textContent='还没有作品。选择一张图片，制作你的第一幅拼图。';list.append(t)}
- for(let [id,a] of catalog){
+ shelfJump=jump
+ shelfRows=Array.from(catalog,([id,a])=>{
+  const study=studyBoard(a),requested=requestedBoard(a,design)
+  const dataset={work:id}
+  if(requested)dataset.match=design
+  if(study){
+   dataset.number=collectionNumber(a)
+   if(a.boards.some(b=>sizeID(b)==='16x16'))dataset.pocket='1'
+   const subject=a.subject||study.name
+   if(subject==='人物'||subject==='小像')dataset.kind='portraits'
+   if(subject==='场景'||subject==='小景')dataset.kind='places'
+  }
+  const name=id===mintID?'薄荷糖 · 入门':a.title
+  dataset.search=shelfTerm([a.series,a.title,a.id,name].join(' '))+
+   ' '+a.boards.map(b=>typeof b.name==='string'?shelfTerm(b.name):'').join(' ')
+  if(Object.values(book.works[id]?.boards||{}).some(saved=>savedProgress(saved).placed>0))dataset.started='1'
+  return {id,a,study,requested,dataset}
+ })
+ if(shelfRows.length<=2*shelfBatch)for(const row of shelfRows)appendTile(row)
+ filterShelf(group)
+}
+function appendTile({id,a,study,requested,dataset}){
+ const list=$('catalog'),design=list.dataset.design
  let card=document.createElement('div'),cover,title=document.createElement('b'),by=document.createElement('small'),info=document.createElement('small')
- const study=studyBoard(a),requested=requestedBoard(a,design)
  const e=book.works[id],pair=!!study||a.boards.length>1
  const b=requested||(!study&&a.boards.find(b=>sizeID(b)===e?.current))||a.boards[a.defaultSize]
  card.className='artCard'+(id===workID&&(!study&&!requested||key===sizeID(b))?' current':'')
@@ -324,10 +462,11 @@ function tiles(group=shelfGroup){
   const t=pictureTolerance(a)
   by.textContent='图片制版 · '+(t==null?'自定色数上限 '+pictureLimit(a):'自动'+mergeLevels[t].label)+(a.pixelTidy?' · 已整理':'')
  }
- if(requested)cover=chartThumbnail(a,b)
- else if(study)cover=chartThumbnail(a,a.boards.reduce((a,b)=>a.w*a.h>b.w*b.h?a:b))
+ if(requested)cover=chartThumbnail(a,b,true)
+ else if(study)cover=chartThumbnail(a,a.boards.reduce((a,b)=>a.w*a.h>b.w*b.h?a:b),true)
  else{
-  cover=new Image();cover.alt='';cover.src=a.reference
+  cover=new Image();cover.alt='';cover.loading='lazy';cover.decoding='async'
+  cover.src=a.reference||a.boards[a.defaultSize].thumb
  }
  if(id===mintID){
   card.classList.add('starter')
@@ -336,7 +475,6 @@ function tiles(group=shelfGroup){
  }
  if(study)by.textContent=a.series+' '+collectionNumber(a)+' · '+(b.name||'主图')
  const bu=sizeUsage(a,b,e?.boards?.[sizeID(b)])
- const started=Object.entries(e?.boards||{}).some(([,snapshot])=>savedProgress(snapshot).placed>0)
  const action=sizeAction(bu),mark=sizeActionMark(bu)
  info.textContent=usageText(bu,b)+(id===workID&&key===sizeID(b)?' · 当前':'')
  info.title=info.textContent
@@ -364,9 +502,7 @@ function tiles(group=shelfGroup){
  }
  coverButton.setAttribute('aria-label',action+' '+a.title+' · '+info.textContent)
  function openWork(){
-  if(id===mintID)openMint()
-  else openGuided(a,b)
-  $('shelf').close()
+  return chooseBoard(a,b,$('shelf'),coverButton)
  }
  card.onclick=openWork
  coverButton.onclick=e=>{e?.stopPropagation?.();openWork()}
@@ -390,13 +526,6 @@ function tiles(group=shelfGroup){
  if(pair){
   const wrap=document.createElement('div')
   wrap.className='collectionPair'
-  if(study){
-   wrap.dataset.number=collectionNumber(a)
-   if(a.boards.some(b=>sizeID(b)==='16x16'))wrap.dataset.pocket='1'
-   const subject=a.subject||study.name
-   if(subject==='人物'||subject==='小像')wrap.dataset.kind='portraits'
-   if(subject==='场景'||subject==='小景')wrap.dataset.kind='places'
-  }
   wrap.append(card)
   const otherSizes=a.boards.filter(chart=>chart!==b&&(!requested||dimensions(chart)===design))
    .sort((x,y)=>x.w*x.h-y.w*y.h)
@@ -408,14 +537,7 @@ function tiles(group=shelfGroup){
   }
   list.append(wrap)
  }else list.append(card)
- list.lastChild.dataset.work=id
- if(requested)list.lastChild.dataset.match=design
- // A mini chart can have its own title, such as 白树七星.
- list.lastChild.dataset.search=shelfTerm([a.series,a.title,a.id,title.textContent].join(' '))+
-  ' '+a.boards.map(b=>typeof b.name==='string'?shelfTerm(b.name):'').join(' ')
- if(started)list.lastChild.dataset.started='1'
- }
- filterShelf(group)
+ Object.assign(list.lastChild.dataset,dataset)
 }
 function openShelf(group='allWorks',target,recent=null){
  if(!ready||op||touches.size||navigating!==null)return
@@ -424,10 +546,22 @@ function openShelf(group='allWorks',target,recent=null){
  // A size link opens the matching covers without changing the active chart.
  const size=/^\d+x\d+$/.test(target)?target.replace('x','×'):''
  $('shelfQuery').value=size
- tiles()
+ tiles(group,target)
  $('shelf').showModal()
  const list=$('catalog')
  list.scrollTop=0
+ // Only this layered design can hide saved marks under other layers.
+ // Recover its exact visible progress on demand without blocking the shelf.
+ const seaside=catalog.get('miku-seaside@1'),visit=shelfRevision
+ if(shelfStub(seaside)&&Object.values(book.works['miku-seaside@1']?.boards||{}).some(
+  saved=>trimmedSaved('miku-seaside@1',saved)&&savedProgress(saved).placed)){
+  ensureArtwork(seaside).then(()=>{
+   if(!$('shelf').open||visit!==shelfRevision||tileNotice)return
+   const scroll=list.scrollTop
+   tiles()
+   list.scrollTop=scroll
+  }).catch(()=>{}) // The coarse “有进度” label remains correct offline.
+ }
  if(group==='recentWorks'||size)return
  const entry=[...list.children].find(card=>!card.hidden&&(target?card.dataset.number===target:card.dataset.work===workID))
  if(entry){

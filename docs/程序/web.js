@@ -161,23 +161,92 @@ async function gameArt(target,personal){
  }catch{result.warning='无法读取这张搬豆图纸。'}
  return result
 }
-async function publishedArt(previewsOnly=false){
+// The static shelf contains metadata, compact thumbnails, and one starter.
+// Do not hydrate a work just to display or search a card.
+const previewJobs=new WeakMap(),previewQueue=[]
+let previewsInFlight=0
+function drainPreviews(){
+ while(previewsInFlight<3&&previewQueue.length){
+  const next=previewQueue.shift()
+  previewsInFlight++
+  next().finally(()=>{previewsInFlight--;drainPreviews()})
+ }
+}
+function queuePreview(job){
+ return new Promise((resolve,reject)=>{
+  previewQueue.push(()=>job().then(resolve,reject))
+  drainPreviews()
+ })
+}
+function shelfIndex(){
+ return typeof gardenShelf!=='undefined'&&gardenShelf?.format==='bead-shelf-1'?gardenShelf:null
+}
+function checkPreview(stub,art){
+ if(identity(art)!==identity(stub)||art.boards.length!==stub.boards.length||
+    art.defaultSize!==stub.defaultSize||art.lessons.length!==stub.lessons.length||
+    art.boards.some((b,i)=>sizeID(b)!==sizeID(stub.boards[i])))throw Error('作品版本已变化，请刷新后再试。')
+ return art
+}
+async function readPreview(stub){
+ const shelf=shelfIndex()
+ if(stub===shelf?.works[0]&&shelf.starter&&typeof DecompressionStream==='function'){
+  try{return checkPreview(stub,await quickBoard(shelf.starter,stub.file))}
+  catch{globalThis.performance?.mark('garden:starter-fallback')}
+ }
+ // A browser without streaming decompression needs at most this single
+ // uncompressed preview. The original is reserved for viewing and export.
+ const url='./previews/'+identity(stub)+'.json?v='+stub.version
+ const data=await getWebJSON(url)
+ if(data.file!==stub.file)throw Error('作品路径不匹配')
+ if(globalThis.crypto?.subtle&&typeof TextEncoder!=='undefined'){
+  const bytes=new TextEncoder().encode(JSON.stringify(data))
+  const digest=await crypto.subtle.digest('SHA-256',bytes)
+  const version=Array.from(new Uint8Array(digest,0,6),n=>n.toString(16).padStart(2,'0')).join('')
+  if(version!==stub.version)throw Error('作品数据已更新，请刷新后再试。')
+ }
+ return checkPreview(stub,boardPreview(data.art,data.file))
+}
+async function ensureArtwork(stub){
+ if(stub.palette||!stub.file)return stub
+ const id=identity(stub),current=catalog.get(id)
+ if(current?.palette)return current
+ if(!previewJobs.has(stub)){
+  const task=queuePreview(async()=>{
+   try{
+    const art=await readPreview(stub)
+    verifyEntry(art,book.works[id])
+    if(catalog.get(id)===stub)catalog.set(id,art)
+    return art
+   }catch(error){
+    globalThis.performance?.mark('garden:preview-error')
+    throw error
+   }finally{previewJobs.delete(stub)}
+  })
+  previewJobs.set(stub,task)
+ }
+ return previewJobs.get(stub)
+}
+async function publishedArt(){
  const result={published:true,works:[],warning:''}
- try{
-  const [paths,fast]=await Promise.all([getWebJSON('./catalog.json'),
-   typeof DecompressionStream==='function'?getWebJSON('./preview.json').catch(()=>({})):{}])
-  if(!Array.isArray(paths)||!paths.length)throw Error('Empty catalog')
-  const files=await Promise.allSettled(paths.map(async file=>{
-   if(!/^作品\/[^/]+\.bead\.json$/.test(file))throw Error('Invalid artwork path')
-   if(fast?.[file])try{return await quickBoard(fast[file],file)}catch{}
-   // In a game session a failed preview must not trigger a full library download.
-   if(previewsOnly)throw Error('Preview unavailable')
-   return verifyArt(await getWebJSON('./'+file))
-  }))
-  for(const f of files)if(f.status==='fulfilled')result.works.push(f.value)
-  if(result.works.length!==files.length)throw Error('Missing artwork')
- }catch{
-  result.warning='部分在线图纸未能载入。请检查网络，稍后刷新。'
+ const shelf=shelfIndex()
+ if(!Array.isArray(shelf?.works)||!shelf.works.length){
+  // If the shelf script itself failed, keep the small practice board
+  // available. Do not probe the whole catalog or fetch any originals.
+  result.warning='作品目录未载入，刷新可重试。'
+  try{
+   const data=await getWebJSON('./previews/'+mintID+'.json')
+   if(identity(data.art)===mintID&&/^作品\/[^/]+\.bead\.json$/.test(data.file))
+    result.works.push(boardPreview(data.art,data.file))
+  }catch{}
+  return result
+ }
+ for(const a of shelf.works){
+  if(!/^[a-z0-9_-]+@[0-9]+$/.test(identity(a))||!/^作品\/[^/]+\.bead\.json$/.test(a.file)||
+     !/^[a-f0-9]{12}$/.test(a.version)||!a.boards?.[a.defaultSize]||!a.lessons?.length){
+   result.warning='部分图纸信息有误，刷新可重试。'
+   continue
+  }
+  result.works.push(a)
  }
  return result
 }
@@ -195,6 +264,7 @@ async function personalArt(){
 }
 let webRemainder=null,loadShelfArt=null
 async function webStart(){
+ globalThis.performance?.mark('garden:opening')
  $('linktitle').textContent='正在打开拼豆工坊'
  $('linkdesc').textContent='正在读取图纸和本机进度…'
  linker.querySelector('.tag').textContent='BeadStudio　 /　 拼豆工坊'
@@ -243,7 +313,7 @@ async function webStart(){
     }
     try{verifyEntry(a,book.works[id])}
     catch{
-     if(ready){
+     if(ready||!a.palette){
       // A late catalogue entry must not erase progress or interrupt the
       // active work. Leave the unrecognized entry in storage untouched.
       notices.push('「'+a.title+'」与旧进度不匹配，已保留存档并跳过这幅作品。')
@@ -259,7 +329,7 @@ async function webStart(){
   // start with the published default. A slower source only fills the shelf.
   const target=location.search?.startsWith('?ant=')&&new URLSearchParams(location.search).get('ant')
   const myWorks=personalArt(),linked=target&&target!=='make'
-  const onlineWorks=linked?gameArt(target,myWorks):publishedArt(target==='make')
+  const onlineWorks=linked?gameArt(target,myWorks):publishedArt()
   const first=await Promise.race([onlineWorks,myWorks])
   const resume=first.works.some(a=>identity(a)===book.active)
   const early=!target&&(resume||!book.active&&first.published&&first.works.length>0)
@@ -283,7 +353,7 @@ async function webStart(){
     loadShelfArt=()=>{
      loadShelfArt=null
      $('galleryHint').textContent=hint+' 正在载入其余作品…'
-     loadRest(publishedArt(true),published.works[0])
+     loadRest(publishedArt(),published.works[0])
     }
     $('openUpdates').addEventListener('click',()=>loadShelfArt?.(),{capture:true,once:true})
    }
@@ -293,14 +363,27 @@ async function webStart(){
   const requested=catalog.get(artID)
   const board=requested?.boards.find(b=>sizeID(b)===size)
   const active=board?requested:catalog.get(book.active)
-  const fallback=!target&&book.active&&!active
-  selectWork(active||catalog.values().next().value,board?size:undefined)
+  let chosen=active||catalog.values().next().value
+  let missed=!!(!target&&book.active&&!active)
+  try{chosen=await ensureArtwork(chosen)}
+  catch{
+   // Limit startup recovery to one different work, never fan out. No
+   // progress from an unavailable or incompatible edition is overwritten.
+   const alternative=[...catalog.values()].find(a=>a!==chosen)
+   if(!alternative)throw Error('没有可用图纸')
+   missed=true
+   notices.push('「'+chosen.title+'」未打开，进度已保留，可在作品库重试。')
+   chosen=await ensureArtwork(alternative)
+  }
+  selectWork(chosen,board&&identity(chosen)===artID?size:undefined)
+  globalThis.performance?.mark('garden:board-ready')
+  globalThis.performance?.measure?.('garden:startup','garden:opening','garden:board-ready')
   $('galleryHint').textContent=[hint,...notices,early?'正在载入其余作品…':''].join(' ').trim()
   document.body.classList.add('connected');loading=false;ready=true
   if(warning)blockWebSave(warning)
   else{
    webStatus()
-   if(fallback)note('上次的作品暂未载入，原进度已保留')
+   if(missed)note('上次的作品暂未载入，原进度已保留')
    else if(!early&&notices.length)note('部分作品未加载，详见作品库')
   }
   linker.close();bounds()

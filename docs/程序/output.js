@@ -81,23 +81,8 @@ function result(placed,through=N,s=16){
  }
  return canvas
 }
-function download(blob,file){
- const url=URL.createObjectURL(blob)
- try{
-  const el=document.createElement('a')
-  el.href=url;el.download=file;el.click()
- }finally{setTimeout(()=>URL.revokeObjectURL(url),60000)}
-}
 function pngBlob(canvas){
  return new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(Error('PNG'))))
-}
-function pngBusy(review,busy){
- const controls=$(review?'exportView':'imageGrid')
- if(review){reviewSaving=busy;$('playAgain').disabled=busy}
- controls.disabled=busy||review&&(reviewFailed||reviewHold!==null)
- controls.setAttribute('aria-busy',busy)
- if(review)controls.textContent=busy?'正在生成…':showingFinish?'保存成品图':'导出当前画面 PNG'
- else $('imageStyle').textContent=busy?'正在生成 PNG…':(pixel?'方块像素':'拼豆')+' · PNG'
 }
 async function savePng(source,name,{review=false,smaller=false,retry}={}){
  const visit=review?reviewVisit:fileVisit
@@ -152,7 +137,7 @@ function output(s){
 // independent of the drawing layer, camera, tools and undo history.
 let reviewStops=[],reviewFrame=0,displayedLayer=0,reviewVisit=0
 let reviewHold=null,otherFrame=null
-let reviewSmall=false,reviewFailed=false,reviewSaving=false,showingFinish=false
+let reviewSmall=false,reviewFailed=false,showingFinish=false
 function reviewLayer(){return reviewStops[+$('through').value-1]}
 function viewedLayer(){
  if(reviewHold===null)return reviewLayer()
@@ -256,7 +241,7 @@ function setReviewMode(finish){
  pngBusy(true,reviewSaving)
  updateReview()
 }
-function openReview(through,finish=false){
+function showReview(through,finish=false){
  if(op||touches.size||!placedCount())return
  cancelFinish()
  reviewVisit++
@@ -284,12 +269,7 @@ $('keepsake').onclick=()=>{
  setReviewMode(true)
  $('finishTitle').focus?.({preventScroll:true})
 }
-$('review').onclick=()=>openReview()
 $('playAgain').onclick=playAgain
-$('reviewHere').onclick=()=>{
- if(boardComplete())playAgain()
- else openReview(st)
-}
 $('earlier').onclick=()=>{$('through').stepDown();updateReview()}
 $('later').onclick=()=>{$('through').stepUp();updateReview()}
 $('through').oninput=()=>updateReview()
@@ -348,16 +328,3 @@ $('viewer').onclose=()=>{
  showingFinish=false
  $('frame').replaceChildren()
 }
-$('demo').onclick=()=>output(-2)
-$('one').onclick=()=>output(st);$('all').onclick=()=>output(0);$('mine').onclick=()=>output(-1)
-function dialog(help){
- if(op||touches.size)return
- $('caption').textContent=help?'新手指南':'存档与导出'
- $('how').hidden=!help
- $('manage').hidden=help
- if(help){resetPractice();$('how').scrollTop=0}
- else showSaveOptions()
- $('modal').showModal();$('modal').scrollTop=0
-}
-$('close').onclick=()=>$('modal').close();$('help').onclick=()=>dialog(true);$('files').onclick=()=>dialog(false)
-ref.onload=draw
