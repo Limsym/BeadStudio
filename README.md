@@ -1,6 +1,8 @@
 # BeadStudio · 拼豆工坊
 
-**[打开拼豆工坊](https://limsym.github.io/BeadStudio/)**　·　**[玩蚂蚁搬豆](https://limsym.github.io/BeadStudio/ants/)**　·　[更新日志](https://limsym.github.io/BeadStudio/#updates)　·　[分层作品包](docs/作品)　·　[插画原稿](artwork)　·　[设计指导](作品设计/设计指导.md)　·　[v0.2 体验路线图](ROADMAP.md)
+**打开拼豆工坊**　[GitHub Pages](https://limsym.github.io/BeadStudio/)　·　[Netlify](https://ipixelgarden.netlify.app/)　·　[魔搭](https://www.modelscope.cn/studios/limsym/ipixelgarden?mode=full)　（各站进度独立保存）
+
+**[玩蚂蚁搬豆](https://limsym.github.io/BeadStudio/ants/)**　·　[更新日志](https://limsym.github.io/BeadStudio/#updates)　·　[分层作品包](docs/作品)　·　[插画原稿](artwork)　·　[设计指导](作品设计/设计指导.md)　·　[v0.2 体验路线图](ROADMAP.md)
 
 **第一次拼，试试初音未来《薄荷糖》。** 在「作品库」选择「薄荷糖 · 入门」，17 × 14 格，单层 7 色，共 238 颗。点「拼 7 颗」拼出第一排刘海，跟着绿框点颗数按钮或按 `D`，约五分钟就能拼完。也可以自己逐颗点。 [查看图案](artwork/初音未来-薄荷糖.png) · [查看图纸](docs/作品/初音未来-薄荷糖.bead.json)
 
