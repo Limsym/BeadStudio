@@ -446,7 +446,7 @@ $('size').onchange=e=>{
   selectWork(sibling)
  }else load(+choice)
  // Compare sizes at full view without losing the restored drawing camera.
- switchTo(1)
+ switchTo(placedCount()?1:2)
  switchSizeNote(ART.boards.findIndex(b=>sizeID(b)===key))
 }
 $('place').onclick=placeTarget

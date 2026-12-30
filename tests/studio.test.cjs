@@ -67,6 +67,8 @@ function studio(index=1,offline=false,view='whole'){
  `)
  run(`
   ready=true;book={format,active:'',works:{}}
+  function startBlank(){if(mode===2&&!placedCount())locate()}
+  function openGuided(a,b){openArtwork(a,b);startBlank()}
   const updateWorkbench=ui
   ui=()=>{}
   bead=()=>document.createElement('canvas')
@@ -242,6 +244,8 @@ test('Mint plays from the shelf at full view, finishes in 92 strokes and keeps b
   const old=ART,oldMarks=pack(),oldFrame=focus.join()
   catalog.set(mintID,${JSON.stringify(mint)})
   tiles();$('catalog').children[1].click();paint()
+  if(mode!==2||placedCount())throw Error("Expected a clean blueprint")
+  $("start").click();paint()
  `)
  assert.ok(run('workID===mintID&&mode===3&&w===17&&h===14&&N===1&&total===238&&colorCount===7'))
  assert.ok(run('z===1&&locateZoom===1&&P[sel][0]==="C"&&$("place").textContent==="拼 7 颗"'))
@@ -445,7 +449,7 @@ test('each of the four ranger charts restores its own frame',()=>{
   loading=false;pixel=true;ui=updateWorkbench
   const prior=ART,hero=${JSON.stringify(ranger)}
   catalog.set(identity(hero),hero)
-  function chooseSize(i){$('library').click();$('catalog').children[1].children[i].click();paint()}
+  function chooseSize(i){$('library').click();$('catalog').children[1].children[i].click();startBlank();paint()}
   chooseSize(1)
  `)
  assert.ok(run('!$("shelf").open&&key==="16x16"&&total===256&&z===1&&guide&&recipe.length===11'))
@@ -484,7 +488,7 @@ test('a series link filters the shelf without changing the live board, including
  `)
  assert.ok(run('$("shelf").open&&selected()===[identity(hero),identity(valley)].join()&&$("middleWorks").textContent==="指环王 2"'))
  assert.ok(run('encodeBook()===initial&&ART===other&&$("startedWorks").hidden'))
- run('$("catalog").children[2].children[1].click();paint();placeTarget();paint()')
+ run('$("catalog").children[2].children[1].click();startBlank();paint();placeTarget();paint()')
  assert.ok(run('ART===valley&&w===16&&filled[1]===5'))
  run('const marked=pack(),frame=focus.join();$("library").click();$("startedWorks").click()')
  assert.equal(run('selected()'),run('identity(valley)'))
@@ -578,7 +582,7 @@ test('a size or exact study title opens the matching chart and clearing the sear
  run(`
   loading=false;pixel=true;ui=updateWorkbench
   const chosen=n=>Array.from($('catalog').children).find(c=>!c.hidden&&c.dataset.number===n)
-  function choose(n){chosen(n).firstChild.click();paint()}
+  function choose(n){chosen(n).firstChild.click();startBlank();paint()}
   function query(s){$('shelfQuery').value=s;$('shelfQuery').oninput()}
   openShelf('middleWorks');choose('19');placeTarget();paint()
   const main=pack(),centre=focus.join()
@@ -629,7 +633,7 @@ test('Gandalf opens at 96 × 120 with the two other portraits available independ
  run('a=>catalog.set(identity(a),a)')(gandalf)
  run(`
   loading=false;pixel=true;ui=updateWorkbench
-  function portrait(i){openShelf('middleWorks','03');$('catalog').children[1].children[i].click();paint()}
+  function portrait(i){openShelf('middleWorks','03');$('catalog').children[1].children[i].click();startBlank();paint()}
   portrait(0)
  `)
  assert.ok(run('key==="96x120"&&total===11520&&recipe.length===24&&runCount(focus)===17'))
@@ -653,7 +657,7 @@ test('both Shire panoramas start at the green door and remember their own next r
    $('shelfQuery').value='shire';$('shelfQuery').oninput()
    const card=$('catalog').children[2]
    if(card.hidden||!$('catalog').children[1].hidden)throw Error('Incorrect subject filter')
-   card.children[i].click();paint()
+   card.children[i].click();startBlank();paint()
   }
   panorama(0)
  `)
@@ -676,14 +680,14 @@ test('a single chart still has a guided cover and a painting without duplicate s
   const only=$('catalog').children[1]
  `)
   assert.ok(run('only.dataset.kind==="places"&&only.children.length===1&&only.firstChild.children[1].lastChild.className==="seePrint"'))
- run('only.firstChild.click();paint()')
+ run('only.firstChild.click();startBlank();paint()')
  assert.ok(run('studyBoard(ART)===ART.boards[0]&&key==="96x120"&&guide&&runCount(focus)===21'))
 })
 test('each size has its own guide, view and progress when switching between three shelf buttons',()=>{
  const run=studio()
  run('a=>{catalog.set(identity(a),a)}')(autumn)
  run(`loading=false;pixel=true;ui=updateWorkbench
-  function choose(i){openShelf();$('catalog').children[1].children[i].click();paint()}
+  function choose(i){openShelf();$('catalog').children[1].children[i].click();startBlank();paint()}
   choose(2)
  `)
  assert.ok(run('key==="160x200"&&total===32000&&recipe.length===32&&runCount(focus)===13&&z===1'))
@@ -705,7 +709,7 @@ test('the size menu compares finished works at full view and keeps the drawing c
   const mainMarks=pack(),mainFrame=focus.join(),mainView=JSON.stringify(camera())
   changeSize(1)
  `)
- assert.ok(run('key==="104x130"&&mode===1&&z===1&&!filled[1]'))
+ assert.ok(run('key==="104x130"&&mode===2&&z===1&&!filled[1]'))
  run('locate();paint();placeTarget();paint();const light=pack();switchTo(2);changeSize(0)')
  assert.ok(run('key==="144x180"&&mode===1&&z===1&&pack()===mainMarks'))
  run('switchTo(3);paint()')
@@ -736,7 +740,7 @@ test('the top size menu shows each chart colours and progress and resumes its ow
  `)
  assert.match(run('labels136[0]'),/已拼 /)
  assert.match(run('labels136[1]'),/35 色 · 未开始$/)
- assert.ok(run('fresh80.key==="80x100"&&fresh80.mode===1'))
+ assert.ok(run('fresh80.key==="80x100"&&fresh80.mode===2'))
  assert.match(run('fresh80.note'),/^80 × 100 · 35 色 · 未开始$/)
  assert.ok(run('fresh80.colors==="35/35色"&&$("pendingColors").textContent==="35/35色"'))
  assert.match(run('fresh80.labels[0]'),/已拼 /)
@@ -799,8 +803,8 @@ test('shelf covers stay clear while cover, original, resume and size buttons rem
  `)
  assert.ok(run('coverButton.className==="artCover"&&coverButton.firstChild.width===160&&bar.className==="artBar"&&pair.children.length===3&&pair.children[1].className==="study"&&bar.lastChild.className==="seePrint"'))
  run('coverButton.click({stopPropagation(){}});paint()')
- assert.ok(run('key==="48x60"&&!$("shelf").open'))
- run('placeTarget();paint();$("library").click()')
+ assert.ok(run('key==="48x60"&&!$("shelf").open&&mode===2&&!placedCount()'))
+ run('startBlank();paint();placeTarget();paint();$("library").click()')
  const afterResume=run(`(()=>{
   const pair=$('catalog').children[1],card=pair.firstChild,bar=card.children[1]
   const tag=bar.children.find(c=>c.className==='resumeTag')
@@ -855,7 +859,7 @@ test('single-layer sizes use the colours actually placed, not the shared palette
  assert.match(run('main'),/^96 × 120 · 11,520 颗 · 24 色 · 未开始$/)
  assert.match(run('labels[0]'),/^小像 · 16×16 \| 256 颗 · 8 色 · 未开始$/)
  assert.match(run('labels[1]'),/^插画 · 48×60 \| 2,880 颗 · 16 色 · 未开始$/)
- run(`pair.children[1].click();paint();placeTarget();paint()
+ run(`pair.children[1].click();startBlank();paint();placeTarget();paint()
   openShelf('middleWorks')
   const resumed=$('catalog').children[1]
   const studyName=resumed.children[1].children[1].children[0].textContent
@@ -1272,7 +1276,7 @@ test('a malformed optional route falls back to regular single-layer controls wit
 function startMint(){
  const run=studio()
  run(`loading=false;pixel=true;ui=updateWorkbench
-  catalog.set(mintID,${JSON.stringify(mint)});openMint();paint()
+  catalog.set(mintID,${JSON.stringify(mint)});openMint();startBlank();paint()
   function place(){placeTarget();paint()}
   function outline(){bulk(false);bulk(false);bulk(false);paint()}
  `)
@@ -1511,7 +1515,7 @@ test('the beginner default does not overwrite a chosen zoom or the other artwork
  run(`
   const prior=ART
   catalog.set(mintID,${JSON.stringify(mint)})
-  pendingZoom=1.5;$("applyZoom").click();openMint()
+  pendingZoom=1.5;$("applyZoom").click();openMint();startBlank()
  `)
  assert.ok(run('locateZoom===1.5&&z===1.5'))
  run('selectWork(prior)')
@@ -7361,7 +7365,7 @@ test('Abyssal Light labels hand-picked colours separately and returns to the unf
  run(`(()=>{const c=P.findIndex(p=>p[0]==='12');[...$('colors').children].find(b=>+b.dataset.color===c).click();paint();return 1})()`)
  run(`$('size').onchange({target:{value:String(work.boards.findIndex(b=>b.w===48))}});paint()`)
  state=run('({key,mode,lesson:$("lesson").textContent,start:$("start").textContent})')
- assert.equal(state.key,'48x48');assert.equal(state.mode,1)
+ assert.equal(state.key,'48x48');assert.equal(state.mode,2)
  assert.equal(state.lesson,raw.boards.find(b=>b.w===48).lesson)
  assert.match(state.start,/开始拼/)
  run('$("start").click();paint()')
@@ -7584,7 +7588,7 @@ test('hovering 开始拼 before the first landing does not arm a next-spot previ
   const start=$('start')
   start.onpointerenter({pointerType:'mouse'});paint()
  `)
- assert.ok(run('mode===1&&!focus&&!previewControl'))
+ assert.ok(run('mode===2&&!focus&&!previewControl'))
  run('$("start").click();updateLesson();paint()')
  assert.ok(run('mode===3&&focus&&!waiting.size&&!previewStop()'))
  run('dwell()')

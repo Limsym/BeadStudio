@@ -96,10 +96,9 @@ async function storeArtwork(a){
  }
  catalog.set(id,a)
 }
-function openGuided(art,board){
+function openArtwork(art,board){
  if(workID!==identity(art)||key!==sizeID(board))selectWork(art,sizeID(board))
- // A returning maker should keep the precise frame they left on screen.
- if(mode===1&&!filled[st])locate()
+ else if(!placedCount())switchTo(2)
 }
 function shelfStub(art){return !!art?.file&&!art.palette}
 let tileNotice=null
@@ -131,7 +130,7 @@ async function chooseBoard(art,board,dialog,button){
   }
   cancelTile()
  }
- openGuided(art,board)
+ openArtwork(art,board)
  dialog?.close()
 }
 $('updates').addEventListener('close',()=>{if(!$('updates').open&&!$('shelf').open)cancelTile()})

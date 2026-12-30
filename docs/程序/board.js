@@ -577,7 +577,7 @@ function load(index,custom,keepHistory=false){
  $('colors').scrollTop=0
  selectLayer(wholeSea?1:partOwner?part:a?a.stage:1)
  if(!keepHistory){historyBack=[];forward=[]}
- hover=-1;sel=-1;mode=marks.some(q=>q&&q.some(Boolean))||mistakes.some(map=>map.size)||a?.workspace?.painting===true?3:1;tool=0;solo=false;guide=true
+ hover=-1;sel=-1;mode=marks.some(q=>q&&q.some(Boolean))||mistakes.some(map=>map.size)||(custom&&a?.workspace?.painting===true)?3:2;tool=0;solo=false;guide=true
  nums=Array.from({length:N+1},()=>P.map(()=>0));steps=nums.map(()=>0)
  for(let s=1;s<=N;s++)layers[s].forEach(c=>{if(c!==255){nums[s][c]++;steps[s]++}})
  seasidePlan=seasideBoard()?nums.map((_,s)=>s&&seasideGroups(s)):null
