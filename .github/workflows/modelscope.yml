@@ -54,8 +54,19 @@ jobs:
           printf '%s\n' '#!/bin/sh' 'printf "%s\n" "$MS_TOKEN"' > "$GIT_ASKPASS"
           chmod 700 "$GIT_ASKPASS"
           trap 'rm -f "$GIT_ASKPASS"' EXIT
-          dest="$RUNNER_TEMP/studio"
-          git clone --depth 1 https://oauth2@www.modelscope.cn/studios/limsym/ipixelgarden.git "$dest"
+          # Most large artwork blobs already exist in the public checkout.
+          # A filtered clone can reuse them and only fetch missing objects.
+          # Retry just the read stage, each time in an empty directory.
+          export GIT_ALTERNATE_OBJECT_DIRECTORIES="$GITHUB_WORKSPACE/.git/objects"
+          for attempt in 1 2 3; do
+            dest=$(mktemp -d "$RUNNER_TEMP/studio.XXXXXX")
+            if git -c http.version=HTTP/1.1 clone --depth 1 --no-tags --filter=blob:none \
+              https://oauth2@www.modelscope.cn/studios/limsym/ipixelgarden.git "$dest"; then
+              break
+            fi
+            if [ "$attempt" = 3 ]; then exit 1; fi
+            sleep "$((attempt * 5))"
+          done
           test -z "$(find "$dest" -type l -print -quit)"
           rsync -a --exclude='.git' docs/ "$dest/"
           node --check "$dest/程序/web.js"
