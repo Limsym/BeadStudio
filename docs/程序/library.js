@@ -35,6 +35,16 @@ function verifyArt(a){
    let data=decode(raw)
    if(data.length!==b.w*b.h||!data.some(c=>c!==255)||!data.every(c=>c<a.palette.length||i>0&&c===255))throw Error('存在空层、底层空格或未知色号')
   })
+  if(b.parts!==undefined){
+   const {lessons,cells}=b.parts||{}
+   if(b.layers.length!==1||!Array.isArray(lessons)||!pos(lessons.length,2,32)||typeof cells!=='string')throw Error('分层说明有误')
+   const owners=decode(cells),grid=decode(b.layers[0])
+   if(owners.length!==grid.length||!owners.every(s=>s>=1&&s<=lessons.length))throw Error('分层格位有误')
+   lessons.forEach((row,i)=>{
+    if(!Array.isArray(row)||!name(row[0],32)||!name(row[1],400)||!pos(row[3],0,grid.length-1)||
+     owners[row[3]]!==i+1||a.palette[grid[row[3]]][0]!==row[2])throw Error('分层起点或提示有误')
+   })
+  }
  }
  return a
 }
@@ -197,7 +207,7 @@ $('printView').onclose=()=>{
  $('printZoom').onclick=$('printRetry').onclick=null
 }
 function progressText(num,sum){
- return (num>0&&num<sum/1000?'<0.1':Math.floor(1000*num/sum)/10)+'%'
+ return BeadCore.progress(num,sum).text
 }
 // A size's real supply: every layer in a stacked work, or only the exposed
 // topmost bead after switching to simplified layers. Colours come from the
@@ -207,14 +217,14 @@ function sizeUsage(art,board,saved){
  const meta=shelfStub(art)?(trim?board.visible:board):boardUsage(board,saved,id)
  const full=saved?savedProgress(saved):{placed:0,correct:0}
  if(trim&&shelfStub(art)){
-  return {total:meta.total,colors:meta.colors,mode:'精简',started:!!full.placed,
+  return {total:meta.total,colors:meta.colors,mode:wholeByDefault(saved)?'整幅':'精简',started:!!full.placed,
    state:full.placed?'有进度':'未开始'}
  }
  const shown=saved?(trim?visibleProgress(board,saved,true):full.placed):0
  const correct=saved?(trim?visibleProgress(board,saved):full.correct):0
  const started=full.placed>0||shown>0
  const state=!started?'未开始':trim&&!correct&&!shown?'叠画有进度':correct>=meta.total?'已完成':progressText(correct,meta.total)
- const mode=id==='miku-seaside@1'?(trim?'精简':'叠画'):''
+ const mode=id==='miku-seaside@1'?(wholeByDefault(saved)?'整幅':trim?'精简':'叠画'):''
  return {rounds:saved?.rounds,total:meta.total,colors:meta.colors,trim,mode,any:full.placed,shown,correct,started,state}
 }
 function usageStateText(u){
@@ -454,7 +464,7 @@ function appendTile({id,a,study,requested,dataset}){
  by.className='by'
  // Small single-layer pixel charts stay crisp as cover thumbnails.
  if(a.lessons.length===1&&a.boards[a.defaultSize]&&a.boards[a.defaultSize].w*a.boards[a.defaultSize].h<=1024)card.classList.add('pixelCover')
- title.textContent=a.title;by.textContent=(a.series||'我的图片')+' · '+a.lessons.length+' 层'
+ title.textContent=a.title;by.textContent=(a.series||'我的图片')+' · '+(b.parts?.lessons.length||b.partCount||a.lessons.length)+' 层'
  if(isPicture(a)){
   const t=pictureTolerance(a)
   by.textContent='图片制版 · '+(t==null?'自定色数上限 '+pictureLimit(a):'自动'+mergeLevels[t].label)+(a.pixelTidy?' · 已整理':'')

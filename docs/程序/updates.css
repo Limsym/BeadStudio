@@ -9,7 +9,8 @@
  box-shadow:0 16px 64px #112c2d38
 }
 #updates[open]{display:flex;flex-direction:column}
-#updatesTitle{font-size:20px;margin:0;outline:none}
+#updatesTitle{display:flex;align-items:center;gap:9px;font-size:20px;margin:0;outline:none}
+#updatesTitle:before{content:"";width:25px;height:25px;background:url("../pixel-garden.png") center/contain no-repeat;image-rendering:pixelated}
 .updatesHead,.updatesFoot{flex:none;padding:14px 22px;gap:8px}
 .updatesHead{border-bottom:1px solid var(--edge)}
 #closeUpdates{font-size:16px;line-height:1;color:#54706e;padding:9px;margin-right:-6px}

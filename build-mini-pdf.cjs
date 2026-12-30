@@ -501,11 +501,11 @@ function postprocess(buf, patterns) {
   // Metadata preserved from the original document.
   const infoDict = `<<
 /Title <${pdfHex('中洲行旅 · 七张入门图纸')}>
-/Author (BeadStudio)
+/Author (Pixel Garden)
 /Subject <${pdfHex('指环王主题拼豆 / 16 × 16 / 每格 5 毫米')}>
 /Keywords ()
-/Creator (BeadStudio)
-/Producer (BeadStudio / Microsoft Edge Skia PDF)
+/Creator (Pixel Garden)
+/Producer (Pixel Garden / Microsoft Edge Skia PDF)
 /CreationDate (D:20000101000000+00'00')
 /ModDate (D:20000101000000+00'00')
 /Trapped /False

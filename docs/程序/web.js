@@ -258,16 +258,16 @@ async function personalArt(){
    catch{result.warning='部分本机作品的格式有误，已保留原文件。'}
   }
  }catch{
-  result.warning='未能读取本机作品库。请检查存储权限，关闭其他工坊页面后刷新。'
+  result.warning='未能读取本机作品库。请检查存储权限，关闭其他像素花园页面后刷新。'
  }
  return result
 }
 let webRemainder=null,loadShelfArt=null
 async function webStart(){
  globalThis.performance?.mark('garden:opening')
- $('linktitle').textContent='正在打开拼豆工坊'
+ $('linktitle').textContent='正在打开像素花园'
  $('linkdesc').textContent='正在读取图纸和本机进度…'
- linker.querySelector('.tag').textContent='BeadStudio　 /　 拼豆工坊'
+ linker.querySelector('.tag').textContent='Pixel Garden　 /　 像素花园'
  linker.querySelector('.fine').textContent='图片制版和进度保存在当前浏览器。'
  $('attach').hidden=true;linker.showModal()
  $('linker').oncancel=e=>e.preventDefault()

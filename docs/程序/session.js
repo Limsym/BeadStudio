@@ -8,7 +8,7 @@ function saveIndicator(state,label,detail){
  $('saveState').hidden=state==='bad'
 }
 function statusFile(state,title){
- const detail=state==='ok'?'已写入工坊文件夹的「进度.json」，可以复制整个文件夹。':
+ const detail=state==='ok'?'已写入像素花园文件夹的「进度.json」，可以复制整个文件夹。':
   state==='bad'?lastError:'正在写入「进度.json」，请稍等再关闭网页或复制文件夹。'
  saveIndicator(state,title,detail)
  $('saved').textContent=state==='ok'?'文件已保存':state==='bad'?'未写入':'保存中…'
@@ -21,7 +21,7 @@ function statusFile(state,title){
 function encodeBook(){return JSON.stringify(book)}
 function decodeBook(text){
  const value=JSON.parse(text.replace(/^\uFEFF/,''))
- if(value.format!==format||typeof value.active!=='string'||!value.works||typeof value.works!=='object'||Array.isArray(value.works))throw Error('工坊进度格式不符。')
+ if(value.format!==format||typeof value.active!=='string'||!value.works||typeof value.works!=='object'||Array.isArray(value.works))throw Error('像素花园进度格式不符。')
  return value
 }
 function remember(h){
@@ -47,11 +47,11 @@ function save(viewOnly=false){
 }
 async function readFile(f){
  let a=await f.getFile()
- if(a.size>64000000||a.size<32)throw Error('文件大小异常，未修改。请重新选择工坊文件夹。')
+ if(a.size>64000000||a.size<32)throw Error('文件大小异常，未修改。请重新选择像素花园文件夹。')
  return await a.text()
 }
 let lastError='',fileBlocked=false
-const fileChanged='磁盘进度已被别处修改。为避免覆盖，已暂停写入。请先下载本页的完整备份，再重新打开工坊。'
+const fileChanged='磁盘进度已被别处修改。为避免覆盖，已暂停写入。请先下载本页的完整备份，再重新打开像素花园。'
 const verificationFailed='写入后文件内容不一致，已暂停写入。请先下载本页的完整备份，再检查磁盘文件。'
 function fileFailed(error){
  lastError=error?.message&&/[\u4e00-\u9fff]/.test(error.message)?error.message:'写入未完成。请检查文件位置和写入权限，可重试保存或先下载备份。'
@@ -103,7 +103,7 @@ function showLink(){
  if(!linker.open)linker.showModal()
  $('choose').hidden=!previous
  $('attach').hidden=false
- $('attach').textContent=previous?'继续上次的工坊':'选择工坊文件夹'
+ $('attach').textContent=previous?'继续上次的像素花园':'选择像素花园文件夹'
 }
 async function connect(f,auto=false){
  let permission=await f.queryPermission(rw)
@@ -111,8 +111,8 @@ async function connect(f,auto=false){
   if(auto){showLink();return}
   previous=f
   showLink();$('attach').textContent='允许保存到 '+f.name
-  if(!navigator.userActivation.isActive){tell('已选中工坊文件夹，请点击下方按钮授权写入。');return}
-  if(await f.requestPermission(rw)!=='granted')throw Error('需要允许修改工坊文件夹，才能自动保存。')
+  if(!navigator.userActivation.isActive){tell('已选中像素花园文件夹，请点击下方按钮授权写入。');return}
+  if(await f.requestPermission(rw)!=='granted')throw Error('需要允许修改像素花园文件夹，才能自动保存。')
  }
 
  const works=await f.getDirectoryHandle('作品')
@@ -146,7 +146,7 @@ async function openFile(other=false){
    f=await window.showDirectoryPicker({id:'bead-studio',mode:'readwrite'})
   }
   await connect(f)
- }catch(e){if(e.name!=='AbortError')tell(/[\u4e00-\u9fff]/.test(e.message)?e.message:'无法连接，请选择同时含有「作品」目录和进度.json 的拼豆工坊文件夹。')}
+ }catch(e){if(e.name!=='AbortError')tell(/[\u4e00-\u9fff]/.test(e.message)?e.message:'无法连接，请选择同时含有「作品」目录和进度.json 的像素花园文件夹。')}
  finally{initing=false}
 }
 $('attach').onclick=()=>openFile()
@@ -160,7 +160,7 @@ async function acceptDrop(e){
  linker.classList.remove('over')
  if(online||ready||initing||!e.dataTransfer.items.length)return
  let item=e.dataTransfer.items[0]
- if(item.kind!=='file'||!item.getAsFileSystemHandle){tell('请点下方按钮选择工坊文件夹。');return}
+ if(item.kind!=='file'||!item.getAsFileSystemHandle){tell('请点下方按钮选择像素花园文件夹。');return}
  initing=true
  try{
  let f=await item.getAsFileSystemHandle()
@@ -168,8 +168,8 @@ async function acceptDrop(e){
  await f.getDirectoryHandle('作品')
  previous=f;showLink()
  if(await f.queryPermission(rw)==='granted')await connect(f,true)
- else{$('attach').textContent='允许保存到 '+f.name;tell('');$('linkdesc').textContent='已找到工坊，点击下方按钮允许读取作品和保存进度。'}
- }catch{tell('请拖入包含「作品」目录和进度.json 的拼豆工坊文件夹。')}finally{initing=false}
+ else{$('attach').textContent='允许保存到 '+f.name;tell('');$('linkdesc').textContent='已找到像素花园，点击下方按钮允许读取作品和保存进度。'}
+ }catch{tell('请拖入包含「作品」目录和进度.json 的像素花园文件夹。')}finally{initing=false}
 }
 window.addEventListener('dragover',e=>{e.preventDefault();if(!ready)linker.classList.add('over')})
 window.addEventListener('dragleave',e=>{if(!e.relatedTarget)linker.classList.remove('over')})
@@ -185,7 +185,7 @@ async function begin(){
  try{
   previous=await remember().catch(()=>null)
   if(previous)await connect(previous,true)
- }catch{previous=null;tell('上次的工坊文件夹不可用，请重新选择。')}
+ }catch{previous=null;tell('上次的像素花园文件夹不可用，请重新选择。')}
  finally{$('attach').disabled=false;if(!ready)showLink()}
 }
 begin()

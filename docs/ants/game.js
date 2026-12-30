@@ -70,7 +70,7 @@ async function catalog(){
  }catch{packed=false}
  const style=make('link')
  style.rel='stylesheet'
- style.href='./game.css?v=9'
+ style.href='./game.css?v=10'
  document.head.append(style)
  return (await load('./levels.json','no-cache')).json()
 }
@@ -159,7 +159,7 @@ async function choose(chart){
  thumbnail($('picture'),level)
  $('detail').textContent=level.w+' × '+level.h+' 格 · '+level.count+' 色'
  $('studio').href='../?ant='+encodeURIComponent(level.key)
- $('studio').title='在拼豆工坊打开《'+level.title+'》'
+ $('studio').title='在像素花园打开《'+level.title+'》'
  $('total').textContent=$('progress').max=level.cells.length
  history.replaceState(null,'','?chart='+encodeURIComponent(level.key))
  write('last',level.key)
@@ -215,7 +215,7 @@ function controls(message){
   running&&(!left||stuck)?'小蚂蚁正在把豆子搬回洞口':
   running?'已有 '+running+' 队出发，可以继续选盒':
   stuck?'没有可派的队伍，请撤回或重来':
-  !left?'已搬空画板，去工坊拼出这幅画吧！':
+  !left?'已搬空画板，去像素花园拼出这幅画吧！':
   level.limit!==prefs.workers?'本局上限 '+level.limit+' 颗，重来换成 '+prefs.workers+' 颗':
   !state.history.length&&!$('zoom').hidden?'点图放大，点首排盒子派队':
   !state.history.length?'点第一排，最多 '+prefs.teams+' 队同时搬':
@@ -313,7 +313,7 @@ function outcome(){
   const next=levels[levels.findIndex(l=>l.key===level.key)+1]
   result('搬运完成！','用了 '+state.history.length+' 步，搬完了《'+level.title+'》的 '+state.moved+' 颗豆子。',[
    action('再玩一次',restart),next?action('下一关',()=>choose(next),'gold'):action('选关',picker,'gold'),
-   action('去工坊拼这幅画',()=>location.assign($('studio').href),'mint')],true)
+   action('去像素花园拼这幅画',()=>location.assign($('studio').href),'mint')],true)
  }
 }
 function picker(){

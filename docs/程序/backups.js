@@ -84,7 +84,7 @@ async function saveArtFile(withProgress){
   // Never export the generated thumbnail in place of the original.
   if(task&&!await loadOriginal(source)){
    if(active())$('fileMessage').textContent=task.mismatch?
-    '原画和当前图纸版本不同。请先下载本尺寸进度，再重新打开工坊。':
+    '原画和当前图纸版本不同。请先下载本尺寸进度，再重新打开像素花园。':
     '未能读取原图，请检查网络后重试。也可先下载本尺寸进度。'
    return
   }
@@ -252,7 +252,7 @@ function selectedSizes(){
  return [...$('importSizes').querySelectorAll('input:checked')].map(box=>box.value)
 }
 function restoreBlocked(){return online?webBlocked:fileBlocked}
-const pausedRestore='已暂停保存，请先备份当前进度并重新打开工坊。'
+const pausedRestore='已暂停保存，请先备份当前进度并重新打开像素花园。'
 function checkRestore(plan,sizes){
  if(restoreBlocked())throw Error(pausedRestore)
  const latest=book.works[plan.id]?.boards||{}
@@ -330,9 +330,10 @@ function playAgain(){
  }
  const previous=snapshot()
  delete previous.rounds
- const empty={project:workID,size:key,stage:1,placed:encode(new Uint8Array(m.length*Math.ceil(N/8))),
+ const empty={project:workID,size:key,stage:1,placed:encode(new Uint8Array(m.length*Math.ceil(ART.lessons.length/8))),
   rounds:{count:rounds?.count||1,credited:false,previous}}
- if(coveredMarks)empty.workspace={visibleOnly:true}
+ if(coveredMarks)empty.workspace={visibleOnly:true,wholeSea}
+ if(partPlan)empty.workspace={byPart:!!partOwner}
  if($('viewer').open)$('viewer').close()
  load(ART.boards.findIndex(b=>sizeID(b)===key),empty)
  locate()
@@ -357,8 +358,9 @@ $('reset').onclick=()=>{
  const amount=beadCount(snapshot()),hidden=amount-placedCount()
  const detail=hidden?'（含精简时隐藏的 '+fmt(hidden)+' 颗）':''
  if(!confirm('清空 '+w+' × '+h+' 已拼的 '+fmt(amount)+' 颗'+detail+'？其他尺寸不变。关闭网页前可在这里撤回。'))return
- const empty={project:workID,size:key,stage:1,placed:encode(new Uint8Array(m.length*Math.ceil(N/8)))}
- if(coveredMarks)empty.workspace={visibleOnly:true}
+ const empty={project:workID,size:key,stage:1,placed:encode(new Uint8Array(m.length*Math.ceil(ART.lessons.length/8)))}
+ if(coveredMarks)empty.workspace={visibleOnly:true,wholeSea}
+ if(partPlan)empty.workspace={byPart:!!partOwner}
  if(rounds)empty.rounds=rounds
  replaceBoards(restorePlan(empty),[key])
  $('modal').close();note('已清空 · 可在存档中撤回')

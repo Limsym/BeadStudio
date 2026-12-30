@@ -20,7 +20,9 @@ function chart(s,compact=false){
   g.fillStyle=color;g.font='600 '+size+'px "Microsoft YaHei UI",sans-serif'
   g.fillText(text,x,y,max)
  }
- label(margin,57,base+'      ·      '+(stepNumbers?'拼制步骤图':s?pad(s)+'   '+lessons[s][0]:'整幅色号图'),42)
+ label(margin,57,base+'      ·      '+(stepNumbers?'拼制步骤图':s?pad(s)+'   '+lessons[s][0]:'整幅色号图'),42,'#234144',width-2*margin-236)
+ BeadCore.gardenMark(g,width-margin-191,33,4)
+ label(width-margin-129,59,'像素花园',30,'#106b61',129)
  const stats=boardLabel()+'     /     '+fmt(s?steps[s]:grid.length)+' 颗     /     '+list.length+' 色'
  const start=stepNumbers&&recipe[0].starts[0]
  const tip=stepNumbers?'按步骤号拼，从第 '+(Math.floor(start/w)+1)+' 行第 '+(start%w+1)+' 列开始。':

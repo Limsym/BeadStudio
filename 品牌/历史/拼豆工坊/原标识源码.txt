@@ -1,0 +1,36 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>拼豆工坊 · BeadStudio</title><meta name="description" content="逐层拼出一幅画。拼豆与方块像素随时切换，支持本地图片制版、自动保存和蓝图导出。">
+
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cg fill='none' stroke-width='6' stroke='%232b7878'%3E%3Ccircle cx='10' cy='10' r='6'/%3E%3Ccircle cx='30' cy='10' r='6' stroke='%23f3ac6d'/%3E%3Ccircle cx='10' cy='30' r='6' stroke='%236ec2b4'/%3E%3Ccircle cx='30' cy='30' r='6'/%3E%3C/g%3E%3C/svg%3E">
+
+<body><header><div class="brand"><svg width="38" height="38" viewBox="0 0 40 40"><g fill="none" stroke-width="5.8"><circle cx="10" cy="11" r="6" stroke="#2b7878"/><circle cx="29" cy="10" r="6" stroke="#f3ac6d"/><circle cx="10" cy="30" r="6" stroke="#6ec2b4"/><circle cx="29" cy="29" r="6" stroke="#235660"/></g></svg><div><strong>拼豆工坊</strong><small id="currentWork">离线作品库</small></div></div>
+
+    <div class="finishBrand"><svg width="23" height="23" viewBox="0 0 40 40" aria-hidden="true"><g fill="none" stroke-width="6"><circle cx="10" cy="11" r="6" stroke="#2b7878"/><circle cx="29" cy="10" r="6" stroke="#f3ac6d"/><circle cx="10" cy="30" r="6" stroke="#6ec2b4"/><circle cx="29" cy="29" r="6" stroke="#235660"/></g></svg>拼豆工坊 <span>/</span> 完工纪念</div>
+
+   <a id="studio" href="../" class="btn" aria-label="拼豆工坊"><svg viewBox="0 0 24 24"><g stroke-width="3.8"><circle cx="6" cy="6" r="3.5" stroke="#249280"/><circle cx="18" cy="6" r="3.5" stroke="#f5a04d"/><circle cx="6" cy="18" r="3.5" stroke="#61c8aa"/><circle cx="18" cy="18" r="3.5" stroke="#235660"/></g></svg>拼豆工坊</a>
+
+  <view class="brand-bar">
+    <view class="brand">
+      <view class="brand-mark">
+        <view class="ring teal"></view><view class="ring peach"></view>
+        <view class="ring mint"></view><view class="ring slate"></view>
+      </view>
+      <view>
+        <text class="brand-title">拼豆工坊</text>
+        <text class="byline">作品库 · {{totalWorks}} 幅</text>
+      </view>
+    </view>
+
+.brand-bar, .brand, .search, .card-bottom { display:flex; align-items:center }
+.brand-bar { padding:14px 3px 16px; justify-content:space-between }
+.brand { gap:10px }
+.brand-mark { display:flex; flex-wrap:wrap; align-content:space-between; justify-content:space-between; width:36px; height:36px }
+.ring { width:16px; height:16px; border:5px solid; border-radius:50% }
+.teal { border-color:#2b7878 }
+.peach { border-color:#f3ac6d }
+.mint { border-color:#6ec2b4 }
+.slate { border-color:#235660 }
+.brand-title { display:block; font-size:19px; font-weight:700; letter-spacing:1px; line-height:24px }
+
+.mark{width:33px;height:33px;display:grid;grid-template:1fr 1fr / 1fr 1fr;gap:3px}.mark i{border:4.8px solid #2b7878;border-radius:50%}.mark i:nth-child(2){border-color:#f3ac6d}.mark i:nth-child(3){border-color:#6ec2b4}.mark i:nth-child(4){border-color:#235660}
+
+  <div class="brand"><div class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></div>像素花园</div>

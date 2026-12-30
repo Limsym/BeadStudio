@@ -484,7 +484,9 @@ function drawCloseup(preview){
   if(x<0||x>=w||y<0||y>=h)continue
   const i=x+w*y,c=d[i]
   g.fillStyle='#fbfbf7';g.fillRect(u+1,v+1,size-2,size-2)
-  if(c===255){
+  if(c===255&&freeParts()){
+   paintTile(g,tileAt(i,false),u,v,size,false)
+  }else if(c===255){
    const lower=solo?255:topAt(i,st-1,mode===3)
    if(lower!==255){
     if(mode===2){g.globalAlpha=.19;g.fillStyle=css[lower];g.fillRect(u+1,v+1,size-2,size-2)}

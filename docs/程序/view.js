@@ -149,6 +149,7 @@ function setMode(next){
 function workspace(){
  const view=drawingView?.camera||camera()
  return {view,painting:mode===3,detail:drawingView?drawingView.detail:detailView,sel,tool,guide,solo,visibleOnly:coveredMarks?true:undefined,
+  wholeSea:wholeSea||undefined,byPart:partPlan?!!partOwner:undefined,part:partOwner?st:undefined,
   focus,outside:outsideTarget||undefined,split:splitFrame||undefined,spotlight:spotlight||undefined,route:savedRoute()}
 }
 function restoreWorkspace(state){
@@ -160,7 +161,7 @@ function restoreWorkspace(state){
  if(Number.isInteger(state.sel)&&counts[st][state.sel]>0)sel=state.sel
  if(Number.isInteger(state.tool)&&state.tool>=0&&state.tool<=4)tool=state.tool
  guide=state.guide!==false
- solo=state.solo===true
+ solo=state.solo===true&&N>1
  if(tool>2||!counts[st][sel])return
  spotlight=state.spotlight===true&&tool===0&&sel===state.sel
  // A redraw may retire a colour entirely. Resume with the new recipe's

@@ -25,26 +25,25 @@ function celebrateFinish(i){
 
 // A stroke is one undo entry, even when the pointer crosses several colours.
 function canDab(i,brush=tool){
- if(i<0||o[i]!==st)return false
- if(brush===3)return !!m[i]||wrong.has(i)
+ if(i<0||!editableCell(i))return false
  // Dragging across a finished section must not repaint correct beads.
- return !m[i]&&(brush!==0||wrong.get(i)!==sel)
+ const s=editLayer(i)
+ return BeadCore.canDab(marks[s],mistakes[s],i,brush,sel)
 }
 function setBead(i,c){
- m[i]=+(c===d[i])
- if(c===255||m[i])wrong.delete(i)
- else wrong.set(i,c)
+ const s=editLayer(i)
+ BeadCore.setBead(layers[s],marks[s],mistakes[s],i,c)
 }
 function putBead(stroke,i,c){
  stroke.prior??=[]
- stroke.prior.push(placedColor(i))
+ stroke.prior.push(editPlaced(i))
  stroke.ids.push(i)
  setBead(i,c)
 }
-function handColor(i,brush=tool){return brush===3?255:brush===0?sel:d[i]}
+function handColor(i,brush=tool){return brush===3?255:brush===0?sel:editColor(i)}
 function swapBeads(stroke){
  for(let k=0;k<stroke.ids.length;k++){
-  const i=stroke.ids[k],current=placedColor(i)
+  const i=stroke.ids[k],current=editPlaced(i)
   setBead(i,stroke.prior[k])
   stroke.prior[k]=current
  }
@@ -54,7 +53,7 @@ function dab(i){
  if(!canDab(i,brush))return
  if(brush===2){
   const area=op.region||regionAt(i)
-  for(const k of area.ids)putBead(op,k,d[k])
+  for(const k of area.ids)putBead(op,k,editColor(k))
  }
  else putBead(op,i,handColor(i,brush))
  draw()
@@ -63,9 +62,9 @@ function countChanges({ids,prior}){
  cancelFinish()
  fillCache=null
  for(let k=0;k<ids.length;k++){
-  const i=ids[k],delta=m[i]-Number(prior[k]===d[i])
-  counts[st][d[i]]-=delta
-  filled[st]+=delta
+  const i=ids[k],s=editLayer(i),color=editColor(i),delta=marks[s][i]-Number(prior[k]===color)
+  counts[s][color]-=delta
+  filled[s]+=delta
  }
 }
 function completeStroke(ids,action,anchor=tool===2?ids[0]:ids.at(-1),prior,brush=tool,keepTarget=null){
@@ -81,7 +80,7 @@ function completeStroke(ids,action,anchor=tool===2?ids[0]:ids.at(-1),prior,brush
  // Finishing a searched colour returns to the normal guided frame of the
  // next recommendation instead of keeping the whole colour highlighted.
  if(before!==sel)spotlight=false
- const missed=ids.reduce((n,i)=>n+wrong.has(i),0)
+ const missed=ids.reduce((n,i)=>n+mistakes[editLayer(i)].has(i),0)
  // Keep the current recommendation if a slip made no progress.
  let step
  if(brush!==tool){
@@ -93,7 +92,7 @@ function completeStroke(ids,action,anchor=tool===2?ids[0]:ids.at(-1),prior,brush
  if(anchor!=null)rememberColorPoint(anchor)
  const fixed=brush!==3&&entry.prior.some(c=>c!==255)
  let text=(fixed&&ids.length===1?'已改色':action)+' '+fmt(ids.length)+' 颗'
- if(missed&&guide)text=ids.length===1?'已放 '+chartCode(before)+' · 图纸 '+chartCode(d[ids[0]]):text+' · 错色 '+fmt(missed)+' 颗'
+ if(missed&&guide)text=ids.length===1?'已放 '+chartCode(before)+' · 图纸 '+chartCode(editColor(ids[0])):text+' · 错色 '+fmt(missed)+' 颗'
  else if(complete)text='本层完成 · '+text
  else if(before!==sel&&(tool===0||tool===2)){
   const name=seaStep()?.name||(tool===0&&recipe?recipe[recipeIndex()].name:'')
@@ -128,9 +127,7 @@ function bulk(all){
  const keep=(focus&&validTarget(focus))||(!focus&&outsideTarget&&validTarget(outsideTarget))
  const target=keep?currentStop():null
  const stroke={ids:[]}
- for(let i=0;i<d.length;i++){
-  if(!m[i]&&o[i]===st&&(all||sel===d[i]))putBead(stroke,i,d[i])
- }
+ BeadCore.fillPending(d,m,all?null:sel,(i,c)=>putBead(stroke,i,c))
  if(!stroke.ids.length)return
  setMode(3)
  if(tool>=3)tool=0
@@ -140,6 +137,8 @@ function rewind(src,dest){
  if(!src.length||op||touches.size||navigating!==null)return
  const entry=src.pop()
  dest.push(entry)
+ if(entry.parts){changeParts(entry);return}
+ if(entry.merge){changeWholeSea(entry);return}
  if(entry.projection){changeProjection(false);return}
  setMode(3)
  const changedLayer=st!==entry.st
@@ -381,7 +380,7 @@ function endStroke(e){
   // A component may be cached from an earlier hover far from the tap.
   // Free fills should continue from the actual contact, not that cache seed.
   completeStroke(a.ids,a.brush===3?'擦除':a.brush===2?'填入':'已拼',a.brush===2?a.i:a.ids.at(-1),a.prior,a.brush)
- }else if(a.i>=0&&o[a.i]!==st)boardNote(reservedOwner(a.i)?'这里'+reservedHint(a.i)+'，后面再拼':'这里没有本层的格子')
+ }else if(a.i>=0&&!editableCell(a.i))boardNote(reservedOwner(a.i)?'这里'+reservedHint(a.i)+'，后面再拼':'这里没有本层的格子')
  else if(guide&&a.i>=0&&a.brush===0&&wrong.has(a.i))boardNote('图纸 '+chartCode(d[a.i])+' · '+pickAction())
 }
 cvs.onpointerdown=beginStroke
@@ -423,6 +422,7 @@ function chooseTool(i){
 }
 function sampleColor(i){
  if(mode<2||op||i<0)return
+ if(freeParts()&&partOwner[i]!==st)stage(partOwner[i])
  if(o[i]!==st){boardNote(reservedOwner(i)?'这里'+reservedHint(i)+'，后面再拼':'这里没有本层的格子');return}
  const c=d[i]
  if(!counts[st][c]){boardNote(chartCode(c)+' 已完成');return}
@@ -453,7 +453,12 @@ $('place').onclick=placeTarget
 // Visiting a mismatch is reversible navigation. Only a subsequent stroke
 // changes the bead, and D is limited to the single highlighted cell.
 $('findMistake').onclick=()=>{
- if(!wrong.size||op||touches.size||navigating!==null)return
+ if(op||touches.size||navigating!==null)return
+ if(freeParts()&&!wrong.size){
+  const next=mistakes.findIndex(map=>map.size)
+  if(next>0)stage(next)
+ }
+ if(!wrong.size)return
  const last=focus?.[0]??-1
  let i=m.findIndex((_,k)=>k>last&&wrong.has(k))
  if(i<0)i=m.findIndex((_,k)=>wrong.has(k))
@@ -500,8 +505,8 @@ $('spot').onclick=()=>{
  if(spotlight&&!focus)boardNote('下一处在画面外，点「定位下一处」')
 }
 function cycleColor(delta){
- const colors=order().filter(c=>counts[st][c])
- if(colors.length>1)chooseColor(colors[(colors.indexOf(sel)+delta+colors.length)%colors.length])
+ const next=BeadCore.cycle(order(),counts[st],sel,delta)
+ if(next>=0&&next!==sel)chooseColor(next)
 }
 let navigating=null,mapAxis=''
 function moveMap(e,start=false){

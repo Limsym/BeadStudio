@@ -223,7 +223,7 @@ dialog::backdrop{background:#23213875}
  .desk{padding-inline:9px}
 }
 @media(max-width:370px){
- #studio svg{display:none}
+ #studio img{display:none}
  h1{font-size:5.3vw}
  .info{padding:6px}
  #title{font-size:14px}
@@ -238,7 +238,7 @@ dialog::backdrop{background:#23213875}
  #title{font-size:14px}
  nav{grid-area:1/1;z-index:1;justify-self:end;margin:8px 10px 0 0}
  #studio{width:32px;font-size:0;gap:0;padding:0;border-radius:50%}
- #studio svg{display:block;width:18px;height:18px}
+ #studio img{display:block;width:18px;height:18px}
  #number{grid-area:2/1}
  .meter{grid-area:2/2}
  #amount{grid-area:2/3;white-space:nowrap}

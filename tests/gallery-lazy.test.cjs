@@ -30,7 +30,7 @@ function fixture(rows=works){
   $,document:{createElement:node},make:node,Image:class{},rows,
   mintID:'miku-mint@1',online:true,ART:null,ready:true,op:false,touches:new Set(),
   navigating:null,loadShelfArt:null,workID:'',mode:0,clearPicture:noop,
-  fmt:String,isPicture:()=>false,trimmedSaved:()=>false,editionName:()=>false,
+  fmt:String,isPicture:()=>false,trimmedSaved:()=>false,wholeByDefault:()=>true,editionName:()=>false,
   ensureArtwork(art){return new Promise((resolve,reject)=>calls.push({art,resolve,reject}))},
   selectWork(art,size){opened.push([art.id,size])}
  })

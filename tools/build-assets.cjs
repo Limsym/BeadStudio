@@ -28,11 +28,40 @@ function chunk(name, data) {
   const body = Buffer.concat([Buffer.from(name), data])
   return Buffer.concat([uint(data.length), body, uint(crc32(body))])
 }
+// Both platforms use the same transparent PNG for the flower mark.
+function cover(cells, board, palette) {
+  const colors = palette.map(c => Buffer.from(c.hex.slice(1) + 'ff', 'hex'))
+  const scale = Math.max(1, Math.ceil(288 / Math.max(board.w, board.h)))
+  const width = board.w * scale, height = board.h * scale, stride = width * 4 + 1
+  const rows = Buffer.alloc(stride * height)
+  for (let y = 0; y < board.h; y++) {
+    const line = y * scale * stride
+    for (let x = 0; x < board.w; x++) {
+      const rgb = colors[cells[y * board.w + x]]
+      const start = line + 1 + x * scale * 4
+      if (rgb) rows.fill(rgb, start, start + scale * 4)
+    }
+    for (let i = 1; i < scale; i++) rows.copy(rows, line + i * stride, line, line + stride)
+  }
+  return Buffer.concat([
+    Buffer.from('89504e470d0a1a0a', 'hex'), chunk('IHDR', Buffer.concat([uint(width), uint(height), Buffer.from([8, 6, 0, 0, 0])])),
+    chunk('IDAT', deflateSync(rows, {level: 9})), chunk('IEND', Buffer.alloc(0))
+  ])
+}
+function brandIcon() {
+  const palette = [], cells = Buffer.alloc(144, 255)
+  require('../docs/程序/bead-core.js').gardenMark({
+    fillRect(x,y) {
+      let index = palette.findIndex(p => p.hex === this.fillStyle)
+      if (index < 0) index = palette.push({hex: this.fillStyle}) - 1
+      cells[y * 12 + x] = index
+    }
+  }, 0, 0, 1)
+  return cover(cells, {w:12, h:12}, palette)
+}
 // Use nearest-neighbour sampling and an indexed PNG. A card never contains
 // the high-resolution reference or the playable layers of a board.
-function thumbnail({w,h,cells}, palette) {
-  const side = 40
-  const scale = Math.min(side/w, side/h, 1)
+function indexedThumbnail({w,h,cells}, palette,scale) {
   const width = Math.max(1,Math.round(w*scale)), height = Math.max(1,Math.round(h*scale))
   const rows = Buffer.alloc((width+1)*height), used = new Map()
   for (let y=0; y<height; y++) for (let x=0; x<width; x++) {
@@ -42,17 +71,20 @@ function thumbnail({w,h,cells}, palette) {
   }
   const colors = Buffer.from([...used.keys()].map(i=>palette[i][2]).join(''),'hex')
   const header = Buffer.concat([uint(width),uint(height),Buffer.from([8,3,0,0,0])])
-  return pngPrefix + Buffer.concat([
+  return Buffer.concat([
     Buffer.from('89504e470d0a1a0a','hex'), chunk('IHDR',header), chunk('PLTE',colors),
     chunk('IDAT',deflateSync(rows,{level:9})), chunk('IEND',Buffer.alloc(0))
-  ]).toString('base64')
+  ])
+}
+function thumbnail(view,palette) {
+  return pngPrefix+indexedThumbnail(view,palette,Math.min(40/view.w,40/view.h,1)).toString('base64')
 }
 
 // Different zlib builds can encode the same pixels differently. Validate the
 // chunk CRCs and compare decoded scanlines, dimensions and palette instead.
-function imageData(url) {
-  assert(url.startsWith(pngPrefix))
-  const b = Buffer.from(url.slice(pngPrefix.length),'base64')
+function imageData(url,maxOutputLength=1640) {
+  assert(Buffer.isBuffer(url)||url.startsWith(pngPrefix))
+  const b = Buffer.isBuffer(url)?url:Buffer.from(url.slice(pngPrefix.length),'base64')
   assert.equal(b.subarray(0,8).toString('hex'),'89504e470d0a1a0a')
   const chunks = []
   for (let i=8; i<b.length;) {
@@ -60,7 +92,7 @@ function imageData(url) {
     const tag = b.toString('ascii',i+4,i+8)
     assert.equal(crc32(b.subarray(i+4,end)),b.readUInt32BE(end),tag)
     const payload = b.subarray(i+8,end)
-    chunks.push([tag,tag==='IDAT'?inflateSync(payload,{maxOutputLength:1640}):payload])
+    chunks.push([tag,tag==='IDAT'?inflateSync(payload,{maxOutputLength}):payload])
     i = end+4
   }
   return chunks
@@ -79,6 +111,7 @@ function card(art, board, view) {
   }
   return {
     w,h,name,variant,total,colors:all.size,
+    ...(board.parts?{partCount:board.parts.lessons.length}:{}),
     visible:{total:w*h,colors:new Set(view.cells).size},
     thumb:thumbnail(view,art.palette)
   }
@@ -190,7 +223,9 @@ function buildShelf(check=false) {
     return {id,revision,title,series,subject,defaultSize,file,version,lessons:art.lessons.map(()=>null),boards}
   })
   const shelf = {format:'bead-shelf-1',works,starter:preview[files[0]]}
+  const icon = brandIcon()
   if (check) {
+    assert.deepEqual(imageData(bytes('pixel-garden.png'),2**20),imageData(icon,2**20),'请同步像素花园图标')
     verifyManifest(levels)
     const text = bytes('shelf.js').toString()
     verifyShelf(text,shelf)
@@ -204,10 +239,11 @@ function buildShelf(check=false) {
     const text = script(shelf)
     stampShelf(text,false)
     fs.writeFileSync(path.join(root,'shelf.js'),text)
+    fs.writeFileSync(path.join(root,'pixel-garden.png'),icon)
   }
   return shelf
 }
-module.exports = {buildShelf,verifyShelf,card,splitThumbs}
+module.exports = {buildShelf,verifyShelf,card,splitThumbs,imageData,indexedThumbnail,brandIcon,cover}
 if (require.main === module) {
   const check = process.argv.includes('--check')
   const {works} = buildShelf(check)

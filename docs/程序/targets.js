@@ -11,12 +11,8 @@ function markRun(mask,run,value){
  if(!verticalRun(run))mask.fill(value,run[0],run[1]+1)
  else for(let k=run[0];k<=run[1];k+=w)mask[k]=value
 }
-function runPosition([i,j],compact=false,sep=' '){
- const range=(a,b)=>a===b?a+1:(a+1)+'–'+(b+1)
- const rows=range(Math.floor(i/w),Math.floor(j/w)),cols=range(i%w,j%w)
- return compact?rows+'行 '+cols+'列':rows+' 行'+sep+cols+' 列'
-}
-function guidedAxes(){return tool===0&&(seasideBoard()||!!recipe)}
+function runPosition(run,compact=false,sep=' '){return BeadCore.runPosition(w,run,compact,sep)}
+function guidedAxes(){return tool===0&&(seasideBoard()||!!recipe||!!partOwner)}
 let tour=null,outsideTarget=null,splitFrame=null
 const skippedStops=[]
 function clearTarget(){
@@ -141,245 +137,54 @@ function restoreStrokeTarget(target){
  return true
 }
 function runsIn(left,top,right,bottom,skip){
- const runs=[]
- for(let y=top;y<bottom;y++){
-  for(let x=left;x<right;x++){
-   const i=x+y*w
-   if(d[i]!==sel||m[i]||skip?.[i])continue
-   let j=i
-   while(x+1<right&&d[j+1]===sel&&!m[j+1]&&!skip?.[j+1]){j++;x++}
-   runs.push([i,j])
-  }
- }
- return runs
+ return BeadCore.runsIn(d,m,sel,w,left,top,right,bottom,skip)
 }
-
-// One extra pass over the remaining cells, even on the 128 × 192 board.
-// A vertical stroke of n cells joins n-1 pairs, but removing those cells
-// may break horizontal pairs. Keep it only when the total stroke count
-// drops. A narrow post can be several columns thick: try its outer
-// edge first to expose the next column. Reject a more costly partition.
-function compactRuns(rows){
- const mask=new Uint8Array(d.length),widths=new Uint8Array(d.length),runs=[]
- for(const [a,b] of rows){
-  mask.fill(1,a,b+1)
-  widths.fill(b-a+1,a,b+1)
- }
- for(const [a,b] of rows)for(let i=a;i<=b;i++){
-  if(mask[i-w]||!mask[i+w])continue
-  const x=i%w
-  // Two adjacent columns may only pay off together. Keep both ends
-  // aligned so an overhanging crossbar (e.g. a sword) stays intact.
-  let paired=x<w-1&&!mask[i-w+1]
-  let end=i,cuts=0,area=0
-  for(let j=i;mask[j];j+=w){
-   if(x&&mask[j-1]===1)cuts++
-   if(x<w-1&&mask[j+1]===1)cuts++
-   if(widths[j]!==2||mask[j+1]!==1)paired=false
-   area+=widths[j]
-   end=j
-  }
-  const n=(end-i)/w+1
-  const narrow=n>=5&&n>2*area/n&&cuts<=n+1
-  if(n-1>cuts||narrow||paired&&n>=3&&!mask[end+w+1]){
-   markRun(mask,[i,end],2)
-   runs.push([i,end])
-  }
- }
- if(!runs.length)return rows
- for(const [a,b] of rows)for(let i=a;i<=b;i++){
-  if(mask[i]!==1)continue
-  let j=i
-  while(j<b&&mask[j+1]===1)j++
-  runs.push([i,j]);i=j
- }
- // Row-major order keeps a fresh start and distance ties predictable.
- if(runs.length>=rows.length)return rows
- return runs.sort((a,b)=>a[0]-b[0])
-}
+function compactRuns(rows){return BeadCore.compactRuns(rows,w,d.length)}
 
 // Case 001. Only the numbered badges have hand-drawn stroke boundaries.
 function smallWhaleGuide(){
  return tool===0&&workID==='deepseek-abyssal-light@1'&&!!stepNumbers&&(key==='16x16'||key==='32x32'||key==='48x48')
 }
-const whale16Eye=8*16+7
-function whale16Axis(code,x,y){
- // Short horizontal steps round off the forehead, jaw and lower fin.
- if(code==='C')return x>=12&&y>=5&&y<13?w:1
- if(code==='07'||code==='08'&&y===3||code==='09'&&y>=12)return 1
- return w
-}
-function whale16Region(i){
- const x=i%w,y=Math.floor(i/w)
- if(y<3||y===3&&x>=13)return 'sky'
- if(y>=14)return 'floor'
- if(x>=12||y===13&&x>=8)return 'right'
- return x<8?'belly':'centre'
-}
-// The 48-cell halo has a break by the flukes and a wider opening
-// at the whale's head. Traverse the inner arc from the head, then
-// return along the outer arc. The solid outer rim has just one lap.
-function haloBand(code){
- return ['S','Q','M','G'].includes(code)
-}
-function haloPosition([i,j]){
- const x=(i%w+j%w-w+1)/2,y=(Math.floor(i/w)+Math.floor(j/w)-w+1)/2
- const inner=x*x+y*y<18*18
- const turn=(Math.atan2(y,x)+Math.PI)/(2*Math.PI)
- return inner?turn:2-turn
-}
-function haloNext(runs,from){
- const start=haloPosition(from)
- let best=null,distance=Infinity
- for(const run of runs){
-  const delta=(haloPosition(run)-start+2)%2
-  if(delta<distance){best=run;distance=delta}
- }
- return best
-}
-function badge48Next(runs,from){
- const code=P[sel][0]
- if(haloBand(code)||code==='C')return haloNext(runs,from)
- // The bright arcs share beads with the whale and stars. Finish each
- // motif before jumping to the next one of the same material.
- if(runs.length&&['Z','02','03'].includes(code)){
-  const part=([i])=>{
-   const x=i%w,y=Math.floor(i/w)
-   if(code==='Z')return x<21?0:x>=36||y>=35?2:1
-   if(code==='03')return x<10?2:x>=42||y<=11?0:1
-   return x<10&&y<25?1:x<25?0:2
-  }
-  const group=Math.min(...runs.map(part))
-  runs=runs.filter(r=>part(r)===group)
- }
- return nearestRun(runs,from)
-}
-function whaleRuns(left,top,right,bottom,skip){
- const code=P[sel][0],background=code==='C',runs=[]
- const open=i=>d[i]===sel&&!m[i]&&!skip?.[i]
- // Below the tail, the outer edge spans rows 10–28. If the player has
- // traced it first, keep three edge columns and sweep the interior in rows.
- let rightBand=29
- if(w===32&&background)for(let y=9;y<28;y++){
-  if(open(y*w+w-1)){rightBand=24;break}
- }
- function axis(x,y){
-  if(w===48){
-   if(code==='07')return x<11?w:1
-   return Math.abs(x-23.5)>Math.abs(y-23.5)?w:1
-  }
-  if(w===16)return whale16Axis(code,x,y)
-  if(!background)return w
-  return y>=8&&y<28&&(x<2||x>=rightBand)?w:1
- }
- for(let y=top;y<bottom;y++)for(let x=left;x<right;x++){
-  const i=y*w+x
-  if(!open(i))continue
-  const step=axis(x,y),dx=step===1?1:0,dy=1-dx
-  if(x-dx>=left&&y-dy>=top&&axis(x-dx,y-dy)===step&&open(i-step))continue
-  let j=i
-  for(let u=x+dx,v=y+dy;u<right&&v<bottom&&axis(u,v)===step&&open(j+step);u+=dx,v+=dy)j+=step
-  runs.push([i,j])
- }
- return runs
-}
-function whaleNext(runs,from){
- if(w===48)return badge48Next(runs,from)
- const [a,b]=from
- if(P[sel][0]==='C'){
-  if(w===16){
-   // Follow the current pocket of background. The eye is the last
-   // suggestion, but the player may still place it or skip to it with N.
-   if(runs.length>1)runs=runs.filter(([i])=>i!==whale16Eye)
-   const region=whale16Region(a),local=runs.filter(([i])=>whale16Region(i)===region)
-   if(local.length)runs=local
-  }
-  // Edge distance makes every fragment below a long row equally close.
-  // Follow aligned rows across the open background before changing sides.
-  const x=a%w+b%w,y=Math.floor(a/w)+Math.floor(b/w)
-  let best=null,distance=Infinity
-  for(const run of runs){
-   const [i,j]=run
-   const gap=Math.hypot(i%w+j%w-x,Math.floor(i/w)+Math.floor(j/w)-y)
-   if(gap<distance){best=run;distance=gap}
-  }
-  return best
- }
- // At a fork in the tail, two short runs can both touch the last column.
- // Finish the longer parallel stroke before the isolated tip.
- if(verticalRun(from)){
-  const adjacent=runs.filter(([i,j])=>Math.abs(i%w-a%w)===1&&
-   Math.floor(i/w)>=Math.floor(a/w)&&Math.floor(j/w)<=Math.floor(b/w))
-  if(adjacent.length>1)return adjacent.reduce((p,q)=>runCount(p)>=runCount(q)?p:q)
- }
- return nearestRun(runs,from)
-}
-
-// On the starter's small field reserve long strokes first so
-// approaching a ponytail from the side won't slice it into short rows.
-// Rebuild from real gaps after freehand edits, viewport changes or N skips.
+const {whale16Eye,whale16Region,haloBand,haloPosition}=BeadCore
 function strokeRuns(left,top,right,bottom,skip){
  if(!guidedAxes())return runsIn(left,top,right,bottom,skip)
- if(smallWhaleGuide()&&(w!==48||haloBand(P[sel][0])||['07','C'].includes(P[sel][0])))return whaleRuns(left,top,right,bottom,skip)
- if(!mintBoard())return compactRuns(runsIn(left,top,right,bottom,skip))
- const open=d.map((c,i)=>c===sel&&!m[i]&&!skip?.[i]&&i%w>=left&&i%w<right&&
-  Math.floor(i/w)>=top&&Math.floor(i/w)<bottom)
- const runs=[]
- while(true){
-  let best=null,length=1
-  for(const step of [1,w]){
-   for(let i=0;i<open.length;i++){
-    if(!open[i]||open[i-step]&&(step===w||i%w))continue
-    let j=i
-    while(open[j+step]&&(step===w||j%w<w-1))j+=step
-    const n=(j-i)/step+1
-    if(n>length){best=[i,j];length=n}
-   }
-  }
-  if(!best)break
-  runs.push(best);markRun(open,best,0)
+ if(smallWhaleGuide()){
+  const runs=BeadCore.whaleRuns(w,d,m,sel,P[sel][0],left,top,right,bottom,skip)
+  if(runs)return runs
  }
- open.forEach((v,i)=>{if(v)runs.push([i,i])})
- return runs
+ if(mintBoard())return BeadCore.mintRuns(w,d,m,sel,left,top,right,bottom,skip)
+ return compactRuns(runsIn(left,top,right,bottom,skip))
 }
 function openingRun(runs){
  if(!guidedAxes())return
  if(seasideBoard())return seasideOpening(runs)
- for(const cell of recipe[recipeIndex()].starts){
-  const run=runs.find(r=>inRun(r,cell))
-  if(run)return run
- }
+ if(partOwner&&sel!==partOrder[st][0])return
+ return BeadCore.opening(runs,w,partOwner?[]:recipe[recipeIndex()].starts,partOwner?lessons[st][3]:null)
 }
 
 // Flood filling and browsing in fill mode must agree on what one click covers.
 // Browsing writes to a scratch mask, while a real stroke writes to m.
 function fillRegion(i,mask,ids=[],blocked=m){
- const start=ids.length
- function add(j){mask[j]=1;ids.push(j)}
- add(i)
- for(let k=start;k<ids.length;k++){
-  const v=ids[k]
-  for(const j of [v-w,v+w,v%w?v-1:-1,v%w<w-1?v+1:-1]){
-   if(d[j]===d[i]&&!blocked[j]&&!mask[j])add(j)
-  }
- }
+ BeadCore.fillRegion(d,w,i,mask,ids,blocked)
 }
 
 // Keep a single connected component, shared by the preview and the release.
 // Crossing another cell of this area should not trigger a new flood search.
 let fillCache=null
 function regionAt(i){
- if(!Number.isInteger(i)||o[i]!==st||m[i])return null
- if(fillCache?.layer===o&&fillCache.mask[i])return fillCache
+ if(!Number.isInteger(i)||!editableCell(i)||marks[editLayer(i)][i])return null
+ const layer=freeParts()?partOwner:o
+ if(fillCache?.layer===layer&&fillCache.mask[i])return fillCache
  const mask=new Uint8Array(d.length),ids=[]
- fillRegion(i,mask,ids)
+ if(freeParts())BeadCore.fillRegion(finalGrid,w,i,mask,ids,partOwner.map((s,k)=>marks[s][k]))
+ else fillRegion(i,mask,ids)
  let left=w,right=-1,top=h,bottom=-1
  for(const k of ids){
   const x=k%w,y=Math.floor(k/w)
   left=Math.min(left,x);right=Math.max(right,x)
   top=Math.min(top,y);bottom=Math.max(bottom,y)
  }
- return fillCache={layer:o,mask,ids,left,right,top,bottom,color:d[i]}
+ return fillCache={layer,mask,ids,left,right,top,bottom,color:editColor(i)}
 }
 function activeRegion(){
  if(mode!==3||tool!==2||space||op?.pan||pinch)return null
@@ -397,20 +202,7 @@ function regionCount(area){
 // Measure edge to edge, so the row directly below a long run is one cell
 // away even if its centre is far away. Break ties along the row, then down.
 function nearestRun(runs,from,width=w){
- const left=from?from[0]%width:cx-.5,right=from?from[1]%width:left
- const row=from?Math.floor(from[0]/width):cy-.5,bottom=from?Math.floor(from[1]/width):row
- let best=null,distance=Infinity,bias=Infinity,offset=Infinity
- for(const run of runs){
-  const [i,j]=run,x=i%width,end=j%width
-  const dy=Math.max(0,Math.floor(i/width)-bottom)-Math.max(0,row-Math.floor(j/width))
-  const dx=Math.max(0,x-right,left-end),dist=dx*dx+dy*dy
-  const order=dy===0?0:dy>0?1:2
-  const shift=Math.abs(x+end-left-right)+(bottom===row?0:Math.abs(Math.floor(i/width)+Math.floor(j/width)-row-bottom))
-  if(dist<distance||dist===distance&&(order<bias||order===bias&&shift<=offset)){
-   best=run;distance=dist;bias=order;offset=shift
-  }
- }
- return best
+ return BeadCore.nearestRun(runs,from,width,cx,cy)
 }
 // A bead is reachable when its centre is inside the canvas, clear of rulers.
 function rulerInset(sc){return sc>=16?30:0}
@@ -602,17 +394,10 @@ function remainingInFrame(from,seen){
  if(tool!==0||!containsRun(splitFrame,from))return null
  return nearestRun(piecesOf(splitFrame,seen),from)
 }
-// A nearby hair ornament is closer than the other eye. Keep a pair or
-// a lock of hair together, even when already placed beads divide it.
-function mintPart(i){
- const x=i%w+1,y=Math.floor(i/w)+1
- if(P[sel][0]==='A'&&(x===7||x===11)&&(y===8||y===9))return '眼睛'
- if(P[sel][0]!=='C'||y>=13)return ''
- return x<=3?'左马尾':x>=15?'右马尾':'刘海'
-}
+function mintPart(i){return BeadCore.mintPart(i,P[sel][0])}
 function afterFrame(from,seen){
  let runs=strokeRuns(0,0,w,h,seen)
- if(smallWhaleGuide())return whaleNext(runs,containsRun(splitFrame,from)?splitFrame:from)
+ if(smallWhaleGuide())return BeadCore.whaleNext(runs,containsRun(splitFrame,from)?splitFrame:from,w,P[sel][0])
  if(tool===0&&seasideBoard()){
   const part=seasidePart(from[0])
   if(part){
@@ -620,15 +405,7 @@ function afterFrame(from,seen){
    if(same.length)runs=same
   }
  }else if(tool===0&&mintBoard()){
-  const part=mintPart(from[0])
-  if(part){
-   const same=runs.filter(r=>mintPart(r[0])===part)
-   if(same.length)runs=same
-   else if(part.endsWith('马尾')){
-    const other=runs.filter(r=>mintPart(r[0]).endsWith('马尾'))
-    if(other.length)runs=other
-   }
-  }
+  runs=BeadCore.mintGroup(runs,from,P[sel][0])
  }
  const near=nearestRun(runs,from)
  if(!near||tool!==0||!containsRun(splitFrame,from))return near

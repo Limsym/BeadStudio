@@ -11,7 +11,7 @@ function localRecord(database,table,write,request){
   let blocked=false
   open.onblocked=()=>{
    blocked=true
-   reject(Error('本机作品库暂时被占用。请关闭其他工坊页面后重试。'))
+   reject(Error('本机作品库暂时被占用。请关闭其他像素花园页面后重试。'))
   }
   open.onupgradeneeded=()=>{
    if(blocked)open.transaction.abort()

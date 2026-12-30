@@ -80,7 +80,7 @@ function measureBoard(b){
 }
 function measureArt(a){return a.boards.map(measureBoard)}
 function trimmedSaved(id,saved){
- return id==='miku-seaside@1'&&saved?.workspace?.visibleOnly===true
+ return id==='miku-seaside@1'&&(wholeByDefault(saved)||saved?.workspace?.visibleOnly===true)
 }
 function boardUsage(board,saved,id){
  const meta=measureBoard(board)
@@ -123,7 +123,7 @@ function updateSizeLabels(live){
   const progress=id===key&&live?live:trim&&saved?
    {placed:visibleProgress(b,saved,true),correct:visibleProgress(b,saved)}:savedProgress(saved)
   const hidden=trim&&saved?savedProgress(saved).placed:0
-  const mode=workID==='miku-seaside@1'?(trim?'精简':'叠画'):''
+  const mode=workID==='miku-seaside@1'?((id===key&&live?wholeSea:wholeByDefault(saved))?'整幅':trim?'精简':'叠画'):''
   const text=sizeLabel(b,trim?boardMeta[index].visible:boardMeta[index],progress,hidden>0&&!progress.placed,mode)
   if(option.textContent!==text)option.textContent=text
   option.title=text
@@ -287,15 +287,6 @@ function switchSizeNote(index){
 const mintID='miku-mint@1'
 // Colour, subject and opening cells (one-based row/column). Keep the recipe
 // tied to this revision so older saves and downloaded charts use it too.
-const mintSteps=[
- ['C','刘海与双马尾',[[2,6]]],
- ['A','眼睛与发饰',[[8,7],[8,11]]],
- ['E','脸颊与额头',[[11,9]]],
- ['B','勾勒发丝',[[4,1]]],
- ['D','发丝高光',[[3,8]]],
- ['F','腮红与微笑',[[10,6]]],
- ['G','铺好背景',[[1,1]]]
-]
 function mintBoard(){return workID===mintID&&w===17&&h===14&&N===1&&P.map(c=>c[0]).join('')==='ABCDEFG'}
 // A small design may use only a subset of the large print's colours and
 // place a feature somewhere entirely different. Read each route in isolation.
@@ -304,21 +295,8 @@ function mintBoard(){return workID===mintID&&w===17&&h===14&&N===1&&P.map(c=>c[0
 let recipe=null,stepNumbers=null
 function chartCode(c){return stepNumbers?.[c]??P[c][0]}
 function boardRecipe(board){
- if(mintBoard())return mintSteps.map(([code,name,points])=>({
-  color:P.findIndex(c=>c[0]===code),name,starts:points.map(([y,x])=>(y-1)*w+x-1)
- }))
- const route=board.route
- if(N!==1||!Array.isArray(route)||route.length!==colorCount)return null
- const seen=new Set(),steps=[]
- for(const item of route){
-  if(!Array.isArray(item))return null
-  const [code,name,start]=item,color=P.findIndex(c=>c[0]===code)
-  if(color<0||seen.has(color)||typeof name!=='string'||!name.trim()||name.length>12||
-     !Number.isInteger(start)||d[start]!==color)return null
-  steps.push({color,name,starts:[start]})
-  seen.add(color)
- }
- return steps
+ if(mintBoard())return BeadCore.mintRecipe(P.map(c=>c[0]),w)
+ return N===1?BeadCore.recipe(board.route,P.map(c=>c[0]),d,colorCount):null
 }
 function recipeIndex(){return recipe.findIndex(s=>s.color===sel)}
 // A hand-picked colour later in the route is allowed, but it is not the
@@ -339,26 +317,14 @@ function paletteRevealTarget(){
  }
  return wrap.querySelector('.on')
 }
-const mutedInk='#40524f'
-function labelInk(alpha){
- return paletteRGB.map(color=>{
-  const rgb=color.map((v,i)=>{
-   const c=Math.round(v*alpha+[251,251,247][i]*(1-alpha))/255
-   return c<=.04045?c/12.92:((c+.055)/1.055)**2.4
-  })
-  const luminance=.2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2]
-  // Keep the regular ink above 4.5:1. On midtones choose black or white
-  // against the actual composite, including the hint's paper backing.
-  if(luminance>=.235)return '#171e21'
-  return (luminance+.05)/.05>=1.05/(luminance+.05)?'#000':'#fff'
- })
-}
+const mutedInk=BeadCore.mutedInk
+function labelInk(alpha){return BeadCore.labelInk(paletteRGB,alpha)}
 function selectWork(a,size){
  if(ART)commitView()
  ART=a;workID=identity(a);P=a.palette;lessons=[[],...a.lessons];N=a.lessons.length
  base=[a.series,a.title].filter(Boolean).join(' · ')
  $('foot').hidden=N===1
- document.title=base+' / 拼豆工坊';$('currentWork').textContent=base
+ document.title=base+' / 像素花园';$('currentWork').textContent=base
  $('size').replaceChildren(...a.boards.map((b,j)=>new Option(b.w+' × '+b.h+'　'+(b.name||''),j)))
  if(isPicture(a))addPictureSizes(a)
  ref.src=a.reference
@@ -372,34 +338,16 @@ function selectWork(a,size){
  snapshots={...entry.boards}
  let index=ART.boards.findIndex(b=>sizeID(b)===(size||entry.current))
  if(!zoomChosen){
-  locateZoom=workID===mintID||N===1&&a.boards.some(b=>Array.isArray(b.route))?1:2
+  const current=a.boards[index<0?a.defaultSize:index]
+  locateZoom=workID===mintID||N===1&&a.boards.some(b=>Array.isArray(b.route))||
+   workID==='miku-seaside@1'&&wholeByDefault(snapshots[sizeID(current)])?1:2
   zoomLabel()
  }
  load(index<0?a.defaultSize:index);bounds()
 }
-const shadowRGB=[31,26,35]
+const shadowRGB=BeadCore.shadowRGB
 function drawBead(g,c,x,y,size,colors=css,tones=paletteRGB){
- // Draw once at the target sprite size so small beads keep a readable rim.
- g.save()
- g.translate(x+size/2,y+size/2);g.scale(size/72,size/72)
- function disk(r,fill){g.fillStyle=fill;g.beginPath();g.arc(0,0,r,0,Math.PI*2);g.fill()}
- function shade(x,y,u,v,stops){
-  const gradient=g.createLinearGradient(x,y,u,v)
-  for(const [pos,color] of stops)gradient.addColorStop(pos,color)
-  return gradient
- }
- function tone(amount){
-  return 'rgb('+tones[c].map((v,i)=>Math.round(v*amount+shadowRGB[i]*(1-amount))).join(',')+')'
- }
- disk(35.3,tone(.49))
- disk(34,colors[c])
- disk(34,shade(-18,-29,18,30,[[0,'#ffffff8f'],[.2,'#ffffff19'],[.53,'#ffffff00'],[.78,'#2d101710'],[1,'#230e237f']]))
- g.beginPath();g.arc(0,0,30,3.6,4.7)
- g.lineCap='round';g.lineWidth=2;g.strokeStyle='#ffffff42';g.stroke()
- disk(12,shade(-3,-10,3,11,[[0,'#20172f7a'],[.6,'#2c182623'],[1,'#ffffff8f']]))
- disk(9,tone(.25))
- disk(8,shade(0,-7,0,8,[[0,'#1717235f'],[1,'#ffffff10']]))
- g.restore()
+ BeadCore.drawBead(g,c,x,y,size,colors,tones)
 }
 function bead(color,c){
  const a=make(72,72),g=a.getContext('2d')
@@ -449,6 +397,52 @@ function boardNote(text){
 // marks tracks matches for the guide. A misplaced bead occupies a real
 // position, but remains a target until its colour matches the chart.
 let layers,marks,total,finalGrid,colorCount,mistakes,wrong,coveredColors
+// A partition is a view of one flat board. Saves and backups keep one bit
+// per original position, even when a colour occurs in several different parts.
+let partPlan=null,partOwner=null,partOrder=null
+function openParts(b,saved,bits){
+ partPlan=b.parts||null
+ partOwner=partOrder=null
+ if(!BeadCore.shouldUseParts(partPlan,saved?.workspace?.byPart))return 1
+ partOwner=decode(partPlan.cells)
+ lessons=[[],...partPlan.lessons]
+ N=partPlan.lessons.length
+ const plan=BeadCore.partition(finalGrid,P.map(p=>p[0]),b.route,partPlan,partOwner)
+ layers=plan.layers
+ partOrder=plan.orders
+ return BeadCore.openPart(layers,saved?.workspace?.part,bits,new Set(saved?.offColor?.map(([i])=>i)))
+}
+function changeParts(history=null){
+ if(!partPlan||op||touches.size||navigating!==null)return
+ const prior=snapshot(),viewMode=mode,full=expanded
+ if(!history){
+  historyBack.push({parts:true,part:partOwner?st:null})
+  if(historyBack.length>300)historyBack.shift()
+  forward=[]
+ }
+ prior.workspace.byPart=!partOwner
+ prior.workspace.solo=false
+ delete prior.workspace.part
+ if(history){
+  if(partOwner)history.part=st
+  else prior.workspace.part=history.part
+ }
+ if(viewMode>=2||drawingView)prior.workspace.painting=true
+ load(ART.boards.findIndex(b=>sizeID(b)===key),prior,true)
+ setMode(viewMode)
+ if(full)setExpanded(true)
+ if(mode===3&&guide&&(tool===0||tool===2)&&!focus&&!outsideTarget)suggestTarget()
+ invalidatePaintedView()
+ ui();save()
+ boardNote(partOwner?'分层引导 · 全图仍可拼':'整幅拼制 · 进度共用')
+}
+// Only disjoint parts can share a flat editing surface. Overlapping paint
+// layers still have independent beads at the same position.
+function editLayer(i){return partOwner?.[i]||st}
+function freeParts(){return !!partOwner&&!solo}
+function editableCell(i){return o[i]===st||freeParts()&&!!partOwner[i]}
+function editColor(i){return partOwner?finalGrid[i]:d[i]}
+function editPlaced(i){return placedColor(i,editLayer(i))}
 function placedColor(i,s=st){
  return marks[s][i]?layers[s][i]:mistakes[s].get(i)??255
 }
@@ -463,6 +457,16 @@ function placedCount(through=N){
  return count
 }
 function pack(){
+ if(wholeSea){
+  const bits=coveredMarks.slice()
+  seasideOwner.forEach((s,i)=>{if(marks[1][i]||mistakes[1].has(i))bits[i]|=1<<(s-1)})
+  return encode(bits)
+ }
+ if(partOwner){
+  const bits=new Uint8Array(w*h)
+  partOwner.forEach((s,i)=>bits[i]=marks[s][i]||Number(mistakes[s].has(i)))
+  return encode(bits)
+ }
  const n=w*h,bits=coveredMarks?coveredMarks.slice():new Uint8Array(n*Math.ceil(N/8))
  for(let k=1;k<=N;k++){
   const offset=((k-1)>>3)*n,bit=1<<((k-1)%8)
@@ -477,10 +481,10 @@ function pack(){
 // Only an explicit new round can earn another completion.
 let rounds=null
 function snapshot(){
- const saved={project:workID,size:key,stage:st,placed:pack(),workspace:workspace()}
+ const saved={project:workID,size:key,stage:partOwner?1:st,placed:pack(),workspace:workspace()}
  if(rounds)saved.rounds=rounds
  const colors=coveredColors.slice()
- for(let s=1;s<=N;s++)for(const [i,c] of mistakes[s])colors.push([(s-1)*w*h+i,c])
+ for(let s=1;s<=N;s++)for(const [i,c] of mistakes[s])colors.push([partOwner?i:((wholeSea?seasideOwner[i]:s)-1)*w*h+i,c])
  if(colors.length)saved.offColor=colors.sort((a,b)=>a[0]-b[0])
  return saved
 }
@@ -546,49 +550,66 @@ function load(index,custom,keepHistory=false){
  spotlight=false
  clearTimeout(viewTimer);viewTimer=0
  let b=ART.boards[index];$('size').value=index;w=b.w;h=b.h;key=sizeID(b)
- layers=[null,...b.layers.map(decode)];marks=layers.map(q=>q&&new Uint8Array(q.length))
- mistakes=layers.map(()=>new Map());coveredColors=[]
+ lessons=[[],...ART.lessons];N=ART.lessons.length
+ layers=[null,...b.layers.map(decode)]
  finalGrid=new Uint8Array(w*h)
  for(let i=0;i<finalGrid.length;i++)finalGrid[i]=topAt(i,N,false)
  colorCount=new Set(finalGrid).size
  const a=custom||snapshots[key],bits=a&&decode(a.placed)
+ const part=openParts(b,a,bits)
+ marks=layers.map(q=>q&&new Uint8Array(q.length))
+ mistakes=layers.map(()=>new Map());coveredColors=[]
  coveredMarks=null;seasideOwner=null
- if(seasideBoard()&&a?.workspace?.visibleOnly===true)coveredMarks=projectSeaside(bits)
+ wholeSea=seasideBoard()&&wholeByDefault(a)
+ if(wholeSea||seasideBoard()&&a?.workspace?.visibleOnly===true)coveredMarks=projectSeaside(bits)
  if(bits){
- for(let s=1;s<=N;s++)marks[s].forEach((_,i)=>marks[s][i]=layers[s][i]===255?0:bits[i+((s-1)>>3)*w*h]>>((s-1)%8)&1)
+ if(partOwner)partOwner.forEach((s,i)=>marks[s][i]=bits[i])
+ else for(let s=1;s<=N;s++)marks[s].forEach((_,i)=>marks[s][i]=layers[s][i]===255?0:bits[i+((s-1)>>3)*w*h]>>((s-1)%8)&1)
  for(const [pos,c] of a.offColor||[]){
-  const s=1+Math.floor(pos/(w*h)),i=pos%(w*h)
+  const i=pos%(w*h),s=partOwner?partOwner[i]:1+Math.floor(pos/(w*h))
   if(layers[s][i]===255)coveredColors.push([pos,c])
   else if(layers[s][i]!==c){marks[s][i]=0;mistakes[s].set(i,c)}
  }
  }
+ if(wholeSea)mergeVisibleSea()
  sizeMap()
  bounds(false)
  $('colors').scrollTop=0
- selectLayer(a?a.stage:1)
+ selectLayer(wholeSea?1:partOwner?part:a?a.stage:1)
  if(!keepHistory){historyBack=[];forward=[]}
  hover=-1;sel=-1;mode=marks.some(q=>q&&q.some(Boolean))||mistakes.some(map=>map.size)||a?.workspace?.painting===true?3:1;tool=0;solo=false;guide=true
  nums=Array.from({length:N+1},()=>P.map(()=>0));steps=nums.map(()=>0)
  for(let s=1;s<=N;s++)layers[s].forEach(c=>{if(c!==255){nums[s][c]++;steps[s]++}})
  seasidePlan=seasideBoard()?nums.map((_,s)=>s&&seasideGroups(s)):null
  recipe=boardRecipe(b)
- stepNumbers=b.numberByRoute===true&&recipe
-  ?Object.fromEntries(recipe.map(({color},i)=>[color,String(i+1).padStart(2,'0')]))
-  :null
- $('paletteHeading').textContent=stepNumbers?'按步骤拼':'本层色卡'
+ stepNumbers=BeadCore.numbers(b.numberByRoute===true,recipe)
+ $('paletteHeading').textContent=stepNumbers?'按步骤拼':N===1?'整幅色卡':'本层色卡'
  $('all').textContent=stepNumbers?'整幅步骤图':'整幅色号图'
- $('colors').setAttribute('aria-label',stepNumbers?'按步骤排列的色卡':'本层色卡')
- boardLesson=typeof b.lesson==='string'?b.lesson:''
+ $('colors').setAttribute('aria-label',stepNumbers?'按步骤排列的色卡':$('paletteHeading').textContent)
+ $('fillLayer').textContent=N===1?'填满整幅':'填满本层'
+ $('fillLayer').title=N===1?'一次补齐整幅，可以撤销':'一次补齐当前图层，可以撤销'
+ $('fillColor').title=N===1?'一次补齐选中的所有同色格':'一次补齐本层选中的所有同色格'
+ boardLesson=!partOwner&&typeof b.lesson==='string'?b.lesson:''
  total=steps.reduce((a,b)=>a+b)
  const trim=$('visibleOnly')
- trim.hidden=!seasidePlan
+ $('wholeSea').hidden=!wholeSea&&!seasidePlan
+ $('wholeSea').textContent=wholeSea?'逐层叠画':'整幅拼'
+ trim.hidden=!seasidePlan&&!partPlan
+ trim.textContent=partPlan?(partOwner?'整幅拼':'分层引导'):'精简图层'
+ $('solo').hidden=N===1
+ // Partitions name the action, like the native page. The overlay option
+ // keeps a fixed label and a pressed state for the current selection.
  trim.classList.toggle('on',!!coveredMarks)
- trim.setAttribute('aria-pressed',!!coveredMarks)
+ if(partPlan)trim.removeAttribute('aria-pressed')
+ else trim.setAttribute('aria-pressed',!!coveredMarks)
  const meta=boardMeta[index],vis=meta.visible
- trim.title=coveredMarks?'恢复叠画：'+fmt(meta.total)+' 颗 · '+meta.colors+' 色，保留已拼进度':
+ trim.title=partPlan?(partOwner?'返回整幅拼制，保留进度':'按部位推荐，也可以拼其他地方'):
+  coveredMarks?'恢复叠画：'+fmt(meta.total)+' 颗 · '+meta.colors+' 色，保留已拼进度':
   '只拼成品露出的格子：'+fmt(vis.total)+' 颗 · '+vis.colors+' 色，少拼 '+fmt(meta.total-vis.total)+' 颗。可随时切回。'
- $('foot').textContent=coveredMarks?'每格只拼一次。空白处会由后面的图层补齐。':'逐层叠画，选中前层会隐藏后续层。'
- document.body.classList.toggle('concise',!!coveredMarks)
+ $('foot').hidden=N===1
+ $('foot').textContent=partOwner?'按层推荐，全图可拼。点「只看本层」可专注当前区域。':
+  coveredMarks?'每格只拼一次。空白处会由后面的图层补齐。':'逐层叠画，选中前层会隐藏后续层。'
+ document.body.classList.toggle('concise',!!(coveredMarks||partOwner))
  $('layers').replaceChildren()
  for(let s=1;s<=N;s++){
  let btn=document.createElement('button');btn.className='layer';btn.innerHTML='<i>'+pad(s)+'</i><canvas></canvas><div><b></b><small></small></div><em></em>'
@@ -607,12 +628,11 @@ function load(index,custom,keepHistory=false){
 }
 function recalc(){counts=nums.map(q=>q.slice());filled=steps.map(()=>0);for(let s=1;s<=N;s++)marks[s].forEach((v,i)=>{if(v){counts[s][layers[s][i]]--;filled[s]++}})}
 function order(){
+ if(partOwner)return partOrder[st]
  if(seasidePlan)return seasidePlan[st].flatMap(group=>group.colors)
- if(recipe)return recipe.map(step=>step.color)
- const first=P.findIndex(q=>q[0]===lessons[st][2])
- return P.map((_,i)=>i).filter(i=>nums[st][i]).sort((a,b)=>(b===first)-(a===first)||nums[st][b]-nums[st][a])
+ return BeadCore.colorOrder(recipe,nums[st],P.findIndex(q=>q[0]===lessons[st][2]))
 }
-function pick(){let a=order();sel=a.find(c=>counts[st][c])??a[0]}
+function pick(){sel=BeadCore.pick(order(),counts[st])}
 function revealInList(list,el){
  if(!el)return
  const box=list.getBoundingClientRect(),item=el.getBoundingClientRect()
@@ -624,11 +644,7 @@ function revealInList(list,el){
 // Continue forwards through unfinished layers. If the last one is done,
 // wrap back to anything skipped earlier.
 function nextOpenLayer(){
- for(let i=1;i<N;i++){
-  const s=(st+i-1)%N+1
-  if(filled[s]<steps[s])return s
- }
- return 0
+ return BeadCore.nextLayer(st,N,s=>filled[s]<steps[s])
 }
 function stage(s,start=false){
  if(op||s<1||s>N)return
@@ -835,23 +851,24 @@ function ui(){
   $('reviewHere').textContent=end?'再拼一次':'回看这一步'
   $('reviewHere').title=end?'保留本轮成品，从第一笔重新开始':'查看拼到「'+lessons[st][0]+'」的画面'
  }
- $('hint').textContent=!remaining&&tool<=2?'本层完成 ✓':[color+' · 余 '+fmt(counts[st][sel]),'拖动自动匹配颜色','按住预览 · 移出取消','仅擦除本层','拖动画布'][tool]
+ $('hint').textContent=!remaining&&tool<=2?'本层完成 ✓':[color+' · 余 '+fmt(counts[st][sel]),'拖动自动匹配颜色','按住预览 · 移出取消',N===1||freeParts()?'拖动擦除':'仅擦除本层','拖动画布'][tool]
  $('fillColor').hidden=$('fillLayer').hidden=!remaining
  $('fillColor').textContent='填满本色 '+chartCode(sel)
  $('counts').textContent=remaining?'还差 '+fmt(remaining)+' 颗':'本层完成 ✓'
  const find=$('findMistake')
- find.hidden=!wrong.size||mode<2
+ const errors=freeParts()?mistakes.reduce((n,map)=>n+map.size,0):wrong.size
+ find.hidden=!errors||mode<2
  $('counts').hidden=!find.hidden
- find.textContent='错色 '+fmt(wrong.size)
+ find.textContent='错色 '+fmt(errors)
  find.title='定位下一颗错色豆并选中图纸颜色'
- find.setAttribute('aria-label','本层错色 '+fmt(wrong.size)+' 颗，'+find.title)
+ find.setAttribute('aria-label',(freeParts()?'全图':'本层')+'错色 '+fmt(errors)+' 颗，'+find.title)
  updatePalette()
  updateSizeLabels({placed,correct:done})
  status();draw()
 }
 function updateLesson(remaining=steps[st]-filled[st],color=chartCode(sel)+' '+P[sel][1]){
  let lesson=boardLesson||lessons[st][1]
- if(coveredMarks&&st===1)lesson='先铺晚霞，再拼海面。站台和人物的位置留白，后面的图层会补齐。'
+ if(coveredMarks&&!wholeSea&&st===1)lesson='先铺晚霞，再拼海面。站台和人物的位置留白，后面的图层会补齐。'
  if(mode===3&&focus&&tool<=2&&guide){
   let [f,j]=focus,x=f%w+1,y=Math.floor(f/w)+1
   if(tool===2){
@@ -861,9 +878,10 @@ function updateLesson(remaining=steps[st]-filled[st],color=chartCode(sel)+' '+P[
   else if(tool===0&&usesTouch()&&scaleAt()<10){
    lesson=runPosition(focus,true)+'。点「拼 '+runCount(focus)+' 颗」拼好绿框。轻点画面放大后可用手指拖动。'
   }
-  else if(seaStep()){
+  else if(seaStep()||partOwner&&tool===0){
    const n=runCount(focus),drag=verticalRun(focus)?'竖拖':'横拖'
    lesson=runPosition(focus,true)+' · '+color+'。'+(n===1?'点框内这一颗。':drag+'或按 D 拼 '+n+' 颗。')
+   if(partOwner&&!filled[st]&&sel===partOrder[st][0])lesson=lessons[st][1]+' '+lesson
   }
   else if(recipe&&tool===0){
    const n=runCount(focus),drag=verticalRun(focus)?'竖着拖':'横着拖'
@@ -877,7 +895,7 @@ function updateLesson(remaining=steps[st]-filled[st],color=chartCode(sel)+' '+P[
  }
  if(showingMatches())lesson='亮框标出剩余的 '+fmt(counts[st][sel])+' 颗 '+color+'。'+(focus?'黄框是当前位置，按 N 找下一处。':'切换色卡可继续查找。')
  if(mode===3&&guide&&outsideTarget)lesson='第 '+(Math.floor(outsideTarget[0]/w)+1)+' 行的 '+chartCode(sel)+' 在画面外。点「'+(tool===2?'定位下一块':'定位下一处')+'」或按 N 继续。'
- if(remaining&&coveredMarks&&st===1&&!lesson.includes('留白'))lesson+=' 站台和人物留白，后层补齐。'
+ if(remaining&&coveredMarks&&!wholeSea&&st===1&&!lesson.includes('留白'))lesson+=' 站台和人物留白，后层补齐。'
  if(!remaining){
   const next=nextOpenLayer()
   lesson=next?'本层 '+fmt(steps[st])+' 颗已拼好。可先回看作品，或按 N '+(filled[next]?'继续':'开始')+'第 '+next+' 层「'+lessons[next][0]+'」。':
@@ -888,6 +906,7 @@ function updateLesson(remaining=steps[st]-filled[st],color=chartCode(sel)+' '+P[
  updateStart(remaining,color)
 }
 function chartState(i){
+ if(freeParts()&&partOwner[i]!==st)return '第 '+partOwner[i]+' 层 · '+chartCode(finalGrid[i])
  const owner=reservedOwner(i)
  if(owner)return '留给第 '+owner+' 层'
  if(o[i]!==st)return solo?'本层空格':'下层参考'

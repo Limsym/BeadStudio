@@ -142,7 +142,7 @@ async function openReview(through,finish=false){
  if(typeof showReview!=='function'){
   const art=ART,size=key
   note('正在载入作品预览…')
-  try{await loadFeature('output.js?v=16')}catch{
+  try{await loadFeature('output.js?v=17')}catch{
    if(art===ART&&size===key)note('预览未能载入，请再次点击预览。')
    return
   }
@@ -156,7 +156,7 @@ async function exportPicture(layer){
   const visit=fileVisit
   const active=()=>visit===fileVisit&&$('modal').open&&!$('manage').hidden&&!$('importReview').open
   pngBusy(false,true)
-  try{await loadFeature('output.js?v=16')}catch{
+  try{await loadFeature('output.js?v=17')}catch{
    if(active())$('fileMessage').textContent='导出工具未能载入，请重试。'
    return
   }finally{if(visit===fileVisit)pngBusy(false,false)}

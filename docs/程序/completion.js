@@ -50,3 +50,4 @@ const completionLines=new Map([
 function completionLine(id,size){
  return completionLines.get(id+'/'+size)??completionLines.get(id)??'从第一颗到最后一颗，你把心里的画面拼成了自己的作品。'
 }
+if(typeof module!=='undefined'&&module.exports)module.exports=completionLine

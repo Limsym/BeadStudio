@@ -7,13 +7,14 @@ const path=require('node:path')
 const {gunzipSync}=require('node:zlib')
 const preview=require('../docs/preview.json')
 const art=JSON.parse(gunzipSync(Buffer.from(Object.values(preview)[0],'base64')))
-const scripts=['art-store','board','seaside','targets','view','surface','paint','inspection','controls','keyboard','guide','completion','features','output','library','pixel-art','picture','web','backups','session'].map(name=>
+const scripts=['art-store','bead-core','board','seaside','targets','view','surface','paint','inspection','controls','keyboard','guide','completion','features','output','library','pixel-art','picture','web','backups','session'].map(name=>
  fs.readFileSync(path.join(__dirname,'../docs/程序',name+'.js'),'utf8').replace(/\nbegin\(\)\s*$/,'')
 ).join('\n;\n')
 
 // Exercise the site's classic scripts with a minimal DOM. Rendering and layout
 // are covered separately by the manual browser checks in the README.
-function studio(index=1,offline=false){
+// New boards open whole. Exercise the optional guide with a per-board choice.
+function studio(index=1,offline=false,view='whole'){
  const noop=()=>{}
  const nodes=new Map(),storage=new Map(),events={},docEvents={},navigator={}
  function listen(name,fn){
@@ -35,7 +36,10 @@ function studio(index=1,offline=false){
    getBoundingClientRect:()=>({width:375,height:340}),querySelector:element,
    getContext:()=>context}
  }
- const context=vm.createContext({
+ // Keep a private realm without proxying every grid index lookup through
+ // the VM context wrapper during long full-board route replays (Node 22+).
+ const context=vm.createContext(vm.constants.DONT_CONTEXTIFY)
+ Object.assign(context,{
   crypto:require('node:crypto').webcrypto,
   art:{...structuredClone(art),reference:'data:image/png;base64,AA=='},index,atob,btoa,Image:class {},Option:class {},devicePixelRatio:1,location:{protocol:offline?'file:':'https:'},
   document:{body:element(),addEventListener:(name,fn)=>{(docEvents[name]??=[]).push(fn)},querySelector:()=>null,createElement:element,getElementById(id){
@@ -54,6 +58,13 @@ function studio(index=1,offline=false){
  })
  const run=code=>vm.runInContext(code,context)
  run(scripts)
+ // Legacy overlay tests exercise the original eight-stage workflow. The
+ // 'fresh' suite below opens a new board with no saved preference.
+ if(view!=='fresh')run('wholeByDefault=saved=>saved?.workspace?.wholeSea===true')
+ if(view==='parts')run(`
+  const originalOpenParts=openParts
+  openParts=(b,saved,bits)=>originalOpenParts(b,saved||{workspace:{byPart:true}},bits)
+ `)
  run(`
   ready=true;book={format,active:'',works:{}}
   const updateWorkbench=ui
@@ -73,6 +84,142 @@ function studio(index=1,offline=false){
 }
 
 const mintFile='作品/初音未来-薄荷糖.bead.json'
+function partitionFixture(){
+ const cells=Buffer.from(Array.from({length:64},(_,i)=>i%2))
+ const parts={cells:Buffer.from(cells.map((v,i)=>i<32?1:2)).toString('base64'),
+  lessons:[['山峰','先铺近处青山。','A',0],['倒影','沿岸边点亮水面。','B',33]]}
+ return {format:'bead-art-1',id:'test-lake',title:'山间湖',revision:1,reference:'data:image/png;base64,AA==',
+  palette:[['A','青','118888'],['B','白','ffffff']],lessons:[['全幅','从山峰起笔。','A']],defaultSize:0,
+  boards:[{w:8,h:8,name:'湖',layers:[cells.toString('base64')],parts,route:[['A','青山',0],['B','水面',1]],numberByRoute:true}]}
+}
+test('fresh boards always open whole, with optional guidance and explicit solo editing',()=>{
+ const run=completionStudio('fresh')
+ run('a=>{ui=updateWorkbench;catalog.set(identity(a),a);openGuided(verifyArt(a),a.boards[0]);paint()}')(partitionFixture())
+ assert.ok(run('!partOwner&&N===1&&total===64&&focus[0]===0'))
+ assert.equal(run('$("visibleOnly").textContent'),'分层引导')
+ run('changeParts();paint();tool=1;op={ids:[],brush:1};dab(24);dab(32);const stroke=op;op=null;completeStroke(stroke.ids,"跟色",32,stroke.prior);paint()')
+ assert.equal(run('$("visibleOnly").textContent'),'整幅拼')
+ assert.ok(run('filled[1]===1&&filled[2]===1&&valid(snapshot())&&tileAt(32,true)!==tile.paper'))
+ run('rewind(historyBack,forward);paint()')
+ assert.ok(run('!placedCount()&&tileAt(32,true)!==tile.paper&&canDab(32)'))
+ run('rewind(forward,historyBack);paint();$("solo").click();paint()')
+ assert.ok(run('placedCount()===2&&tileAt(32,true)===tile.paper&&!canDab(34)'))
+ run('$("solo").click();tool=2;paint();const area=regionAt(25)')
+ assert.ok(run('area.ids.includes(33)&&area.ids.includes(1)'))
+ run('changeParts();paint()')
+ assert.ok(run('N===1&&filled[1]===2&&m[24]&&m[32]'))
+ assert.equal(run('$("visibleOnly").textContent'),'分层引导')
+})
+test('fresh composite uses all visible beads and preserves hidden overlay marks through undo and reload',()=>{
+ for(const index of [0,1,2]){
+  const run=studio(index,false,'fresh')
+  run('loading=false;ui=updateWorkbench;pixel=true;locate();paint()')
+  assert.ok(run('wholeSea&&N===1&&total===w*h&&z===1&&valid(snapshot())&&focus'))
+  run('const top=seasideOwner.findIndex(s=>s>1),owner=seasideOwner[top]; const drop=(i,c)=>{const s={ids:[]};putBead(s,i,c);completeStroke(s.ids,"单色",i,s.prior)};drop(top,finalGrid[top]);paint();const one=snapshot()')
+  assert.ok(run('valid(one)&&decode(one.placed)[top]===1<<(owner-1)'))
+  run('changeWholeSea();paint();drop(top,(d[top]+1)%P.length);const both=snapshot();changeWholeSea();paint()')
+  assert.ok(run('wholeSea&&placedCount()===1&&valid(snapshot())&&pack()===both.placed&&snapshot().offColor[0][0]===top'))
+  run('rewind(historyBack,forward);paint()')
+  assert.ok(run('N===8&&wrong.has(top)&&marks[owner][top]&&pack()===both.placed'))
+  run('rewind(forward,historyBack);paint();load(index,snapshot());paint()')
+  assert.ok(run('wholeSea&&valid(snapshot())&&pack()===both.placed&&snapshot().offColor[0][0]===top'))
+  run('bulk(true);paint();const done=snapshot()')
+  assert.ok(run('boardComplete()&&valid(done)&&visibleProgress(ART.boards[index],done)===w*h'))
+ }
+})
+test('partitions validate ownership and anchors before opening',()=>{
+ const verify=studio(0)('verifyArt')
+ const sample=partitionFixture()
+ assert.equal(verify(sample),sample)
+ for(const mutate of [p=>p.cells='AQ==',p=>p.lessons[0][3]=32,p=>p.lessons[1][2]='A',
+  p=>p.cells=Buffer.alloc(64,0).toString('base64'),p=>p.lessons[1][1]='']){
+  const a=structuredClone(sample)
+  mutate(a.boards[0].parts)
+  assert.throws(()=>verify(a),/分层/)
+ }
+})
+test('every published partition opens on its own anchor, keeps every material and round-trips flat backups',()=>{
+ const run=completionStudio('parts')
+ const check=run(`a=>{
+  verifyArt(a)
+  ui=updateWorkbench
+  catalog.set(identity(a),a)
+  for(const b of a.boards){
+   if(!b.parts)continue
+   const original=decode(b.layers[0])
+   openGuided(a,b);paint()
+   if(!partOwner||st!==1||total!==w*h||N!==b.parts.lessons.length)throw Error(a.id+' '+key+' did not open in parts')
+   const oldArt={...a,boards:a.boards.map(({parts,...board})=>board)}
+   if(!compatibleBoards(a,oldArt,true))throw Error('Older backup incompatible')
+   const seen=new Uint8Array(w*h)
+   for(let s=1;s<=N;s++){
+    if(s>1){stage(s,true);paint()}
+    const [name,hint,code,cell]=b.parts.lessons[s-1]
+    if(!focus||P[sel][0]!==code||!inRun(focus,cell)||lessons[s][0]!==name||!steps[s])throw Error(key+' '+name+' first stroke')
+    if(new Set(order()).size!==order().length||order().length!==nums[s].filter(Boolean).length)throw Error('Part swatches')
+    d.forEach((v,i)=>{if(v!==255){if(original[i]!==v||seen[i]++)throw Error('Material mismatch')}})
+    const amount=runCount(focus)
+    placeTarget();paint()
+    if(filled[s]!==amount)throw Error(name+' did not place the first run')
+   }
+   if(!seen.every(n=>n===1))throw Error('Unassigned cell')
+   save(true)
+   const partial=snapshot()
+   if(!valid(partial,oldArt)||partial.stage!==1||partial.workspace.part!==N)throw Error('Flat backup invalid')
+   load(a.boards.indexOf(b),partial);paint()
+   if(st!==N||pack()!==partial.placed)throw Error('Part reload mismatch')
+   changeParts();paint()
+   if(N!==1||!recipe||pack()!==partial.placed)throw Error('Original recipe mismatch')
+   changeParts();paint()
+   if(!partOwner||pack()!==partial.placed)throw Error('Lost cells on switch')
+  }
+ }`)
+ for(const file of require('../docs/catalog.json')){
+  const work=chartOnly(file)
+  if(work.boards.some(b=>b.parts))check(work)
+ }
+})
+test('new partition routes can finish through the live guide, one stroke at a time',()=>{
+ const run=completionStudio('parts')
+ const finish=run(`a=>{
+  ui=updateWorkbench
+  openGuided(a,a.boards[0]);paint()
+  if(!partOwner)throw Error(a.id+' missing parts')
+  for(let s=1;s<=N;s++){
+   if(s!==1){locate();paint()}
+   while(filled[s]<steps[s]){
+    if(!focus||st!==s||z!==1)throw Error(a.id+' lost the guide')
+    const expected=filled[s]+runCount(focus)
+    placeTarget();paint()
+    if(filled[s]!==expected)throw Error(a.id+' unexpected stroke')
+   }
+  }
+  if(!boardComplete()||placedCount()!==w*h||!valid(snapshot())||finalGrid.some((v,i)=>topAt(i,N,true)!==v))throw Error('Incomplete board')
+  finishNow()
+  if(!showingFinish||!$('viewer').open||rounds.count!==1)throw Error('Missing keepsake')
+  $('resume').click()
+ }`)
+ for(const file of ['作品/雨后灯塔.bead.json','作品/橘猫-团子打盹.bead.json'])finish(chartOnly(file))
+})
+test('partitioned views share flat save coordinates, errors, undo, reload and replay',()=>{
+ const run=completionStudio('parts')
+ run('a=>{ui=updateWorkbench;catalog.set(identity(a),a);openGuided(verifyArt(a),a.boards[0]);paint()}')(partitionFixture())
+ assert.ok(run('N===2&&st===1&&total===64&&steps[1]===32&&reservedOwner(33)===2&&focus[0]===0'))
+ run('placeTarget();paint();stage(2,true);paint();placeTarget();paint();const move={ids:[]};putBead(move,60,1);completeStroke(move.ids,"手选",60,move.prior);paint()')
+ assert.ok(run('wrong.get(60)===1&&valid(snapshot())&&snapshot().offColor[0][0]===60&&snapshot().stage===1'))
+ run('save(true);const trial=ART,old=snapshot();selectWork(art);book=decodeBook(encodeBook());selectWork(trial);paint()')
+ assert.ok(run('old.workspace.part===2&&st===2&&wrong.get(60)===1&&pack()===old.placed&&valid(snapshot())'))
+ run('$("visibleOnly").click();paint()')
+ assert.ok(run('N===1&&wrong.get(60)===1&&pack()===old.placed&&recipe.length===2&&stepNumbers[1]==="02"'))
+ run('rewind(historyBack,forward);paint()')
+ assert.ok(run('N===2&&st===2&&wrong.get(60)===1&&pack()===old.placed'))
+ run('rewind(forward,historyBack);paint();const single=snapshot();delete single.workspace;load(0,single)')
+ assert.ok(run('N===1&&valid(single)&&wrong.get(60)===1'))
+ run('changeParts();paint();bulk(true);locate();paint();bulk(true);finishNow()')
+ assert.ok(run('boardComplete()&&placedCount()===64&&valid(snapshot())&&!snapshot().offColor&&rounds.count===1'))
+ run('playAgain();paint()')
+ assert.ok(run('N===2&&st===1&&!placedCount()&&valid(snapshot())&&rounds.previous.placed===encode(new Uint8Array(64).fill(1))'))
+})
 const mint=require('../docs/'+mintFile)
 test('the starter is published alongside Seaside with matching reference and fast-start data',()=>{
  const files=require('../docs/catalog.json')
@@ -2739,8 +2886,8 @@ test('exports use the requested composite, excluding hints and future layers',()
  assert.ok(run('seen.every(c=>c===255)'))
 })
 
-function completionStudio(){
- const run=studio(0)
+function completionStudio(view='whole'){
+ const run=studio(0,false,view)
  run(`
   loading=false;pixel=true
   const alarms=new Map()
@@ -6113,6 +6260,9 @@ test('ranger, landscape and whale retouches restore only the recorded chart, inc
  const files=works.map(n=>middleEarth.find(f=>f.includes('指环王-'+n+'-')))
  for(const file of [...files,abyssalFile]){
   const art=chartOnly(file),prior=structuredClone(art)
+  // Older charts predate the part hints. A new start cell can have had
+  // a different colour then. Keep verifyArt strict for actual imports.
+  for(const b of prior.boards)delete b.parts
   const changed=[]
   for(const [i,b] of prior.boards.entries()){
    if(!b.retouchedFrom)continue
@@ -6123,6 +6273,7 @@ test('ranger, landscape and whale retouches restore only the recorded chart, inc
    const c=art.palette.findIndex((_,j)=>j!==old[cell]&&j!==now[cell])
    for(const layer of b.previousLayers||[]){
     const earlier=structuredClone(art)
+    for(const oldBoard of earlier.boards)delete oldBoard.parts
     const grid=Buffer.from(layer,'base64')
     assert.equal(grid.length,now.length)
     const pos=grid.findIndex((value,j)=>value!==now[j])

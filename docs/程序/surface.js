@@ -1,10 +1,16 @@
 // The artwork format reserves at most 128 colours. Use the upper bits for
 // appearance, so a paint pass can compare the composite, not just this layer.
-const tile={placed:0,lower:128,hint:256,muted:384,chart:512,checked:640,ghost:768,paper:896}
+const tile=BeadCore.tile
 function chartChecked(i){return m[i]&&filled[st]<steps[st]}
 function tileAt(i,guiding){
  if(mode===1)return tile.placed+finalGrid[i]
  const c=d[i]
+ if(c===255&&freeParts()){
+  if(mode===2)return tile.ghost+finalGrid[i]
+  const bead=editPlaced(i)
+  if(bead!==255)return tile.lower+bead
+  return guide?tile.ghost+finalGrid[i]:tile.paper
+ }
  if(mode===2){
   if(c!==255)return (chartChecked(i)?tile.checked:tile.chart)+c
   const lower=solo?255:topAt(i,st-1,false)
@@ -12,69 +18,14 @@ function tileAt(i,guiding){
  }
  if(m[i])return tile.placed+c
  if(wrong.has(i))return tile.placed+wrong.get(i)
- if(guide&&c!==255)return (tool===0&&c!==sel?tile.muted:tile.hint)+c
+ if(guide&&c!==255)return (tool===0&&c!==sel?(freeParts()?tile.part:tile.muted):tile.hint)+c
  const lower=solo?255:topAt(i,st-1,true)
  if(lower===255)return tile.paper
  return (guiding?tile.lower:tile.placed)+lower
 }
 
 function paintTile(g,id,x,y,s,labels,height=s,stamps){
- const c=id&127,kind=id-c
- if(kind===tile.paper){
-  if(s>5){
-   const k=Math.max(1,s*.1)
-   g.fillStyle='#e0e5df';g.fillRect(x+(s-k)/2,y+(height-k)/2,k,k)
-  }
-  return
- }
- const tiny=s<5
- if(kind===tile.checked){
-  // In a partly completed chart, small white gaps between hundreds of
-  // circles would make a moiré pattern. Use a flat wash at full view.
-  g.fillStyle=css[c]
-  if(s<9){
-   g.globalAlpha=.62;g.fillRect(x,y,s,height);g.globalAlpha=1
-  }else{
-   g.beginPath();g.arc(x+s/2,y+height/2,Math.min(s,height)*.46,0,Math.PI*2);g.fill()
-  }
-  if(labels){
-   g.fillStyle=ink[c]
-   g.fillText(chartCode(c),x+s/2,y+height*.53,s*.75)
-  }
-  return
- }
- if(kind===tile.placed||kind===tile.lower){
-  if(kind===tile.lower)g.globalAlpha=.38
-  if(tiny&&!pixel&&kind===tile.placed){
-   // Fold the rim and soft light into the base colour of the four-pixel
-   // sprite. A quieter glint and hole avoid stripes at fractional zoom.
-   const tint=paletteRGB[c].map(v=>Math.round(v*.82+16))
-   g.fillStyle='rgb('+tint.join(',')+')'
-   g.globalAlpha=.65;g.fillRect(x,y,4,4);g.globalAlpha=1
-   g.fillRect(x+1,y,2,4);g.fillRect(x,y+1,4,2)
-   g.fillStyle='#ffffff22';g.fillRect(x+1,y,2,.65)
-   g.fillStyle='#160d252d';g.fillRect(x+1,y+1,2,2)
-  }else if(pixel||tiny||kind===tile.lower&&!labels){
-   g.fillStyle=css[c];g.fillRect(x,y,s,height)
-  }else g.drawImage(stamps?stamps.get(c):beads[c],x,y,s,height)
-  g.globalAlpha=1
-  return
- }
- const muted=kind===tile.muted,chart=kind===tile.chart,ghost=kind===tile.ghost
- const gap=s>=9?1:0
- g.globalAlpha=ghost?.19:chart?1:muted?.16:pixel?.52:tiny?.63:.77
- g.fillStyle=css[c]
- g.fillRect(x+gap,y+gap,s-2*gap,height-2*gap)
- g.globalAlpha=1
- if(kind===tile.hint){
-  g.strokeStyle=gap?'#175e5c80':tiny?'#175e5c1a':'#175e5c38';g.lineWidth=gap?1:.5
-  const inset=g.lineWidth/2
-  g.strokeRect(x+inset,y+inset,s-2*inset,height-2*inset)
- }
- if(labels&&!ghost){
-  g.fillStyle=muted?mutedInk:chart?ink[c]:pixel?pixelInk[c]:hintInk[c]
-  g.fillText(chartCode(c),x+s/2,y+height*.53,s-3)
- }
+ BeadCore.paintTile(g,id,x,y,s,labels,height,stamps,{pixel,paletteRGB,css,ink,hintInk,pixelInk,chartCode,beads})
 }
 
 // One shadow sample per intersection, shared by the four surrounding beads.
@@ -251,7 +202,8 @@ function paintDetail(g,guiding,x1,y1,x2,y2){
   const width=Math.round((L+(x+1)*scale)*dpi)/dpi-l,height=Math.round((T+(y+1)*scale)*dpi)/dpi-t
   if(id<tile.lower)layer.clearRect(l,t,width,height)
   else{layer.fillStyle='#fbfbf7';layer.fillRect(l,t,width,height)}
-  if(id>=tile.hint&&id<tile.ghost)layer.font=id>=tile.muted&&id<tile.chart?otherFont:codeFont
+  if(id>=tile.part)layer.font=otherFont
+  else if(id>=tile.hint&&id<tile.ghost)layer.font=id>=tile.muted&&id<tile.chart?otherFont:codeFont
   paintTile(layer,id,l,t,width,mode>=2,height,stamps)
   if(edge)chartBorder(layer,l,t,width,height,edge)
  }

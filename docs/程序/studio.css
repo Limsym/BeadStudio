@@ -9,7 +9,9 @@ header,main,.line,.actions,.brand,#top,#base,.tabs,.layer,.sw{display:flex;align
 header,.line,#top,#base{justify-content:space-between}
 header{padding:0 2%;height:var(--bar);background:var(--paper);border-bottom:1px solid var(--edge);gap:12px}
 .brand{gap:12px;min-width:0}
+.brand img,.finishBrand img{image-rendering:pixelated;flex:none}
 .brand div{min-width:0}
+#shelfTitle img{vertical-align:-4px;image-rendering:pixelated}
 .brand strong{font-size:19px;letter-spacing:1px}
 .brand small{display:block;letter-spacing:1px}
 small,#foot{color:#597171;font-size:12px}
@@ -215,6 +217,8 @@ progress::-moz-progress-bar{background:#229c8b}
 #left .heading:has(#visibleOnly:not([hidden])){gap:4px}
 #left .heading:has(#visibleOnly:not([hidden])) b{display:none}
 #visibleOnly{white-space:nowrap}
+#left .heading:has(#wholeSea:not([hidden])){flex-wrap:wrap;gap:3px}
+#left .heading:has(#wholeSea:not([hidden])) button{padding-inline:4px}
 #visibleOnly.on::before{content:'✓ '}
 @media(max-width:400px){
  #left:has(#visibleOnly:not([hidden])) progress{display:none}
@@ -669,6 +673,8 @@ body:not(.connected) main,body:not(.connected) header{visibility:hidden}body:not
  .brand,#foot,#map,.summary b,.summary #saved,#left .heading b,.layer small,.layer canvas,.next{display:none}
  header .actions{gap:4px;width:100%;justify-content:space-between}
  header button,header select,#disk,#library{font-size:12px;padding:7px 6px;min-height:35px}
+ #library{display:flex;align-items:center;justify-content:center;gap:3px;white-space:nowrap}
+ #library:before{content:"";display:block;width:18px;height:18px;flex:none;background:url("../pixel-garden.png") center/contain no-repeat;image-rendering:pixelated}
  header select{width:clamp(105px,29vw,142px)}
  header #size{display:none}
  header #sizePick{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:0;flex:1 1 0;min-width:0;max-width:230px;min-height:35px;padding:3px 17px 3px 6px;position:relative;border:1px solid #d6dfd9;border-radius:9px;background:white;line-height:1.18;text-align:left;white-space:nowrap;font-weight:600;color:inherit;overflow:hidden}
@@ -759,6 +765,7 @@ body:not(.connected) main,body:not(.connected) header{visibility:hidden}body:not
  #top #modes button,#styles button{padding-inline:3px;font-size:11px}
  #history button{padding-inline:2px}
  header .actions{gap:1px}
+ #library:before{width:14px;height:14px}
  header select{width:89px}
  header #sizePick{padding:3px 14px 3px 4px}
  header #sizePick:after{right:4px}

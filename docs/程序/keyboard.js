@@ -8,6 +8,7 @@ function setAimIndex(i){
  aimIndex=i;shownAim=null
 }
 function aimHint(){
+ if(freeParts()&&partOwner[hover]!==st)return '第 '+partOwner[hover]+' 层 · '+chartCode(finalGrid[hover])
  if(o[hover]!==st)return reservedOwner(hover)?reservedHint(hover):'本层空格'
  if(tool===3)return m[hover]||wrong.has(hover)?'回车擦除':'未放豆'
  if(m[hover])return '已拼好'
@@ -35,10 +36,10 @@ function aimKey(e){
  if(e.key==='Enter'&&e.target===cvs&&aiming()){
   e.preventDefault()
   if(e.repeat||shownAim?.i!==hover||shownAim.layer!==d||shownAim.tool!==tool||
-    shownAim.sel!==sel||shownAim.mark!==placedColor(hover))return true
+    shownAim.sel!==sel||shownAim.mark!==editPlaced(hover))return true
   if(!canDab(hover)){const owner=reservedOwner(hover);note(owner?'这里'+reservedHint(hover)+'，后面再拼':aimHint());return true}
   shownAim=null
-  const prior=placedColor(hover)
+  const prior=editPlaced(hover)
   setBead(hover,handColor(hover))
   completeStroke([hover],tool===3?'擦除':'已拼',hover,[prior])
   return true
@@ -57,7 +58,7 @@ function aimKey(e){
 function drawAim(g,x,y,s){
  const i=hover
  if(!visiblePart([i,i]))return
- shownAim={i,layer:d,tool,sel,mark:placedColor(i)}
+ shownAim={i,layer:d,tool,sel,mark:editPlaced(i)}
  // Four short strokes keep the cursor legible in full view, without
  // painting over the colour in its centre or adding a full grid.
  if(s>=16)return

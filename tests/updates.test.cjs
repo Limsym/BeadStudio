@@ -557,6 +557,24 @@ test('the size-search release lists all unread designs once without displacing t
  assert.deepEqual(nodes.releaseList.children,articles)
 })
 
+test('the whole-board update offers the existing cake without counting it as a new work',()=>{
+ const articles=articleTree('2026123001'),local=storage()
+ local.setItem(key,'2026122703')
+ const {context,nodes,document,popup}=launch({articles,local,ready:false})
+ const cake={id:'berry-pancake-tower',title:'莓酱松饼塔',boards:[{w:96,h:96}]}
+ context.catalog.set(cake.id+'@1',cake)
+ context.sizeID=b=>b.w+'x'+b.h
+ let opened
+ context.studyButton=(button,art,board,dialog)=>button.onclick=()=>{dialog.close();opened=board}
+ context.ready=true;context.ART={};document.other=false;document.fire('close')
+ const [start]=nodes.releaseList.querySelectorAll('button[data-edition]')
+ assert.ok(popup.open && start && !start.hidden)
+ assert.equal(nodes.releaseList.querySelectorAll('button[data-study]').length,0)
+ start.onclick()
+ assert.equal(opened,cake.boards[0])
+ assert.equal(popup.open,false)
+})
+
 test('the halo badge opens from updates alongside editions without a painting button',()=>{
  const articles=articleTree('2026122703').slice(0,2),local=storage()
  local.setItem(key,'2026122701')

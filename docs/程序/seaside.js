@@ -24,6 +24,42 @@ function seasideGroups(s){
  return groups
 }
 let seasidePlan=null,coveredMarks=null,seasideOwner=null
+let wholeSea=false
+function wholeByDefault(saved){return !saved||saved.workspace?.wholeSea===true}
+// Keep every hidden layer in its original bit position. The single editable
+// layer is a view of the topmost bead at each cell, never a new chart.
+function mergeVisibleSea(){
+ const shown=new Uint8Array(w*h),errors=new Map()
+ seasideOwner.forEach((owner,i)=>{
+  shown[i]=marks[owner][i]
+  if(mistakes[owner].has(i))errors.set(i,mistakes[owner].get(i))
+ })
+ marks=[null,shown];mistakes=[new Map(),errors]
+ N=1;layers=[null,finalGrid]
+ lessons=[[],['整幅拼制','按成品的可见颜色拼，每格拼一次。','']]
+}
+function changeWholeSea(history){
+ if(!(wholeSea||seasideBoard())||op||touches.size||navigating!==null)return
+ const saved=snapshot(),viewMode=mode,full=expanded
+ const previous={merge:true,wholeSea,visible:!!coveredMarks,stage:st}
+ if(!history){
+  historyBack.push(previous)
+  if(historyBack.length>300)historyBack.shift()
+  forward=[]
+ }
+ const dest=history||{wholeSea:!wholeSea,visible:!wholeSea,stage:1}
+ saved.stage=dest.stage
+ saved.workspace={...saved.workspace,wholeSea:dest.wholeSea,visibleOnly:dest.visible,solo:false,
+  painting:mode>=2||!!drawingView,focus:null,outside:null,route:null,sel:-1}
+ if(history)Object.assign(history,previous)
+ load(ART.boards.findIndex(b=>sizeID(b)===key),saved,true)
+ setMode(viewMode)
+ if(full)setExpanded(true)
+ if(mode===3&&guide&&(tool===0||tool===2))suggestTarget()
+ invalidatePaintedView();ui();save()
+ boardNote(wholeSea?'整幅拼制 · 底层进度保留':'逐层叠画 · 已恢复各层进度')
+}
+$('wholeSea').onclick=()=>changeWholeSea()
 // Each position in this eight-layer work fits in one save byte. Keep
 // covered progress separate, so editing the exposed cells cannot erase it.
 function projectSeaside(bits){
@@ -41,6 +77,7 @@ function projectSeaside(bits){
 // A concise cell hidden on this layer belongs to a later layer when its
 // number is greater than the current one. Lower owners are earlier layers.
 function reservedOwner(i){
+ if(partOwner)return partOwner[i]>st?partOwner[i]:0
  return coveredMarks&&seasideOwner&&d[i]===255&&seasideOwner[i]>st?seasideOwner[i]:0
 }
 function reservedHint(i){
@@ -90,7 +127,7 @@ function changeProjection(record=true){
  }
  boardNote(message)
 }
-$('visibleOnly').onclick=()=>changeProjection()
+$('visibleOnly').onclick=()=>partPlan?changeParts():changeProjection()
 function seaStep(){
  const groups=seasidePlan?.[st]
  if(!groups||tool!==0||!guide||mode!==3||!counts[st][sel])return null
