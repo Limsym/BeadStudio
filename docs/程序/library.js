@@ -98,7 +98,7 @@ async function storeArtwork(a){
 }
 function openArtwork(art,board){
  if(workID!==identity(art)||key!==sizeID(board))selectWork(art,sizeID(board))
- else if(!placedCount())switchTo(2)
+ else if(!placedCount())switchTo(1)
 }
 function shelfStub(art){return !!art?.file&&!art.palette}
 let tileNotice=null

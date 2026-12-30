@@ -617,7 +617,7 @@ function locate(){
  }
  if(!counts[st][sel]){pick();clearTarget()}
  if(mode===3&&guide&&(focus||outsideTarget))syncPendingTarget()
- const start=(mode===1||mode===2&&z===1&&!placedCount())&&!filled[st]&&!focus
+ const start=mode===1&&!filled[st]&&!focus
  const advance=mode===3&&guide&&focus&&tool<=2
  setMode(3);guide=true
  if(tool>=3)tool=0

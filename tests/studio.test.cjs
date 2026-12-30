@@ -67,7 +67,7 @@ function studio(index=1,offline=false,view='whole'){
  `)
  run(`
   ready=true;book={format,active:'',works:{}}
-  function startBlank(){if(mode===2&&!placedCount())locate()}
+  function startBlank(){if(mode===1&&!placedCount())locate()}
   function openGuided(a,b){openArtwork(a,b);startBlank()}
   const updateWorkbench=ui
   ui=()=>{}
@@ -244,7 +244,7 @@ test('Mint plays from the shelf at full view, finishes in 92 strokes and keeps b
   const old=ART,oldMarks=pack(),oldFrame=focus.join()
   catalog.set(mintID,${JSON.stringify(mint)})
   tiles();$('catalog').children[1].click();paint()
-  if(mode!==2||placedCount())throw Error("Expected a clean blueprint")
+  if(mode!==1||placedCount())throw Error("Expected the finished artwork before starting")
   $("start").click();paint()
  `)
  assert.ok(run('workID===mintID&&mode===3&&w===17&&h===14&&N===1&&total===238&&colorCount===7'))
@@ -709,7 +709,7 @@ test('the size menu compares finished works at full view and keeps the drawing c
   const mainMarks=pack(),mainFrame=focus.join(),mainView=JSON.stringify(camera())
   changeSize(1)
  `)
- assert.ok(run('key==="104x130"&&mode===2&&z===1&&!filled[1]'))
+ assert.ok(run('key==="104x130"&&mode===1&&z===1&&!filled[1]'))
  run('locate();paint();placeTarget();paint();const light=pack();switchTo(2);changeSize(0)')
  assert.ok(run('key==="144x180"&&mode===1&&z===1&&pack()===mainMarks'))
  run('switchTo(3);paint()')
@@ -740,7 +740,7 @@ test('the top size menu shows each chart colours and progress and resumes its ow
  `)
  assert.match(run('labels136[0]'),/已拼 /)
  assert.match(run('labels136[1]'),/35 色 · 未开始$/)
- assert.ok(run('fresh80.key==="80x100"&&fresh80.mode===2'))
+ assert.ok(run('fresh80.key==="80x100"&&fresh80.mode===1'))
  assert.match(run('fresh80.note'),/^80 × 100 · 35 色 · 未开始$/)
  assert.ok(run('fresh80.colors==="35/35色"&&$("pendingColors").textContent==="35/35色"'))
  assert.match(run('fresh80.labels[0]'),/已拼 /)
@@ -803,7 +803,7 @@ test('shelf covers stay clear while cover, original, resume and size buttons rem
  `)
  assert.ok(run('coverButton.className==="artCover"&&coverButton.firstChild.width===160&&bar.className==="artBar"&&pair.children.length===3&&pair.children[1].className==="study"&&bar.lastChild.className==="seePrint"'))
  run('coverButton.click({stopPropagation(){}});paint()')
- assert.ok(run('key==="48x60"&&!$("shelf").open&&mode===2&&!placedCount()'))
+ assert.ok(run('key==="48x60"&&!$("shelf").open&&mode===1&&!placedCount()'))
  run('startBlank();paint();placeTarget();paint();$("library").click()')
  const afterResume=run(`(()=>{
   const pair=$('catalog').children[1],card=pair.firstChild,bar=card.children[1]
@@ -7365,7 +7365,7 @@ test('Abyssal Light labels hand-picked colours separately and returns to the unf
  run(`(()=>{const c=P.findIndex(p=>p[0]==='12');[...$('colors').children].find(b=>+b.dataset.color===c).click();paint();return 1})()`)
  run(`$('size').onchange({target:{value:String(work.boards.findIndex(b=>b.w===48))}});paint()`)
  state=run('({key,mode,lesson:$("lesson").textContent,start:$("start").textContent})')
- assert.equal(state.key,'48x48');assert.equal(state.mode,2)
+ assert.equal(state.key,'48x48');assert.equal(state.mode,1)
  assert.equal(state.lesson,raw.boards.find(b=>b.w===48).lesson)
  assert.match(state.start,/开始拼/)
  run('$("start").click();paint()')
@@ -7588,7 +7588,7 @@ test('hovering 开始拼 before the first landing does not arm a next-spot previ
   const start=$('start')
   start.onpointerenter({pointerType:'mouse'});paint()
  `)
- assert.ok(run('mode===2&&!focus&&!previewControl'))
+ assert.ok(run('mode===1&&!focus&&!previewControl'))
  run('$("start").click();updateLesson();paint()')
  assert.ok(run('mode===3&&focus&&!waiting.size&&!previewStop()'))
  run('dwell()')
