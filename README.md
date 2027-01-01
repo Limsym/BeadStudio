@@ -4,7 +4,9 @@
 
 **[玩蚂蚁搬豆](https://limsym.github.io/BeadStudio/ants/)**　·　[更新日志](https://limsym.github.io/BeadStudio/#updates)　·　[分层作品包](docs/作品)　·　[插画原稿](artwork)　·　[设计指导](作品设计/设计指导.md)　·　[品牌沿革](品牌/历史/拼豆工坊/README.md)　·　[v0.2 体验路线图](ROADMAP.md)
 
-**[袋底洞 · 绿门](docs/green-door/)**　在[像素花园](https://limsym.github.io/BeadStudio/)作品库搜索「绿门」即可在线拼，也可在同一作品中切换[实体色卡蓝图](https://limsym.github.io/BeadStudio/?work=garden-green-door%401%2F43x43&palette=mard221)。　43 × 43 格，12 色，1,272 颗。空白处不拼。[打开高清图纸](docs/green-door/GreenDoor_V21_BeadChart.png) · [透明原图](docs/green-door/GreenDoor_V21_43x43.png)
+**[袋底洞 · 绿门](docs/green-door/)**　在[像素花园](https://limsym.github.io/BeadStudio/)作品库搜索「绿门」即可在《夏尔 · 袋底洞的早晨》下选取 43 × 43 取景版本在线拼，也可在同一作品中切换[实体色卡蓝图](https://limsym.github.io/BeadStudio/?work=garden-green-door%401%2F43x43&palette=mard221)。　43 × 43 格，12 色，1,272 颗。空白处不拼。[打开高清图纸](docs/green-door/GreenDoor_V21_BeadChart.png) · [透明原图](docs/green-door/GreenDoor_V21_43x43.png)
+
+**线下拼豆**　打开作品的「蓝图」，选择「线下 · MARD 221 自动配色」，再点「调整配色」可在 221 色参考色卡内选择推荐或手工替换，实时查看全图效果并保存本机独立配色。原作尺寸、图纸格位和线上存档不变；实体色号图从「存档」导出。色值为第三方屏幕参考，非实物校准色。
 
 **第一次拼，试试初音未来《薄荷糖》。** 在「作品库」选择「薄荷糖 · 入门」，17 × 14 格，单层 7 色，共 238 颗。点「拼 7 颗」拼出第一排刘海，跟着绿框点颗数按钮或按 `D`，约五分钟就能拼完。也可以自己逐颗点。 [查看图案](artwork/初音未来-薄荷糖.png) · [查看图纸](docs/作品/初音未来-薄荷糖.bead.json)
 
