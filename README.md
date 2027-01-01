@@ -4,6 +4,8 @@
 
 **[玩蚂蚁搬豆](https://limsym.github.io/BeadStudio/ants/)**　·　[更新日志](https://limsym.github.io/BeadStudio/#updates)　·　[分层作品包](docs/作品)　·　[插画原稿](artwork)　·　[设计指导](作品设计/设计指导.md)　·　[品牌沿革](品牌/历史/拼豆工坊/README.md)　·　[v0.2 体验路线图](ROADMAP.md)
 
+**线下拼豆 · [袋底洞 · 绿门](docs/green-door/)**　43 × 43 格，12 色，1,272 颗。空白处不拼。[打开高清图纸](docs/green-door/GreenDoor_V21_BeadChart.png) · [透明原图](docs/green-door/GreenDoor_V21_43x43.png)
+
 **第一次拼，试试初音未来《薄荷糖》。** 在「作品库」选择「薄荷糖 · 入门」，17 × 14 格，单层 7 色，共 238 颗。点「拼 7 颗」拼出第一排刘海，跟着绿框点颗数按钮或按 `D`，约五分钟就能拼完。也可以自己逐颗点。 [查看图案](artwork/初音未来-薄荷糖.png) · [查看图纸](docs/作品/初音未来-薄荷糖.bead.json)
 
 《薄荷糖》的单色模式会按七步切换色卡。先拼刘海与双马尾，再点亮双眼、补好脸部，接着勾边、加高光和腮红，最后铺奶白背景。绿框自动横竖切换，沿长边往任一方向拖动即可。想先拼别处，可以点色卡或自己落豆。按 `N` 跳到下一段，按 `Shift+N` 回到上一段。
