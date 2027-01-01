@@ -7031,7 +7031,7 @@ function assertGalleryPreview(work,board,file){
  }
  const cell=side/board.w,rgb=work.palette.map(([, ,hex])=>[parseInt(hex.slice(0,2),16),parseInt(hex.slice(2,4),16),parseInt(hex.slice(4,6),16)])
  for(let at=0;at<cells.length;at++){
-  const x=(at%board.w)*cell+Math.floor(cell/2),y=Math.floor(at/board.w)*cell+Math.floor(cell/2),pixel=(y*side+x)*4,want=[...rgb[cells[at]],255]
+  const x=(at%board.w)*cell+Math.floor(cell/2),y=Math.floor(at/board.w)*cell+Math.floor(cell/2),pixel=(y*side+x)*4,want=cells[at]===255?[0,0,0,0]:[...rgb[cells[at]],255]
   assert.deepEqual([...pixels.subarray(pixel,pixel+4)],want,`${file} cell ${at}`)
  }
 }
@@ -7251,8 +7251,11 @@ test('Abyssal Light is a native, palette-exact DeepSeek bead work with synchroni
  assert.equal(work.revision,1)
  assert.equal(work.title,'向深处见微光')
  assert.equal(work.series,'DeepSeek')
- assert.equal(require('../docs/catalog.json').at(-1),abyssalFile)
- assert.deepEqual(Object.keys(preview).slice(-1),[abyssalFile])
+ // Further releases can append works after DeepSeek. Its one directory entry
+ // and the corresponding preview still have to appear at the same position.
+ const catalogFiles=require('../docs/catalog.json')
+ assert.equal(catalogFiles.filter(file=>file===abyssalFile).length,1)
+ assert.equal(Object.keys(preview)[catalogFiles.indexOf(abyssalFile)],abyssalFile)
  const {reference,...chart}=work
  assert.deepEqual(JSON.parse(gunzipSync(Buffer.from(preview[abyssalFile],'base64'))),chart)
  const png=fs.readFileSync(path.join(__dirname,'../artwork/DeepSeek-向深处见微光-原画.png'))
@@ -8165,4 +8168,79 @@ test('Shire and Green Door appear as one shelf work and can navigate both indepe
  assert.ok(run('workID==="lotr-04-shire@1"&&pack()===oldShirePack'))
  await run('chooseFamilySize("family:garden-green-door@1/43x43")')
  assert.ok(run('workID==="garden-green-door@1"&&pack()===oldDoorPack'))
+})
+
+const copiedGirls=[
+ ['月野兔','copy-blonde-ribbon',64,75,18,3787,'97ce60b43f804e06374de41ee7a8bfea588ab000fcf99bcf6de3e21ce9b30e36',1274],
+ ['白发猫耳少女','copy-white-cat-ears',56,69,17,2656,'9e3de9d23d608186ce78c4c8d8291d3913f03605344a4d4756307bd7e032c0db',1057],
+ ['金色皇冠少女','copy-golden-crown',58,63,18,2777,'47a571892b19ed0d382c4879c85f61aa87ebfddaf34a057677f0130ee7730819',1362],
+ ['兔耳帽少女','copy-rabbit-hood',58,76,16,3519,'839009df49a074adf8404ab6ef54f98ab91cbf48ce421503e5703020282bc7b9',1235],
+ ['蓝色猫耳帽少女','copy-blue-cat-hood',60,69,16,3099,'2b1b4ec6c9961a5d74a361fbf6e1ea8db5b0dd5f22cc8741bc58e1e8894cd89f',1339]
+]
+test('five Japanese-style girl charts keep the approved pixels, palette, transparency and optional tag',()=>{
+ const hash=require('node:crypto').createHash,run=studio()
+ const files=require('../docs/catalog.json')
+ assert.deepEqual(files.filter(f=>f.startsWith('作品/日系少女-')),copiedGirls.map(([title])=>'作品/日系少女-'+title+'.bead.json'))
+ for(const [title,id,w,h,colors,count,gridHash] of copiedGirls){
+  const file='作品/日系少女-'+title+'.bead.json',a=require('../docs/'+file),b=a.boards[0]
+  const grid=Buffer.from(b.layers[0],'base64'),{reference,...chart}=a
+  assert.deepEqual([a.id,a.title,a.series,b.w,b.h,a.palette.length], [id,title,'日系少女',w,h,colors])
+  assert.deepEqual(a.tags,['临摹'])
+  assert.equal(grid.length,w*h);assert.equal(grid.filter(c=>c!==255).length,count)
+  assert.equal(hash('sha256').update(grid).digest('hex'),gridHash)
+  assert.ok(b.transparent&&b.numberByRoute&&!b.parts)
+  assert.equal(new Set(b.route.map(r=>r[0])).size,colors)
+  assert.equal(b.route.length,colors)
+  for(const [code,name,start] of b.route){
+   assert.equal(a.palette[grid[start]][0],code)
+   assert.ok(name.length&&name.length<=12)
+  }
+  assert.equal(reference,'data:image/png;base64,'+fs.readFileSync(path.join(__dirname,'../artwork/日系少女-'+title+'.png'),'base64'))
+  assertGalleryPreview(a,b,'日系少女-'+title+'.png')
+  assert.deepEqual(JSON.parse(gunzipSync(Buffer.from(preview[file],'base64'))),chart)
+  assert.equal(run('a=>identity(verifyArt(a))')(a),id+'@1')
+  assert.throws(()=>run('a=>verifyArt(a)')({...a,tags:[' 临摹']}),/作品标签有误/)
+ }
+})
+for(const [title,id,w,h,colors,count,,strokes] of copiedGirls)test(id+' full guided release replay, resume, and completion',()=>{
+ const a=require('../docs/作品/日系少女-'+title+'.bead.json'),run=completionStudio('fresh')
+ const result=run(`a=>{
+  ui=updateWorkbench;const previous=ART
+  catalog.set(identity(a),verifyArt(a));openGuided(a,a.boards[0]);paint()
+  const centre=([i,j])=>[(i%w+j%w)/2,(Math.floor(i/w)+Math.floor(j/w))/2]
+  if(!recipe||!focus||z!==1||tool!==0||playableChart(a.boards[0]))throw Error('Opening or transparency')
+  const ids=[];let n=0,maxGap=0,last=null
+  const first=focus.join(',')
+  while(!boardComplete()&&n<total){
+   if(!focus||z!==1||tool!==0||d[focus[0]]===255)throw Error('Missing guide '+n)
+   const point=centre(focus),color=P[sel][0],amount=runCount(focus),before=filled[1]
+   const next=tour.next?.join(),only=tour.only
+   if(ids.at(-1)!==color){
+    const [code,,start]=a.boards[0].route[ids.length]
+    if(color!==code||!inRun(focus,start)||chartCode(sel)!==String(ids.length+1).padStart(2,'0'))throw Error('Incorrect route step')
+    ids.push(color)
+    if(last)maxGap=Math.max(maxGap,Math.hypot(point[0]-last[0],point[1]-last[1]))
+   }
+   placeTarget();paint()
+   if(filled[1]!==before+amount||!only&&focus?.join()!==next)throw Error('Missed guided stroke')
+   last=point;n++
+  }
+  if(!boardComplete()||!valid(snapshot())||!d.every((c,i)=>c===255?!m[i]:m[i]))throw Error('Incomplete or filled transparent cell')
+  finishNow()
+  if(!showingFinish||!$('viewer').open||rounds.count!==1||$('finishLine').textContent!==completionLine(a.id,key))throw Error('Keepsake missing')
+  const done=filled[1]
+  $('resume').click();playAgain();paint()
+  for(let i=0;i<12;i++){placeTarget();paint()}
+  const old=snapshot(),frame=focus.join(),color=P[sel][0],amount=filled[1]
+  load(0,JSON.parse(JSON.stringify(old)));paint()
+  if(!valid(old)||pack()!==old.placed||focus.join()!==frame||P[sel][0]!==color||filled[1]!==amount)throw Error('Reload mismatch')
+  selectWork(previous);selectWork(a);paint()
+  if(pack()!==old.placed||filled[1]!==amount)throw Error('Work switch lost saved beads')
+  return {done,first,n,colors:ids.length,maxGap}
+ }`)(a)
+ assert.equal(result.done,count)
+ assert.equal(result.colors,colors)
+ assert.equal(result.n,strokes)
+ assert.ok(result.maxGap<=28,'Colour change moved '+result.maxGap+' cells')
+ console.log(id,JSON.stringify(result))
 })

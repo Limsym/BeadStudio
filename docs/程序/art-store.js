@@ -2,6 +2,13 @@
 const dimensions=b=>b.w+'x'+b.h
 const sizeID=b=>dimensions(b)+(b.variant?'-'+b.variant:''), identity=a=>a.id+'@'+a.revision
 
+// Optional artwork-level labels must not alter the identity or any save key.
+function validArtTags(tags){
+ return tags===undefined||Array.isArray(tags)&&tags.length<=12&&
+  tags.every(t=>typeof t==='string'&&t.length>0&&t.length<=24&&t===t.trim()&&t.normalize('NFKC')===t)&&
+  new Set(tags).size===tags.length
+}
+
 // Both the optional folder shortcut and personal artwork live in IndexedDB.
 // A blocked upgrade must not hold the start screen open. Ignore late success
 // after a rejection, especially for a write the user was told had failed.
@@ -49,4 +56,4 @@ const playableChart=board=>antDifficulty(board)!==null
 const antPattern=cells=>cells.reduce((n,c)=>Math.imul(n^c,16777619),2166136261)>>>0
 const antFile=key=>key.replace('/','-')+'.json'
 if(typeof module!=='undefined'&&module.exports)
- module.exports={identity,chartKey,antTiers,antDifficulty,playableChart,antPattern,antFile}
+ module.exports={identity,validArtTags,chartKey,antTiers,antDifficulty,playableChart,antPattern,antFile}

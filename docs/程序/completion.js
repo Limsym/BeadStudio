@@ -46,7 +46,12 @@ const completionLines=new Map([
  ["christmas-fireplace-cat","炉火照着熟睡的小猫，茶几上的热饮还冒着热气。你把一个温暖的冬夜拼完整了。"],
  ["christmas-dinner","烤鸡金黄，餐盘围坐，你把这一桌圣诞晚餐准备好了。愿每一席都有值得分享的温暖。"],
  ["christmas-night-reading","书页已经摊开，灯下的小猫仍在酣睡。愿这方冬夜留给你一段不必匆忙的时光。"],
- ["christmas-eve-door","两盏灯都亮了，红门前的雪还很安静。愿你每个冬夜都有一扇温暖的门。"]
+ ["christmas-eve-door","两盏灯都亮了，红门前的雪还很安静。愿你每个冬夜都有一扇温暖的门。"],
+ ['copy-blonde-ribbon','红蝴蝶结系好了，金色发梢也落了下来。她眼睛里的星星，被你一点点点亮。'],
+ ['copy-white-cat-ears','银白的发丝落在肩上，紫色蝴蝶结轻轻扬起。你把她安静的回眸留了下来。'],
+ ['copy-golden-crown','金色皇冠闪闪发亮，小巧的笑容也藏不住了。你拼好了她的盛装。'],
+ ['copy-rabbit-hood','兔耳朵、蓝鞋子和怀里的小兔都拼好了。她也准备好出门啦。'],
+ ['copy-blue-cat-hood','蓝色猫耳帽戴好了，小小的金色卷发也梳整齐了。你拼出了她俏皮的模样。']
 ])
 function completionLine(id,size){
  return completionLines.get(id+'/'+size)??completionLines.get(id)??'从第一颗到最后一颗，你把心里的画面拼成了自己的作品。'

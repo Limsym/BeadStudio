@@ -366,6 +366,10 @@ body:not(.connected) main,body:not(.connected) header{visibility:hidden}body:not
 #shelf{width:min(740px,96vw);max-width:none;padding:26px}#library{background:#e0f1eb;color:#136960;font-weight:bold}#currentWork{max-width:26vw;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
 #catalog{display:grid;grid-template-columns:repeat(auto-fill,minmax(155px,1fr));gap:14px;max-height:52vh;overflow:auto;padding:2px}.artCard{position:relative;display:flex;flex-direction:column;gap:5px;padding:6px 6px 12px;text-align:left;overflow:hidden;border:1px solid #dce4de;border-radius:12px;cursor:pointer}
 .artCard:hover{border-color:#b7d4ca}
+.artTags{display:flex;flex-wrap:wrap;gap:4px;padding:0 4px}
+.artTags .artTag{font-size:10px;line-height:1.4;padding:2px 7px;border:1px solid #d7e0da;border-radius:10px;background:#eff3f0;color:#50635c}
+.artTags .artTag:hover:enabled,.artTags .artTag:focus-visible{border-color:var(--green);background:#e0eee7;color:#27574e}
+#shelfFilters #clearShelfTag{background:var(--green);color:white}
 .artCover{display:block;flex:none;width:100%;padding:0;border:0;border-radius:8px;background:none;color:inherit;text-align:left;cursor:pointer;overflow:hidden}
 .artCover:hover:enabled{background:none;color:inherit}
 .artCover:focus-visible{outline:3px solid #098777;outline-offset:-3px}
