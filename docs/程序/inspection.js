@@ -95,7 +95,7 @@ function drawSampler(g,i){
  const {x,y,width,height,step}=samplerBounds(i)
  op.below=y>T+(Math.floor(i/w)+.5)*scale
  const mid=7+2*step,tx=width-41
- const c=d[i],empty=c===255,physical=currentPhysical(),available=!empty&&(physical||counts[st][c]>0)
+ const physical=currentPhysical(),grid=physical?finalGrid:d,c=grid[i],empty=c===255,available=!empty&&(physical||counts[st][c]>0)
  const owner=reservedOwner(i)
  g.save()
  g.translate(x,y)
@@ -107,7 +107,7 @@ function drawSampler(g,i){
  // other colours dimmed by the single-colour guide on the main board.
  for(let v=-2;v<=2;v++)for(let u=-2;u<=2;u++){
   const col=i%w+u,row=Math.floor(i/w)+v
-  const k=row*w+col,a=col<0||col>=w||row<0||row>=h?255:d[k]
+  const k=row*w+col,a=col<0||col>=w||row<0||row>=h?255:grid[k]
   if(mode===2&&a!==255&&!physical&&chartChecked(k)){
    paintTile(g,tile.checked+a,mid+u*step,mid+v*step,step-1,false)
   }else{
@@ -121,7 +121,7 @@ function drawSampler(g,i){
  g.fillStyle='#153d3e';g.font='bold 16px Consolas,monospace'
  g.fillText(empty?'—':physical?physical.colors[c][0]:chartCode(c),tx,step+6,66)
  g.font='12px "Microsoft YaHei UI",sans-serif';g.fillStyle='#465e5d'
- g.fillText(empty?(owner?'后层留白':'本层空格'):available?(physical?fmt(nums[st][c]):'余 '+fmt(counts[st][c]))+' 颗':'本色已完成',tx,height/2,68)
+ g.fillText(empty?(physical?'透明留白':owner?'后层留白':'本层空格'):available?(physical?fmt(physicalCount(c)):'余 '+fmt(counts[st][c]))+' 颗':'本色已完成',tx,height/2,68)
  g.fillStyle=available?'#08665b':'#59706d';g.font='bold 12px "Microsoft YaHei UI",sans-serif'
  g.fillText(available?'松开取色':owner?'后层补齐':'滑动选色',tx,height-step-5)
  g.restore()
@@ -476,15 +476,18 @@ function pointerBrackets(g,x,y,r){
 }
 function drawCloseup(preview){
  const center=detailIndex(preview),column=center%w,row=Math.floor(center/w)
+ const physical=currentPhysical(),grid=physical?finalGrid:d
  const g=$('closeup').getContext('2d'),size=44
  g.fillStyle='#d5ded9';g.fillRect(0,0,220,220)
  g.textAlign='center';g.textBaseline='middle'
  for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){
   const x=column+dx,y=row+dy,u=(dx+2)*size,v=(dy+2)*size
   if(x<0||x>=w||y<0||y>=h)continue
-  const i=x+w*y,c=d[i]
+  const i=x+w*y,c=grid[i]
   g.fillStyle='#fbfbf7';g.fillRect(u+1,v+1,size-2,size-2)
-  if(c===255&&freeParts()){
+  if(c===255&&physical){
+   // Intentional transparent cell; never show a lower-layer reference.
+  }else if(c===255&&freeParts()){
    paintTile(g,tileAt(i,false),u,v,size,false)
   }else if(c===255){
    const lower=solo?255:topAt(i,st-1,mode===3)
@@ -523,7 +526,7 @@ function drawCloseup(preview){
  // Brackets show the actual pointer, even when the previous bead is still
  // under the mouse and the recommended run has moved to another row.
  if(hover>=0&&!preview)pointerBrackets(g,110,110,17)
- const c=d[center],empty=c===255,placed=m[center]
+ const c=grid[center],empty=c===255,placed=m[center]
  const owner=reservedOwner(center)
  const shown=mode===3&&wrong.has(center)?wrong.get(center):c
  const span=(hover<0||preview)&&target&&target[0]!==target[1]

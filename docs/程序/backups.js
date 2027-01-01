@@ -14,7 +14,7 @@ function showSaveOptions(){
  $('filedesc').textContent=ART.title+' · '+boardLabel()+' · 已拼 '+fmt(done)+' / '+fmt(total)+' 颗'
  pngBusy(false,false)
  $('one').textContent='第 '+pad(st)+' 层蓝图'
- $('one').hidden=N===1
+ $('one').hidden=N===1||!!currentPhysical()
  $('mine').disabled=!done
  $('lastRound').hidden=!rounds?.previous||rounds.credited
  $('reset').disabled=!done&&!coveredMarks?.some(Boolean)

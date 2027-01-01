@@ -422,10 +422,14 @@ function chooseTool(i){
 }
 function sampleColor(i){
  if(mode<2||op||i<0)return
+ if(currentPhysical()){
+  if(finalGrid[i]!==255)focusPhysical(finalGrid[i])
+  else boardNote('透明留白 · 不用拼')
+  return
+ }
  if(freeParts()&&partOwner[i]!==st)stage(partOwner[i])
  if(o[i]!==st){boardNote(reservedOwner(i)?'这里'+reservedHint(i)+'，后面再拼':'这里没有本层的格子');return}
  const c=d[i]
- if(currentPhysical())return focusPhysical(c)
  if(!counts[st][c]){boardNote(chartCode(c)+' 已完成');return}
  chooseColor(c,i)
  boardNote('已选 '+chartCode(c)+' '+P[c][1]+' · 余 '+fmt(counts[st][c])+' 颗')
@@ -441,6 +445,7 @@ $('size').onchange=e=>{
  if(op||touches.size||navigating!==null)return
  commitView()
  if(choice==='resize')return resizePicture()
+ if(String(choice).startsWith('family:'))return chooseFamilySize(String(choice))
  if(String(choice).startsWith('picture:')){
   const sibling=catalog.get(choice.slice(8))
   if(!sibling||!samePicture(ART,sibling))return

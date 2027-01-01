@@ -1,4 +1,45 @@
 let shelfDir,rootDir,catalog=new Map(),book
+// A curated crop belongs to its parent artwork in browsing and navigation.
+// Keep each chart's existing identity, immutable data and progress entry.
+const artworkParents=new Map([['garden-green-door@1','lotr-04-shire@1']])
+function familyRoot(id){
+ const parent=artworkParents.get(id)
+ return parent&&catalog.has(parent)?parent:id
+}
+function artworkFamily(art){
+ const id=identity(art),root=familyRoot(id)
+ const family=[catalog.get(root)||art]
+ for(const [child,parent] of artworkParents)if(parent===root&&catalog.has(child))family.push(catalog.get(child))
+ return family
+}
+function familyBoardName(art,board){
+ return artworkParents.has(identity(art))?'绿门 · '+board.name:board.name
+}
+function updateFamilySizeOptions(menu){
+ const members=artworkFamily(ART).filter(a=>identity(a)!==workID)
+ if(!members.length)return
+ let index=ART.boards.length
+ for(const a of members)for(const b of a.boards){
+  const id=identity(a),u=sizeUsage(a,b,book.works[id]?.boards?.[sizeID(b)])
+  const value='family:'+id+'/'+sizeID(b)
+  const label=b.w+' × '+b.h+'　'+familyBoardName(a,b)+' · '+u.colors+' 色 · '+usageStateText(u)
+  const option=menu.children[index]||new Option(label,value)
+  option.value=value;option.textContent=option.title=label
+  if(!menu.children[index])menu.append(option)
+  index++
+ }
+}
+let familyVisit=0
+async function chooseFamilySize(value){
+ const [id,size]=value.slice(7).split('/'),source=ART,sourceSize=key,visit=++familyVisit
+ let a=catalog.get(id)
+ if(!a||!artworkFamily(ART).includes(a)||!a.boards.some(b=>sizeID(b)===size))return
+ try{
+  if(shelfStub(a)){note('正在读取关联图纸…');a=await ensureArtwork(a)}
+  if(visit!==familyVisit||ART!==source||key!==sourceSize||op||touches.size)return
+  selectWork(a,size);switchTo(1);switchSizeNote(ART.boards.findIndex(b=>sizeID(b)===key))
+ }catch{if(visit===familyVisit&&ART===source)note('未能载入关联图纸，请重试。')}
+}
 const msg=t=>$('warning').textContent=t
 // A late decode, import or save can finish after closing and reopening the
 // shelf. Only the latest action on this visit may switch the active board.
@@ -285,7 +326,8 @@ function studyButton(button,art,study,dialog){
  const current=identity(art)===workID&&size===key
  const state=usageStateText(u),action=sizeAction(u),mark=sizeActionMark(u)
  const usage=fmt(u.total)+' 颗 · '+u.colors+' 色'+(u.mode?' · '+u.mode:'')
- const label=(study.name||'小图')+' · '+usage+' · '+study.w+' × '+study.h+' · '+state
+ const nameText=familyBoardName(art,study)||'小图'
+ const label=nameText+' · '+usage+' · '+study.w+' × '+study.h+' · '+state
  if(fine)button.classList.add('fine')
  button.classList.toggle('current',current)
  button.classList.toggle('resume',u.started&&u.state!=='已完成')
@@ -297,7 +339,7 @@ function studyButton(button,art,study,dialog){
   box.textContent=action+' '+(study.name||'小图')+' · '+usage+' · '+state
  }else{
   const name=document.createElement('span');name.className='sizeName'
-  name.textContent=(mark?mark+' · ':'')+(study.name||'小图')+' · '+study.w+'×'+study.h
+  name.textContent=(mark?mark+' · ':'')+nameText+' · '+study.w+'×'+study.h
   const meta=document.createElement('small');meta.className='sizeMeta'
   meta.textContent=usage+' · '+state
   box.append(name,meta)
@@ -343,7 +385,7 @@ function showShelfPage(rows){
  shelfObserver?.disconnect()
  const jump=shelfJump
  shelfJump=''
- const target=rows.findIndex(({dataset:d})=>jump?d.number===jump:d.work===workID)
+ const target=rows.findIndex(({dataset:d})=>jump?d.number===jump:d.work===familyRoot(workID))
  if(target>=shelfBatch)rows.unshift(...rows.splice(target,1))
  let next=0
  function appendPage(){
@@ -367,7 +409,7 @@ function filterShelf(id=shelfGroup){
  const paged=shelfRows.length>2*shelfBatch
  const works=paged?shelfRows:[...$('catalog').children].filter(card=>card.dataset.work)
  const includes=(card,group)=>{
-  if(group==='recentWorks')return shelfRecent?.has(card.dataset.work)
+  if(group==='recentWorks')return shelfRecent?.has(card.dataset.work)||[...artworkParents].some(([child])=>familyRoot(child)===card.dataset.work&&shelfRecent?.has(child))
   if(group==='middleWorks')return card.dataset.number
   return group==='allWorks'||card.dataset.started
  }
@@ -443,10 +485,11 @@ function tiles(group=shelfGroup,jump=''){
  $('dismiss').hidden=!ART
  if(!catalog.size){let t=document.createElement('p');t.textContent='还没有作品。选择一张图片，制作你的第一幅拼图。';list.append(t)}
  shelfJump=jump
- shelfRows=Array.from(catalog,([id,a])=>{
+ shelfRows=Array.from(catalog).filter(([id])=>familyRoot(id)===id).map(([id,a])=>{
   const study=studyBoard(a),requested=requestedBoard(a,design)
+  const relatives=artworkFamily(a).filter(other=>identity(other)!==id)
   const dataset={work:id}
-  if(requested)dataset.match=design
+  if(requested||relatives.some(other=>requestedBoard(other,design)))dataset.match=design
   if(study){
    dataset.number=collectionNumber(a)
    if(a.boards.some(b=>sizeID(b)==='16x16'))dataset.pocket='1'
@@ -457,16 +500,17 @@ function tiles(group=shelfGroup,jump=''){
   const name=id===mintID?'薄荷糖 · 入门':a.title
   dataset.search=shelfTerm([a.series,a.title,a.id,name].join(' '))+
    ' '+a.boards.map(b=>typeof b.name==='string'?shelfTerm(b.name):'').join(' ')
-  if(Object.values(book.works[id]?.boards||{}).some(saved=>savedProgress(saved).placed>0))dataset.started='1'
-  return {id,a,study,requested,dataset}
+  for(const other of relatives)dataset.search+=' '+shelfTerm([other.title,other.series,other.id,...other.boards.map(b=>b.name)].join(' '))
+  if([a,...relatives].some(other=>Object.values(book.works[identity(other)]?.boards||{}).some(saved=>savedProgress(saved).placed>0)))dataset.started='1'
+  return {id,a,study,requested,dataset,relatives}
  })
  if(shelfRows.length<=2*shelfBatch)for(const row of shelfRows)appendTile(row)
  filterShelf(group)
 }
-function appendTile({id,a,study,requested,dataset}){
+function appendTile({id,a,study,requested,dataset,relatives=[]}){
  const list=$('catalog'),design=list.dataset.design
  let card=document.createElement('div'),cover,title=document.createElement('b'),by=document.createElement('small'),info=document.createElement('small')
- const e=book.works[id],pair=!!study||a.boards.length>1
+ const e=book.works[id],pair=!!study||a.boards.length>1||relatives.length>0
  const b=requested||(!study&&a.boards.find(b=>sizeID(b)===e?.current))||a.boards[a.defaultSize]
  card.className='artCard'+(id===workID&&(!study&&!requested||key===sizeID(b))?' current':'')
  by.className='by'
@@ -534,6 +578,11 @@ function appendTile({id,a,study,requested,dataset}){
    studyButton(more,a,chart,$('shelf'))
    wrap.append(more)
   }
+  for(const other of relatives)for(const chart of other.boards){
+   const more=document.createElement('button');more.className='study'
+   studyButton(more,other,chart,$('shelf'))
+   wrap.append(more)
+  }
   list.append(wrap)
  }else list.append(card)
  Object.assign(list.lastChild.dataset,dataset)
@@ -562,7 +611,7 @@ function openShelf(group='allWorks',target,recent=null){
   }).catch(()=>{}) // The coarse “有进度” label remains correct offline.
  }
  if(group==='recentWorks'||size)return
- const entry=[...list.children].find(card=>!card.hidden&&(target?card.dataset.number===target:card.dataset.work===workID))
+ const entry=[...list.children].find(card=>!card.hidden&&(target?card.dataset.number===target:card.dataset.work===familyRoot(workID)))
  if(entry){
   if(target)(entry.firstChild.querySelector?.('.artCover')||entry.firstChild).focus?.({preventScroll:true})
   entry.scrollIntoView?.({block:'nearest'})

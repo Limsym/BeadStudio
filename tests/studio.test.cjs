@@ -7,7 +7,7 @@ const path=require('node:path')
 const {gunzipSync}=require('node:zlib')
 const preview=require('../docs/preview.json')
 const art=JSON.parse(gunzipSync(Buffer.from(Object.values(preview)[0],'base64')))
-const scripts=['art-store','bead-core','board','seaside','targets','view','surface','paint','inspection','controls','keyboard','guide','completion','features','output','library','pixel-art','picture','web','backups','session'].map(name=>
+const scripts=['art-store','bead-core','physical-colors','board','seaside','targets','view','surface','paint','inspection','controls','keyboard','guide','completion','features','physical-editor','output','library','pixel-art','picture','web','backups','session'].map(name=>
  fs.readFileSync(path.join(__dirname,'../docs/程序',name+'.js'),'utf8').replace(/\nbegin\(\)\s*$/,'')
 ).join('\n;\n')
 
@@ -8055,4 +8055,65 @@ test('physical blueprint link opens the existing artwork with a chosen material 
  assert.ok(run('ready&&workID==="garden-green-door@1"&&key==="43x43"&&currentPhysical().brand==="MARD 221"&&physicalFocus===5'))
  assert.equal(requests.length,1)
  assert.ok(run('nums[st][physicalFocus]===186&&placedCount()===0'))
+})
+
+test('MARD reference palette has 221 unique codes and Oklab candidates include exact RGB matches',()=>{
+ const run=studio()
+ assert.ok(run(`PhysicalColorLibrary.colors.length===221&&
+  new Set(PhysicalColorLibrary.colors.map(c=>c[0])).size===221&&
+  PhysicalColorLibrary.colors.every(c=>/^[A-Z]\\d{1,2}$/.test(c[0])&&/^[a-f0-9]{6}$/.test(c[2]))`))
+ assert.ok(run(`PhysicalColorLibrary.colors.every(c=>{
+  const ranked=physicalRecommendations([c])[0]
+  return ranked[0].distance<1e-10&&ranked.some(v=>v.code===c[0]&&v.distance<1e-10)&&ranked.every((v,i)=>i===0||v.distance>=ranked[i-1].distance)
+ })`))
+})
+
+test('automatic physical mapping is editable, merges supplies and preserves independent original progress on reopen',()=>{
+ const run=completionStudio('fresh')
+ const door=require('../docs/作品/袋底洞-绿门.bead.json')
+ run('a=>{ui=updateWorkbench;catalog.set(identity(a),a);openGuided(verifyArt(a),a.boards[0]);placeTarget();paint()}')(door)
+ run(`const priorPhysicalPack=pack(),priorPhysicalArt=JSON.stringify(ART),priorPhysicalKey=key;choosePhysical(automaticPhysicalOption);paint();
+  const originalAuto=automaticPhysical().codes.slice();openPhysicalEditor();physicalDraft.selected=1;setPhysicalDraftCode(physicalDraft.codes[0]);$('physicalCancel').click()`)
+ assert.ok(run('!physicalDraft&&automaticPhysical().codes.every((code,i)=>code===originalAuto[i])'))
+ run(`openPhysicalEditor();physicalDraft.selected=1;setPhysicalDraftCode(physicalDraft.codes[0]);savePhysicalEditor();paint()`)
+ assert.ok(run('!physicalDraft&&currentPhysical().generated&&physicalStats.total===1272&&physicalStats.rep[0]===physicalStats.rep[1]'))
+ assert.ok(run('physicalCount(0)>=physicalStats.counts[0]+physicalStats.counts[1]&&physicalStats.groups.reduce((n,g)=>n+g.amount,0)===1272'))
+ run('focusPhysical(1);paint();chart(0)')
+ assert.ok(run('finalGrid.every((c,i)=>tileAt(i,false)===(c===255?tile.paper:(physicalSelected(c)?tile.chart:tile.part)+c))'))
+ assert.ok(run('JSON.stringify(ART)===priorPhysicalArt&&pack()===priorPhysicalPack&&key===priorPhysicalKey'))
+ run('switchTo(3);load(0);choosePhysical(automaticPhysicalOption);paint()')
+ assert.ok(run('automaticPhysical().saved&&physicalScheme.colors[0][0]===physicalScheme.colors[1][0]&&pack()===priorPhysicalPack'))
+ run('choosePhysical("mard221");paint()')
+ assert.ok(run('currentPhysical().colors[0][0]!==currentPhysical().colors[1][0]&&physicalStats.total===1272'))
+})
+
+test('physical conversion for layered art uses visible composite and picking leaves the active online layer unchanged',()=>{
+ const run=completionStudio('fresh')
+ const low=Buffer.alloc(64,0),upper=Buffer.alloc(64,255);upper[0]=1;upper[63]=2
+ const layered={format:'bead-art-1',id:'physical-layered',title:'叠画',revision:1,reference:'data:image/png;base64,AA==',
+  palette:[['A','灰','aaaaaa'],['B','蓝','003399'],['C','红','cf0000']],
+  lessons:[['下层','下层','A'],['上层','上层','B']],defaultSize:0,
+  boards:[{w:8,h:8,name:'整图',layers:[low.toString('base64'),upper.toString('base64')]}]}
+ run('a=>{ui=updateWorkbench;catalog.set(identity(a),a);selectWork(verifyArt(a));paint()}')(layered)
+ run('const savedLayer=st,savedLayerPack=pack();choosePhysical(automaticPhysicalOption);paint();sampleColor(0);paint();chart(0)')
+ assert.ok(run('physicalStats.total===64&&physicalStats.counts[0]===62&&physicalStats.counts[1]===1&&physicalStats.counts[2]===1'))
+ assert.ok(run('tileAt(0,false)===tile.chart+1&&st===savedLayer&&pack()===savedLayerPack'))
+ run('switchTo(3);paint()')
+ assert.ok(run('st===savedLayer&&pack()===savedLayerPack&&!currentPhysical()'))
+})
+
+test('Shire and Green Door appear as one shelf work and can navigate both independent saved charts',async()=>{
+ const run=completionStudio('fresh')
+ const shire=require('../docs/作品/指环王-04-夏尔.bead.json'),door=require('../docs/作品/袋底洞-绿门.bead.json')
+ run('(a)=>{ui=updateWorkbench;for(const art of a)catalog.set(identity(art),verifyArt(art));selectWork(a[0]);paint();tiles()}')([shire,door])
+ assert.ok(run('shelfRows.some(r=>r.id==="lotr-04-shire@1"&&r.relatives.some(a=>a.id==="garden-green-door")&&r.dataset.search.includes("绿门"))&&!shelfRows.some(r=>r.id==="garden-green-door@1")'))
+ assert.ok(run('[...$("size").children].some(o=>o.value==="family:garden-green-door@1/43x43")'))
+ run('switchTo(3);locate();placeTarget();const oldShireSize=key,oldShirePack=pack()')
+ await run('chooseFamilySize("family:garden-green-door@1/43x43")')
+ assert.ok(run('workID==="garden-green-door@1"&&key==="43x43"&&placedCount()===0'))
+ run('switchTo(3);locate();placeTarget();const oldDoorPack=pack()')
+ await run('chooseFamilySize("family:lotr-04-shire@1/"+oldShireSize)')
+ assert.ok(run('workID==="lotr-04-shire@1"&&pack()===oldShirePack'))
+ await run('chooseFamilySize("family:garden-green-door@1/43x43")')
+ assert.ok(run('workID==="garden-green-door@1"&&pack()===oldDoorPack'))
 })

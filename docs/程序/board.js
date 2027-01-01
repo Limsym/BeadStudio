@@ -130,6 +130,7 @@ function updateSizeLabels(live){
  })
  const current=ART.boards.findIndex(b=>sizeID(b)===key)
  if(current>=0&&menu.children[current])menu.title=menu.children[current].textContent
+ updateFamilySizeOptions(menu)
  syncSizePicker()
 }
 let sizeMenuOpen=false
@@ -296,20 +297,22 @@ let recipe=null,stepNumbers=null
 function chartCode(c){return stepNumbers?.[c]??P[c][0]}
 // Physical colours are a display mapping only. Keep the original colour
 // indices, digital palette, route and save data untouched.
-let physicalScheme=null,physicalFocus=-1,physicalStyle=null,physicalRendered=null,physicalOptionsBoard=null
+let physicalScheme=null,physicalFocus=-1,physicalStyle=null,physicalRendered=null,physicalOptionsBoard=null,physicalStats=null
 function currentPhysical(){return mode===2?physicalScheme:null}
 function physicalOptions(){return ART?.boards.find(b=>sizeID(b)===key)?.physicalPalettes||[]}
+const automaticPhysicalOption='auto:mard221'
+function physicalCount(c){return physicalStats.groups.find(g=>g.index===physicalStats.rep[c])?.amount||0}
+function physicalSelected(c){return physicalFocus>=0&&c!==255&&physicalStats.rep[c]===physicalFocus}
+function physicalTitle(){return physicalFocus<0?'全图 · '+fmt(physicalStats.total)+' 颗':physicalScheme.colors[physicalFocus][0]+' · '+fmt(physicalCount(physicalFocus))+' 颗'}
 function resetPhysical(){
  if(physicalScheme){paletteLayer=null;physicalRendered=null;surface=sheet=null}
- physicalScheme=physicalStyle=null;physicalFocus=-1
+ physicalScheme=physicalStyle=physicalStats=null;physicalFocus=-1
 }
-function choosePhysical(id){
- if(op||touches.size||navigating!==null)return
- const next=physicalOptions().find(p=>p.id===id)||null
- if(next){commitView();setMode(2)}
+function setPhysicalScheme(next){
  resetPhysical()
  if(next){
   physicalScheme=next
+  physicalStats=physicalUsage(finalGrid,P.length,next.colors)
   const colors=colorBytes(next.colors)
   physicalStyle={paletteRGB:colors,css:next.colors.map(c=>'#'+c[2]),ink:BeadCore.labelInk(colors,1),
    hintInk:BeadCore.labelInk(colors,.77),pixelInk:BeadCore.labelInk(colors,.52),chartCode:c=>next.colors[c][0]}
@@ -318,9 +321,15 @@ function choosePhysical(id){
  paletteLayer=null;physicalRendered=null
  hover=-1;clearNote();ui()
 }
+function choosePhysical(id){
+ if(op||touches.size||navigating!==null)return
+ const next=id===automaticPhysicalOption?generatedPhysicalScheme(automaticPhysical().codes):physicalOptions().find(p=>p.id===id)||null
+ if(next){commitView();setMode(2)}
+ setPhysicalScheme(next)
+}
 function focusPhysical(c){
- if(!currentPhysical()||op||touches.size||c!==-1&&!nums[st][c])return
- physicalFocus=c
+ if(!currentPhysical()||op||touches.size||c!==-1&&!physicalStats.counts[c])return
+ physicalFocus=c===-1?-1:physicalStats.rep[c]
  updatePhysicalControls();updatePalette();updateLesson();status();draw()
 }
 function updatePhysicalControls(){
@@ -328,11 +337,13 @@ function updatePhysicalControls(){
  const select=$('physicalPalette')
  if(physicalOptionsBoard!==board){
   physicalOptionsBoard=board
-  select.replaceChildren(new Option('原作色卡',''),...options.map(p=>new Option('线下 · '+p.brand,p.id)))
+  select.replaceChildren(new Option('原作色卡',''),...options.map(p=>new Option('线下 · '+p.brand,p.id)),
+   new Option('线下 · MARD 221 自动配色',automaticPhysicalOption))
  }
- $('physicalControls').hidden=!options.length
- select.value=active?.id||''
+ $('physicalControls').hidden=mode!==2&&!options.length
+ select.value=active?.generated?automaticPhysicalOption:active?.id||''
  $('physicalFull').hidden=!active
+ $('physicalEdit').hidden=!active?.generated
  $('all').textContent=active?'整幅实体色号图':stepNumbers?'整幅步骤图':'整幅色号图'
  $('physicalFull').setAttribute('aria-pressed',String(!!active&&physicalFocus<0))
  document.body.classList.toggle('physical-view',!!active)
@@ -345,12 +356,12 @@ function updatePhysicalPalette(){
  if(physicalRendered!==scheme){
   physicalRendered=scheme;paletteLayer=null;paletteStyle=null;lastSelection=-1
   wrap.replaceChildren();wrap.scrollLeft=wrap.scrollTop=0
-  for(const c of order()){
+  for(const {index:c,amount:quantity} of physicalStats.groups){
    const b=document.createElement('button'),a=make(72,72),[code,name,hex]=scheme.colors[c]
    b.className='sw';b.dataset.color=c
    const g=a.getContext('2d');g.fillStyle='#'+hex;g.fillRect(0,0,72,72)
    const label=document.createElement('b'),subject=document.createElement('span'),amount=document.createElement('small')
-   label.textContent=code;subject.textContent=name;subject.className='colorName';amount.textContent=fmt(nums[st][c])+' 颗'
+   label.textContent=code;subject.textContent=name;subject.className='colorName';amount.textContent=fmt(quantity)+' 颗'
    b.title=code+' · '+name+' · '+amount.textContent;b.setAttribute('aria-label',b.title)
    b.append(a,label,subject,amount)
    b.onclick=()=>focusPhysical(physicalFocus===c?-1:c)
@@ -358,7 +369,7 @@ function updatePhysicalPalette(){
   }
  }
  for(const b of wrap.children){const on=+b.dataset.color===physicalFocus;b.classList.toggle('on',on);b.setAttribute('aria-pressed',String(on))}
- $('counts').textContent=physicalFocus<0?fmt(steps[st])+' 颗':fmt(nums[st][physicalFocus])+' 颗'
+ $('counts').textContent=physicalFocus<0?fmt(physicalStats.total)+' 颗':fmt(physicalCount(physicalFocus))+' 颗'
 }
 $('physicalPalette').onchange=e=>choosePhysical(e.target.value)
 $('physicalFull').onclick=()=>focusPhysical(-1)
@@ -393,7 +404,8 @@ function selectWork(a,size){
  ART=a;workID=identity(a);P=a.palette;lessons=[[],...a.lessons];N=a.lessons.length
  base=[a.series,a.title].filter(Boolean).join(' · ')
  $('foot').hidden=N===1
- document.title=base+' / 像素花园';$('currentWork').textContent=base
+ const parentID=familyRoot(workID),parent=catalog.get(parentID),display=parent&&parentID!==workID?parent.title+' · 绿门':base
+ document.title=display+' / 像素花园';$('currentWork').textContent=display
  $('size').replaceChildren(...a.boards.map((b,j)=>new Option(b.w+' × '+b.h+'　'+(b.name||''),j)))
  if(isPicture(a))addPictureSizes(a)
  ref.src=a.reference
@@ -944,8 +956,8 @@ function ui(){
 function updateLesson(remaining=steps[st]-filled[st],color=chartCode(sel)+' '+P[sel][1]){
  if(currentPhysical()){
   $('number').textContent='线下拼制 · '+physicalScheme.brand
-  $('title').textContent=physicalFocus<0?'全图 · '+fmt(steps[st])+' 颗':physicalScheme.colors[physicalFocus][0]+' · '+fmt(nums[st][physicalFocus])+' 颗'
-  $('lesson').textContent='点色号突出本色，再点一次或点「全部颜色」恢复。空白不用放豆。'
+  $('title').textContent=physicalTitle()
+  $('lesson').textContent=physicalScheme.generated?'参考色值非实物校准。点色号分色，空白不用放豆。'+(physicalStats.groups.some(g=>g.indices.length>1)?' 有原色合并，可调整配色。':''):'点色号突出本色，再点一次或点「全部颜色」恢复。空白不用放豆。'
   $('lesson').title=$('lesson').textContent
   return
  }
@@ -988,7 +1000,7 @@ function updateLesson(remaining=steps[st]-filled[st],color=chartCode(sel)+' '+P[
  updateStart(remaining,color)
 }
 function chartState(i){
- if(currentPhysical())return d[i]===255?'透明留白 · 不用拼':physicalScheme.colors[d[i]][0]+' · '+fmt(nums[st][d[i]])+' 颗'
+ if(currentPhysical())return finalGrid[i]===255?'透明留白 · 不用拼':physicalScheme.colors[finalGrid[i]][0]+' · '+fmt(physicalCount(finalGrid[i]))+' 颗'
  if(finalGrid[i]===255)return '透明留白 · 不用拼'
  if(freeParts()&&partOwner[i]!==st)return '第 '+partOwner[i]+' 层 · '+chartCode(finalGrid[i])
  const owner=reservedOwner(i)
@@ -1018,7 +1030,7 @@ function beadState(i){
 function status(pointerOnly=false){
  if(currentPhysical()){
   const text=hover>=0?Math.floor(hover/w)+1+' 行 · '+(hover%w+1)+' 列 · '+chartState(hover):
-   physicalFocus<0?'全图 · '+fmt(steps[st])+' 颗':physicalScheme.colors[physicalFocus][0]+' · '+fmt(nums[st][physicalFocus])+' 颗'
+   physicalTitle()
   $('info').textContent=$('info').title=text
   $('info').classList.toggle('tracking',false);$('info').classList.toggle('preview',false);$('info').classList.toggle('inspecting',false)
   if(!pointerOnly)updateZoomStatus()

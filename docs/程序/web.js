@@ -338,6 +338,7 @@ async function webStart(){
   function loadRest(source,fromGame){
    webRemainder=source.then(rest=>{
     addSource(rest,fromGame)
+   if(ART&&artworkFamily(ART).length>1)updateSizeLabels()
     if($('shelf').open)tiles()
     $('galleryHint').textContent=[hint,...notices].join(' ')
     webRemainder=null
@@ -391,7 +392,7 @@ async function webStart(){
   linker.close();bounds()
   if(physicalTarget&&board&&workID===artID){
    choosePhysical(params.get('palette'))
-   if(currentPhysical()){const c=physicalScheme.colors.findIndex(p=>p[0]===location.hash.slice(1));if(c>=0)focusPhysical(c)}
+   if(currentPhysical()){const group=physicalStats.groups.find(g=>g.code===location.hash.slice(1));if(group)focusPhysical(group.index)}
   }
   if(target&&!physicalTarget){
    // Consume the link once. A later refresh should resume the last edit.

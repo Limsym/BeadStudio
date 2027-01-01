@@ -1,9 +1,10 @@
 function chart(s,compact=false){
  const physical=currentPhysical(),palette=physical?physical.colors:P,numbered=!physical&&stepNumbers
+ if(physical)s=0
  const tone=physical?physicalStyle.css:css,contrast=physical?physicalStyle.ink:ink,code=c=>physical?palette[c][0]:chartCode(c)
  const spacing=physical?5:8
- const grid=s?layers[s]:finalGrid,amounts=s?nums[s]:P.map(()=>0)
- if(!s)for(const c of grid)if(c!==255)amounts[c]++
+ const grid=s?layers[s]:finalGrid,amounts=physical?P.map((_,c)=>physicalStats.rep[c]===c?physicalCount(c):0):s?nums[s]:P.map(()=>0)
+ if(!s&&!physical)for(const c of grid)if(c!==255)amounts[c]++
  const list=numbered?order():P.map((_,i)=>i).filter(i=>amounts[i])
  const cell=26,margin=64,top=222,width=Math.max(1200,w*cell+2*margin)
  const left=(width-w*cell)/2,bottom=top+h*cell
@@ -28,7 +29,7 @@ function chart(s,compact=false){
  label(width-margin-129,59,'像素花园',30,'#106b61',129)
  const stats=boardLabel()+'     /     '+fmt(s?steps[s]:amounts.reduce((a,b)=>a+b,0))+' 颗     /     '+list.length+' 色'
  const start=numbered&&recipe[0].starts[0]
- const tip=physical?physical.brand+' · 透明留白不用放豆。':numbered?'按步骤号拼，从第 '+(Math.floor(start/w)+1)+' 行第 '+(start%w+1)+' 列开始。':
+ const tip=physical?physical.brand+' · '+(physical.generated?'参考色值，以实物为准。':'透明留白不用放豆。'):numbered?'按步骤号拼，从第 '+(Math.floor(start/w)+1)+' 行第 '+(start%w+1)+' 列开始。':
   s?'只拼带色号的格子，淡色显示前序图层。':'从左上角第 1 行、第 1 列开始。'
  label(margin,125,stats+'     /     每 '+spacing+' 格一组     /     '+tip,24,'#427872')
  g.textAlign='center';g.font='bold 15px Consolas,monospace'
@@ -133,6 +134,7 @@ function outputBase(){
  return base+'-'+w+(edition?'-'+edition:'')
 }
 function output(s){
+ if(currentPhysical()&&s>=0)s=0
  const name=s<0?(s===-1?'我的作品':'完整示范')+styleSuffix():s?pad(s)+lessons[s][0]:'总图'
  const image=small=>s<0?result(s===-1,N,small?8:16):chart(s,small)
  return savePng(image,outputBase()+'-'+name+(s>=0&&currentPhysical()?'-'+physicalScheme.id:''),{retry:()=>image(true)})

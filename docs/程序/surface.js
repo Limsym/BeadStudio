@@ -4,7 +4,7 @@ const tile=BeadCore.tile
 function chartChecked(i){return m[i]&&filled[st]<steps[st]}
 function tileAt(i,guiding){
  if(finalGrid[i]===255)return tile.paper
- if(currentPhysical())return (physicalFocus<0||d[i]===physicalFocus?tile.chart:tile.part)+d[i]
+ if(currentPhysical())return (physicalFocus<0||physicalSelected(finalGrid[i])?tile.chart:tile.part)+finalGrid[i]
  if(mode===1)return tile.placed+finalGrid[i]
  const c=d[i]
  if(c===255&&freeParts()){
@@ -103,7 +103,7 @@ const chartGreens=[[5,102,90],[34,176,138]].map(rgb=>({
  css:'rgb('+rgb+')',pixel:new Uint32Array(Uint8Array.of(...rgb,255).buffer)[0]
 }))
 function chartGreen(){return chartGreens[(currentPhysical()?physicalStyle.ink[physicalFocus]:ink[sel])==='#fff'?1:0]}
-function chartMatch(i){return currentPhysical()?physicalFocus>=0&&d[i]===physicalFocus:d[i]===sel&&!m[i]}
+function chartMatch(i){return currentPhysical()?physicalSelected(finalGrid[i]):d[i]===sel&&!m[i]}
 function chartOutline(){return mode===2&&(currentPhysical()?physicalFocus>=0:counts[st][sel])}
 function chartEdges(i){
  const x=i%w,inside=chartMatch(i)

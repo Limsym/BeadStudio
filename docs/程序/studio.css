@@ -794,8 +794,28 @@ body:not(.connected) main,body:not(.connected) header{visibility:hidden}body:not
 
 /* The physical chart is a read-only blueprint in the same workbench. */
 #physicalControls{padding:7px 10px;gap:6px;border-bottom:1px solid var(--edge)}
-#physicalControls[hidden],#physicalFull[hidden]{display:none}
+#physicalControls[hidden],#physicalFull[hidden],#physicalEdit[hidden]{display:none}
 #physicalPalette{min-width:0;flex:1}
+#physicalControls{flex-wrap:wrap}
+#physicalEditor{width:min(660px,94vw);max-width:94vw;max-height:90dvh;overflow:auto}
+#physicalEditor h2{margin:0;font-size:18px}
+#physicalEditor .materialNote{font-size:12px;margin:6px 0 9px}
+.materialPreviews{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.materialPreviews figure{margin:0;text-align:center;color:var(--muted)}
+.materialPreviews canvas{width:100%;height:clamp(96px,22vh,210px);object-fit:contain;image-rendering:pixelated;background:#eef1ed;border-radius:8px}
+#physicalEditorSummary{margin:8px 0 0;font-weight:600;color:var(--green)}
+#physicalMergeWarning{font-size:12px;margin:4px 0 6px;max-height:5em;overflow:auto;line-height:1.5;color:#725d34}
+#physicalOrigins{display:flex;flex-wrap:wrap;gap:5px;max-height:122px;overflow:auto;padding:3px 0}
+.materialOrigin,.materialChoice{display:inline-flex;align-items:center;gap:5px;font-size:12px;white-space:nowrap;padding:5px 8px}
+.materialOrigin[aria-pressed=true],.materialChoice[aria-pressed=true]{border-color:var(--green);box-shadow:inset 0 0 0 1px var(--green)}
+.materialChip{width:19px;height:19px;border:1px solid #0002;border-radius:3px;display:inline-block;flex:none;vertical-align:middle}
+.materialSelected{justify-content:flex-start;gap:6px;margin:8px 0}
+#physicalCandidates{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.materialSelect{justify-content:flex-start;gap:6px}
+.materialSelect select{min-width:0;flex:1}
+#physicalEditorError{color:#9b3434;font-size:12px;margin:4px 0}
+.materialActions{margin-top:14px;flex-wrap:wrap;justify-content:flex-end;gap:6px}
+@media(max-width:480px){#physicalEditor{padding:14px;max-height:94dvh}.materialOrigin,.materialChoice{padding:4px 6px}.materialActions button{flex:auto}}
 .physical-view #left>.summary,.physical-view #left>.heading,.physical-view #layers,.physical-view #foot,
 .physical-view #kit,.physical-view #fills,.physical-view .startRow,.physical-view #pendingOnly,
 .physical-view #findMistake,.physical-view #roundInfo,.physical-view .next,.physical-view #history,.physical-view #styles{display:none!important}
