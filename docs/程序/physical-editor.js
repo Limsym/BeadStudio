@@ -9,7 +9,18 @@ function openPhysicalEditor(){
  if(!currentPhysical()?.generated||op||touches.size)return
  const auto=automaticPhysical()
  physicalDraft={grid:finalGrid,work:workID,key,codes:auto.codes.slice(),
-  selected:physicalStats.counts.findIndex(Boolean),schemes:[],allowed:null}
+  selected:physicalStats.counts.findIndex(Boolean),schemes:[],allowed:null,
+  saved:[],savedId:'',compareId:'',library:null}
+ $('physicalSavedName').value=''
+ $('physicalSavedStatus').textContent='方案保存在此浏览器中；另存不会应用到图纸。'
+ try{
+  physicalDraft.library=PhysicalSchemeLibrary.open({storage:localStorage,work:workID,board:key,
+   version:PhysicalColorLibrary.version,signature:physicalSignature(P,finalGrid,w,h),
+   paletteLength:P.length,validCodes:PhysicalColorLibrary.colors.map(c=>c[0])})
+  // The old active mapping stays where it is. Capture it as a named snapshot
+  // only when the collection is first created; deletion never resurrects it.
+  physicalDraft.library.initialize(physicalRecord())
+ }catch{$('physicalSavedStatus').textContent='无法读取或迁移已保存方案，原有记录未覆盖。'}
  const select=$('physicalReplacement')
  select.replaceChildren(...PhysicalColorLibrary.colors.map(c=>new Option(c[0]+' · #'+c[2].toUpperCase(),c[0])))
  $('physicalEditorError').textContent=''
@@ -22,25 +33,90 @@ function openPhysicalEditor(){
  renderPhysicalEditor()
  startPhysicalRecommendations()
 }
+function physicalSchemeCard(codes,label,chosen,action){
+ const b=document.createElement('button'),canvas=document.createElement('canvas'),caption=document.createElement('span')
+ b.type='button';b.className='materialScheme'
+ b.setAttribute('aria-pressed',String(chosen))
+ canvas.width=w;canvas.height=h;canvas.setAttribute('aria-label',label)
+ const colors=resolvePhysicalColors(codes)
+ paintGrid(canvas,[finalGrid],colorBytes(colors))
+ const usage=physicalUsage(finalGrid,P.length,colors)
+ caption.textContent=label+' · '+usage.groups.length+' 色'
+ b.append(canvas,caption);b.onclick=action
+ return b
+}
 function renderPhysicalSchemes(){
  const draft=physicalDraft,root=$('physicalSchemes')
  root.replaceChildren()
  if(!draft)return
- draft.schemes.forEach((scheme,i)=>{
-  const b=document.createElement('button'),canvas=document.createElement('canvas'),label=document.createElement('span')
-  b.type='button';b.className='materialScheme'
-  b.setAttribute('aria-pressed',String(scheme.codes.every((code,c)=>code===draft.codes[c])))
-  canvas.width=w;canvas.height=h;canvas.setAttribute('aria-label','方案 '+(i+1))
-  const colors=resolvePhysicalColors(scheme.codes)
-  paintGrid(canvas,[finalGrid],colorBytes(colors))
-  const usage=physicalUsage(finalGrid,P.length,colors)
-  label.textContent=(i===0?'推荐方案':'方案 '+(i+1))+' · '+usage.groups.length+' 色'
-  b.append(canvas,label);b.onclick=()=>applyPhysicalRecommendation(i);root.append(b)
- })
+ draft.schemes.forEach((scheme,i)=>root.append(physicalSchemeCard(scheme.codes,i===0?'推荐方案':'方案 '+(i+1),
+  scheme.codes.every((code,c)=>code===draft.codes[c]),()=>applyPhysicalRecommendation(i))))
+}
+function clearPhysicalSavedSelection(){
+ const draft=physicalDraft
+ if(draft?.savedId){draft.savedId='';$('physicalSavedName').value=''}
+}
+function renderPhysicalSavedSchemes(){
+ const draft=physicalDraft,root=$('physicalSavedSchemes'),compare=$('physicalCompare')
+ root.replaceChildren();draft.saved=[]
+ let ready=false
+ try{if(draft.library){draft.saved=draft.library.list();ready=true}}
+ catch{$('physicalSavedStatus').textContent='已保存方案无法读取，记录不会被覆盖。'}
+ if(!draft.saved.some(s=>s.id===draft.savedId))clearPhysicalSavedSelection()
+ if(!draft.saved.some(s=>s.id===draft.compareId))draft.compareId=''
+ for(const s of draft.saved)root.append(physicalSchemeCard(s.codes,s.name,s.id===draft.savedId,()=>applyPhysicalSaved(s.id)))
+ compare.replaceChildren(new Option('原作',''),...draft.saved.map(s=>new Option(s.name,s.id)))
+ compare.value=draft.compareId;compare.hidden=!draft.saved.length;$('physicalCompareLabel').hidden=!!draft.saved.length
+ $('physicalSavedName').disabled=!ready
+ $('physicalSaveNamed').disabled=!ready
+ $('physicalRenameSaved').hidden=$('physicalDeleteSaved').hidden=!draft.savedId
+}
+function applyPhysicalSaved(id){
+ const draft=physicalDraft;if(!draft)return
+ try{
+  const s=draft.library.get(id)
+  draft.codes=s.codes.slice();draft.savedId=id;$('physicalSavedName').value=s.name
+  $('physicalSavedStatus').textContent='已载入「'+s.name+'」，仍可逐色修改或另存。'
+  $('physicalEditorError').textContent=''
+  renderPhysicalEditor()
+ }catch{$('physicalSavedStatus').textContent='无法载入方案，请重新打开编辑器。'}
+}
+function savePhysicalNamed(){
+ const draft=physicalDraft
+ if(!draft?.library||draft.grid!==finalGrid||draft.work!==workID||draft.key!==key)return
+ try{
+  const names=new Set(draft.library.list().map(s=>s.name))
+  let i=1;while(names.has('方案 '+i))i++
+  const s=draft.library.add($('physicalSavedName').value.trim()||'方案 '+i,draft.codes)
+  draft.savedId=s.id;$('physicalSavedName').value=s.name
+  $('physicalSavedStatus').textContent='已另存「'+s.name+'」，当前图纸未改变。'
+  renderPhysicalEditor()
+ }catch(e){$('physicalSavedStatus').textContent='未能另存：'+e.message}
+}
+function renamePhysicalSaved(){
+ const draft=physicalDraft
+ if(!draft?.savedId)return
+ try{
+  const s=draft.library.rename(draft.savedId,$('physicalSavedName').value)
+  $('physicalSavedStatus').textContent='已改名为「'+s.name+'」。'
+  renderPhysicalEditor()
+ }catch(e){$('physicalSavedStatus').textContent='未能改名：'+e.message}
+}
+function deletePhysicalSaved(){
+ const draft=physicalDraft
+ if(!draft?.savedId)return
+ try{
+  const s=draft.library.get(draft.savedId)
+  if(!window.confirm('删除「'+s.name+'」？当前图纸与拼豆进度不会改变。'))return
+  draft.library.remove(s.id);clearPhysicalSavedSelection()
+  $('physicalSavedStatus').textContent='已删除「'+s.name+'」，当前配色未改变。'
+  renderPhysicalEditor()
+ }catch(e){$('physicalSavedStatus').textContent='未能删除：'+e.message}
 }
 function applyPhysicalRecommendation(i){
  if(!physicalDraft?.schemes[i])return
  physicalDraft.codes=physicalDraft.schemes[i].codes.slice()
+ clearPhysicalSavedSelection()
  $('physicalEditorError').textContent=''
  renderPhysicalEditor()
 }
@@ -71,7 +147,9 @@ function renderPhysicalEditor(){
  if(!draft)return
  const auto=automaticPhysical(),scheme=generatedPhysicalScheme(draft.codes)
  const usage=physicalUsage(finalGrid,P.length,scheme.colors),used=usage.counts.filter(Boolean).length
- for(const [id,colors] of [['physicalOriginal',P],['physicalCandidate',scheme.colors]]){
+ renderPhysicalSavedSchemes()
+ const reference=draft.saved.find(s=>s.id===draft.compareId)
+ for(const [id,colors] of [['physicalOriginal',reference?resolvePhysicalColors(reference.codes):P],['physicalCandidate',scheme.colors]]){
   const canvas=$(id);canvas.width=w;canvas.height=h
   paintGrid(canvas,[finalGrid],colorBytes(colors))
  }
@@ -116,6 +194,7 @@ function renderPhysicalEditor(){
 }
 function setPhysicalDraftCode(code){
  if(!physicalDraft||!resolvePhysicalColors([code]))return
+ if(physicalDraft.codes[physicalDraft.selected]!==code)clearPhysicalSavedSelection()
  physicalDraft.codes[physicalDraft.selected]=code
  $('physicalEditorError').textContent=''
  renderPhysicalEditor()
@@ -133,10 +212,19 @@ function savePhysicalEditor(){
 }
 $('physicalEdit').onclick=openPhysicalEditor
 $('physicalOptimize').onclick=startPhysicalRecommendations
+$('physicalCompare').onchange=e=>{
+ if(!physicalDraft)return
+ physicalDraft.compareId=e.target.value
+ renderPhysicalEditor()
+}
+$('physicalSaveNamed').onclick=savePhysicalNamed
+$('physicalRenameSaved').onclick=renamePhysicalSaved
+$('physicalDeleteSaved').onclick=deletePhysicalSaved
 $('physicalReplacement').onchange=e=>setPhysicalDraftCode(e.target.value)
 $('physicalReset').onclick=()=>{
  if(!physicalDraft)return
  physicalDraft.codes=(physicalDraft.schemes[0]?.codes||automaticPhysical().automatic).slice()
+ clearPhysicalSavedSelection()
  $('physicalEditorError').textContent=''
  renderPhysicalEditor()
 }

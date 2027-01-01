@@ -1,6 +1,6 @@
 <!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>像素花园 · Pixel Garden</title><meta name="description" content="一颗一颗，拼出你的画。拼豆与方块像素随时切换，支持本地图片制版、自动保存和蓝图导出。">
 <link rel="icon" href="pixel-garden.png">
- <link rel="stylesheet" href="程序/studio.css?v=46">
+ <link rel="stylesheet" href="程序/studio.css?v=47">
 <link rel="stylesheet" href="程序/completion.css?v=3">
 <link rel="stylesheet" href="程序/focus.css?v=10">
 <link rel="stylesheet" href="程序/guide.css?v=10">
@@ -76,13 +76,22 @@
 <div id="colors" role="group" aria-label="本层色卡"></div>
 <div class="line next"><button id="prev">‹ 上一层</button><button id="next">下一层 ›</button></div></aside></main>
 <dialog id="physicalEditor" aria-labelledby="physicalEditorTitle">
- <div class="line"><h2 id="physicalEditorTitle">调整实体配色</h2><button id="closePhysicalEditor" aria-label="关闭且不保存">✕</button></div>
+ <div class="line"><h2 id="physicalEditorTitle">调整实体配色</h2><button id="closePhysicalEditor" aria-label="关闭配色编辑器">✕</button></div>
  <div id="physicalEditorBody">
  <p class="materialNote">MARD 221 · 第三方屏幕参考色，以实物为准。<a href="https://github.com/HansBug/pindou-color-data/tree/main/mard-221-github" target="_blank" rel="noopener noreferrer">色卡来源</a></p>
- <div class="materialPreviews"><figure><canvas id="physicalOriginal" aria-label="原作"></canvas><figcaption>原作</figcaption></figure><figure><canvas id="physicalCandidate" aria-label="实体配色候选"></canvas><figcaption>当前配色</figcaption></figure></div>
+ <div class="materialPreviews"><figure><canvas id="physicalOriginal" aria-label="左侧对照"></canvas><figcaption><span id="physicalCompareLabel">原作</span><select id="physicalCompare" hidden aria-label="选择左侧对照作品"></select></figcaption></figure><figure><canvas id="physicalCandidate" aria-label="当前配色"></canvas><figcaption>当前配色</figcaption></figure></div>
  <h3>推荐配色</h3>
  <div id="physicalSchemes" role="group" aria-label="配色方案"></div>
  <p id="physicalOptimizeStatus" class="materialNote" role="status"></p>
+ <h3>我的方案</h3>
+ <div id="physicalSavedSchemes" role="group" aria-label="已保存的配色方案"></div>
+ <div class="materialNamedActions">
+  <input id="physicalSavedName" type="text" maxlength="60" aria-label="方案名称" placeholder="方案名称（可选）">
+  <button id="physicalSaveNamed" type="button">另存当前配色</button>
+  <button id="physicalRenameSaved" type="button" hidden>改名</button>
+  <button id="physicalDeleteSaved" type="button" hidden>删除</button>
+ </div>
+ <p id="physicalSavedStatus" class="materialNote" role="status">方案保存在此浏览器中；另存不会应用到图纸。</p>
  <details class="materialAvailability"><summary>限定现场可用色号（可选）</summary>
   <label for="physicalAvailable">输入可用的 MARD 色号，以空格、逗号或换行分隔。留空使用完整色卡。</label>
   <textarea id="physicalAvailable" rows="2" placeholder="B8 B9 B12 B17 B29"></textarea>
@@ -98,7 +107,7 @@
  <label class="line materialSelect"><span id="physicalReplacementChip" class="materialChip"></span>手动指定<select id="physicalReplacement" aria-label="手动指定厂商色号"></select></label>
  <p id="physicalEditorError" role="alert"></p>
  </div>
- <div class="line materialActions"><button id="physicalReset">恢复自动推荐</button><button id="physicalCancel">取消</button><button id="physicalSave" class="primary">保存配色</button></div>
+ <div class="line materialActions"><button id="physicalReset">恢复自动推荐</button><button id="physicalCancel">取消应用</button><button id="physicalSave" class="primary">保存并应用</button></div>
 </dialog>
 <dialog id="updates" aria-labelledby="updatesTitle">
  <div class="line updatesHead">
@@ -1390,6 +1399,7 @@
 <script src="程序/bead-core.js?v=3"></script>
  <script src="程序/physical-colors.js?v=1"></script>
  <script src="程序/physical-optimizer.js?v=1"></script>
+ <script src="程序/physical-scheme-library.js?v=1"></script>
 <script src="程序/board.js?v=46"></script>
 <script src="程序/seaside.js?v=7"></script>
 <script src="程序/targets.js?v=33"></script>
@@ -1402,7 +1412,7 @@
 <script src="程序/guide.js?v=10"></script>
 <script src="程序/completion.js?v=7"></script>
 <script src="程序/features.js?v=6"></script>
- <script src="程序/physical-editor.js?v=2"></script>
+ <script src="程序/physical-editor.js?v=3"></script>
 <script src="程序/library.js?v=41"></script>
 <script src="程序/web.js?v=19"></script>
 <script src="程序/backups.js?v=23"></script>

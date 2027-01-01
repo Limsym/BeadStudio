@@ -7,7 +7,7 @@ const path=require('node:path')
 const {gunzipSync}=require('node:zlib')
 const preview=require('../docs/preview.json')
 const art=JSON.parse(gunzipSync(Buffer.from(Object.values(preview)[0],'base64')))
-const scripts=['art-store','bead-core','physical-colors','physical-optimizer','board','seaside','targets','view','surface','paint','inspection','controls','keyboard','guide','completion','features','physical-editor','output','library','pixel-art','picture','web','backups','session'].map(name=>
+const scripts=['art-store','bead-core','physical-colors','physical-optimizer','physical-scheme-library','board','seaside','targets','view','surface','paint','inspection','controls','keyboard','guide','completion','features','physical-editor','output','library','pixel-art','picture','web','backups','session'].map(name=>
  fs.readFileSync(path.join(__dirname,'../docs/程序',name+'.js'),'utf8').replace(/\nbegin\(\)\s*$/,'')
 ).join('\n;\n')
 
@@ -8118,6 +8118,37 @@ test('optimized candidates stay drafts until saved and manual replacement remain
  assert.ok(run('physicalDraft.codes[0]==="H1"&&pack()===oldPack&&JSON.stringify(ART)===oldArt&&!automaticPhysical().saved'))
  run('savePhysicalEditor();paint()')
  assert.ok(run('automaticPhysical().saved&&automaticPhysical().codes[0]==="H1"&&pack()===oldPack&&JSON.stringify(ART)===oldArt'))
+})
+
+test('named physical schemes reload, compare on the existing canvas and never change active palette until applied',()=>{
+ const run=completionStudio('fresh')
+ const door=require('../docs/作品/袋底洞-绿门.bead.json')
+ run('a=>{ui=updateWorkbench;selectWork(verifyArt(a));paint()}')(door)
+ run('const oldPack=pack(),oldArt=JSON.stringify(ART);choosePhysical(automaticPhysicalOption);paint();openPhysicalEditor();const firstCodes=physicalDraft.codes.slice()')
+ run('$("physicalSavedName").value="方案甲";$("physicalSaveNamed").click();const firstId=physicalDraft.savedId')
+ assert.ok(run('physicalDraft.saved.length===1&&!automaticPhysical().saved&&pack()===oldPack'))
+ run('physicalDraft.selected=0;setPhysicalDraftCode(firstCodes[0]==="H1"?"F1":"H1");const secondCodes=physicalDraft.codes.slice();$("physicalSavedName").value="方案乙";$("physicalSaveNamed").click();const secondId=physicalDraft.savedId')
+ assert.ok(run('physicalDraft.saved.length===2&&physicalDraft.saved[0].codes[0]===firstCodes[0]&&physicalDraft.saved[1].codes[0]===secondCodes[0]'))
+ run('const originalPaintGrid=paintGrid;let lastLeft=null;paintGrid=(canvas,grids,colors)=>{if(canvas===$("physicalOriginal"))lastLeft=JSON.stringify(colors);return originalPaintGrid(canvas,grids,colors)};$("physicalCompare").onchange({target:{value:firstId}})')
+ assert.ok(run('physicalDraft.compareId===firstId&&lastLeft===JSON.stringify(colorBytes(resolvePhysicalColors(firstCodes)))&&physicalDraft.codes[0]===secondCodes[0]&&pack()===oldPack'))
+ run('$("physicalSavedName").value="方案乙改名";$("physicalRenameSaved").click();$("physicalCancel").click();openPhysicalEditor()')
+ assert.ok(run('physicalDraft.saved.length===2&&physicalDraft.saved[1].name==="方案乙改名"&&physicalDraft.codes[0]===firstCodes[0]&&!automaticPhysical().saved'))
+ run('applyPhysicalSaved(secondId);savePhysicalEditor();paint()')
+ assert.ok(run('automaticPhysical().saved&&automaticPhysical().codes[0]===secondCodes[0]&&pack()===oldPack&&JSON.stringify(ART)===oldArt'))
+ run('openPhysicalEditor();applyPhysicalSaved(firstId);$("physicalCompare").onchange({target:{value:firstId}});window.confirm=()=>true;$("physicalDeleteSaved").click()')
+ assert.ok(run('physicalDraft.saved.length===1&&physicalDraft.compareId===""&&physicalDraft.codes[0]===firstCodes[0]&&automaticPhysical().codes[0]===secondCodes[0]&&pack()===oldPack'))
+ run('$("physicalCancel").click();openPhysicalEditor()')
+ assert.ok(run('physicalDraft.saved.length===1&&physicalDraft.saved[0].id===secondId'))
+})
+
+test('legacy active physical mapping becomes a named snapshot only once even after deletion',()=>{
+ const run=completionStudio('fresh')
+ const door=require('../docs/作品/袋底洞-绿门.bead.json')
+ run('a=>{ui=updateWorkbench;selectWork(verifyArt(a));paint()}')(door)
+ run('choosePhysical(automaticPhysicalOption);paint();const previousCodes=automaticPhysical().codes.slice();persistPhysical(previousCodes);const previousRecord=JSON.stringify(physicalRecord()),previousPack=pack();openPhysicalEditor()')
+ assert.ok(run('physicalDraft.saved.length===1&&physicalDraft.saved[0].name==="此前保存的配色"&&physicalDraft.saved[0].codes.join()===previousCodes.join()'))
+ run('applyPhysicalSaved(physicalDraft.saved[0].id);window.confirm=()=>true;$("physicalDeleteSaved").click();$("physicalCancel").click();openPhysicalEditor()')
+ assert.ok(run('physicalDraft.saved.length===0&&JSON.stringify(physicalRecord())===previousRecord&&pack()===previousPack'))
 })
 
 test('Shire and Green Door appear as one shelf work and can navigate both independent saved charts',async()=>{
