@@ -8024,3 +8024,35 @@ test('transparent picture holes survive quantization, merging and palette compac
   return colors.length===2&&indices[0]===255&&merged.indices[0]===255&&compactPicture(p,indices).indices[0]===255
  })()`))
 })
+
+test('physical palette is a read-only view of the same chart, with muted neighbours',()=>{
+ const run=completionStudio('fresh')
+ const door=require('../docs/作品/袋底洞-绿门.bead.json')
+ run('a=>{ui=updateWorkbench;openGuided(verifyArt(a),a.boards[0]);placeTarget();paint()}')(door)
+ run('const digitalPalette=JSON.stringify(P),digitalRecipe=JSON.stringify(recipe),beforePhysical=pack(),beforeHistory=historyBack.length,oldID=workID;choosePhysical("mard221");paint()')
+ assert.ok(run('mode===2&&currentPhysical().brand==="MARD 221"&&physicalFocus===-1&&workID===oldID'))
+ assert.ok(run('JSON.stringify(P)===digitalPalette&&JSON.stringify(recipe)===digitalRecipe&&pack()===beforePhysical'))
+ assert.ok(run('tileAt(0,false)===tile.paper&&nums[st].reduce((a,b)=>a+b,0)===1272'))
+ for(let c=0;c<12;c++){
+  run('c=>{focusPhysical(c);paint();chart(0)}')(c)
+  assert.ok(run('c=>d.every((v,i)=>tileAt(i,false)===(v===255?tile.paper:(v===c?tile.chart:tile.part)+v))')(c))
+ }
+ run('focusPhysical(-1);paint()')
+ assert.ok(run('d.every((c,i)=>tileAt(i,false)===(c===255?tile.paper:tile.chart+c))'))
+ run('choosePhysical("");paint();switchTo(3);paint()')
+ assert.ok(run('!currentPhysical()&&pack()===beforePhysical&&historyBack.length===beforeHistory&&JSON.stringify(P)===digitalPalette'))
+ run('choosePhysical("mard221");paint();selectWork(verifyArt({...art,reference:art.reference}));paint()')
+ assert.ok(run('!currentPhysical()&&$("physicalControls").hidden'))
+ const bad=structuredClone(door)
+ bad.boards[0].physicalPalettes[0].colors.pop()
+ assert.throws(()=>run('a=>verifyArt(a)')(bad))
+})
+test('physical blueprint link opens the existing artwork with a chosen material code',async()=>{
+ const {run,requests}=shelfStudio()
+ run('v=>globalThis.URLSearchParams=v')(URLSearchParams)
+ run('location.search="?work=garden-green-door%401%2F43x43&palette=mard221";location.hash="#B9"')
+ await run('webStart()')
+ assert.ok(run('ready&&workID==="garden-green-door@1"&&key==="43x43"&&currentPhysical().brand==="MARD 221"&&physicalFocus===5'))
+ assert.equal(requests.length,1)
+ assert.ok(run('nums[st][physicalFocus]===186&&placedCount()===0'))
+})

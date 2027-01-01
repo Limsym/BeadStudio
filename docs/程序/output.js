@@ -1,11 +1,14 @@
 function chart(s,compact=false){
+ const physical=currentPhysical(),palette=physical?physical.colors:P,numbered=!physical&&stepNumbers
+ const tone=physical?physicalStyle.css:css,contrast=physical?physicalStyle.ink:ink,code=c=>physical?palette[c][0]:chartCode(c)
+ const spacing=physical?5:8
  const grid=s?layers[s]:finalGrid,amounts=s?nums[s]:P.map(()=>0)
  if(!s)for(const c of grid)if(c!==255)amounts[c]++
- const list=stepNumbers?order():P.map((_,i)=>i).filter(i=>amounts[i])
+ const list=numbered?order():P.map((_,i)=>i).filter(i=>amounts[i])
  const cell=26,margin=64,top=222,width=Math.max(1200,w*cell+2*margin)
  const left=(width-w*cell)/2,bottom=top+h*cell
  // Leave a full line for colour names, including imported 16-character names.
- const nameLength=Math.max(...list.map(c=>P[c][1].length))
+ const nameLength=Math.max(...list.map(c=>palette[c][1].length))
  const gap=24,offset=58,quantityWidth=100
  const cols=Math.max(1,Math.floor((width-2*margin+gap)/Math.max(252,nameLength*18+88)))
  const step=(width-2*margin+gap)/cols,caption=step-offset-gap
@@ -20,32 +23,32 @@ function chart(s,compact=false){
   g.fillStyle=color;g.font='600 '+size+'px "Microsoft YaHei UI",sans-serif'
   g.fillText(text,x,y,max)
  }
- label(margin,57,base+'      ·      '+(stepNumbers?'拼制步骤图':s?pad(s)+'   '+lessons[s][0]:'整幅色号图'),42,'#234144',width-2*margin-236)
+ label(margin,57,base+'      ·      '+(numbered?'拼制步骤图':s?pad(s)+'   '+lessons[s][0]:'整幅色号图'),42,'#234144',width-2*margin-236)
  BeadCore.gardenMark(g,width-margin-191,33,4)
  label(width-margin-129,59,'像素花园',30,'#106b61',129)
  const stats=boardLabel()+'     /     '+fmt(s?steps[s]:amounts.reduce((a,b)=>a+b,0))+' 颗     /     '+list.length+' 色'
- const start=stepNumbers&&recipe[0].starts[0]
- const tip=stepNumbers?'按步骤号拼，从第 '+(Math.floor(start/w)+1)+' 行第 '+(start%w+1)+' 列开始。':
+ const start=numbered&&recipe[0].starts[0]
+ const tip=physical?physical.brand+' · 透明留白不用放豆。':numbered?'按步骤号拼，从第 '+(Math.floor(start/w)+1)+' 行第 '+(start%w+1)+' 列开始。':
   s?'只拼带色号的格子，淡色显示前序图层。':'从左上角第 1 行、第 1 列开始。'
- label(margin,125,stats+'     /     每 8 格一组     /     '+tip,24,'#427872')
+ label(margin,125,stats+'     /     每 '+spacing+' 格一组     /     '+tip,24,'#427872')
  g.textAlign='center';g.font='bold 15px Consolas,monospace'
  for(let i=0;i<grid.length;i++){
   const target=grid[i],c=target===255?topAt(i,s-1,false):target
   if(c===255)continue
   const x=left+i%w*cell,y=top+Math.floor(i/w)*cell
-  g.globalAlpha=target===255?.21:1;g.fillStyle=css[c];g.fillRect(x,y,cell,cell);g.globalAlpha=1
+  g.globalAlpha=target===255?.21:1;g.fillStyle=tone[c];g.fillRect(x,y,cell,cell);g.globalAlpha=1
   if(target!==255){
-   g.fillStyle=ink[c];g.fillText(chartCode(c),x+cell/2,y+cell/2+1,cell-4)
+   g.fillStyle=contrast[c];g.fillText(code(c),x+cell/2,y+cell/2+1,cell-4)
   }
  }
  for(const row of [false,true]){
   const length=row?h:w
   for(let i=0;i<=length;i++){
    const x=left+(row?0:i*cell),y=top+(row?i*cell:0)
-   g.strokeStyle=i%8?'#41504f33':'#1d4146c9';g.lineWidth=i%8?1:2
+   g.strokeStyle=i%spacing?'#41504f33':'#1d4146c9';g.lineWidth=i%spacing?1:2
    g.beginPath();g.moveTo(x,y);g.lineTo(row?left+w*cell:x,row?y:bottom);g.stroke()
    if(i===length)continue
-   const color=i%8?'#516767':'#007565',font=i%8?14:16
+   const color=i%spacing?'#516767':'#007565',font=i%spacing?14:16
    if(row){
     for(const u of [left-32,left+w*cell+32])label(u,y+cell/2,i+1,font,color,54)
    }else{
@@ -55,10 +58,10 @@ function chart(s,compact=false){
  }
  list.forEach((c,i)=>{
   const x=margin+i%cols*step,y=bottom+100+Math.floor(i/cols)*72
-  g.drawImage(beads[c],x,y-23,46,46)
+  if(physical){g.fillStyle=tone[c];g.fillRect(x,y-23,46,46)}else g.drawImage(beads[c],x,y-23,46,46)
   g.textAlign='left'
-  label(x+offset,y-12,chartCode(c),22,'#1c4547',caption-quantityWidth-10)
-  label(x+offset,y+14,P[c][1]+(stepNumbers?' · 色号 '+P[c][0]:''),18,'#516767',caption)
+  label(x+offset,y-12,code(c),22,'#1c4547',caption-quantityWidth-10)
+  label(x+offset,y+14,palette[c][1]+(numbered?' · 色号 '+palette[c][0]:''),18,'#516767',caption)
   g.textAlign='right'
   label(x+step-gap,y-12,'× '+fmt(amounts[c]),20,'#1c4547',quantityWidth)
  })
@@ -132,7 +135,7 @@ function outputBase(){
 function output(s){
  const name=s<0?(s===-1?'我的作品':'完整示范')+styleSuffix():s?pad(s)+lessons[s][0]:'总图'
  const image=small=>s<0?result(s===-1,N,small?8:16):chart(s,small)
- return savePng(image,outputBase()+'-'+name,{retry:()=>image(true)})
+ return savePng(image,outputBase()+'-'+name+(s>=0&&currentPhysical()?'-'+physicalScheme.id:''),{retry:()=>image(true)})
 }
 
 // Use exactly the same composite for viewing and exporting. The timeline is

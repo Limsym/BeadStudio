@@ -1,6 +1,6 @@
 <!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>像素花园 · Pixel Garden</title><meta name="description" content="一颗一颗，拼出你的画。拼豆与方块像素随时切换，支持本地图片制版、自动保存和蓝图导出。">
 <link rel="icon" href="pixel-garden.png">
-<link rel="stylesheet" href="程序/studio.css?v=42">
+<link rel="stylesheet" href="程序/studio.css?v=43">
 <link rel="stylesheet" href="程序/completion.css?v=3">
 <link rel="stylesheet" href="程序/focus.css?v=10">
 <link rel="stylesheet" href="程序/guide.css?v=10">
@@ -67,6 +67,7 @@
 </div>
 <div class="line" id="roundInfo" hidden><small id="roundText"></small><button id="undoRound" hidden>撤回重拼</button></div>
 <div id="fills"><button id="reviewHere" hidden></button><button id="bucket" title="点击色块，填满上下左右相连的同色格">区域填充</button><button id="spot" hidden aria-pressed="false" title="突出本色待拼格，切换到单色工具 (Q)">找本色</button><button id="fillColor" title="一次补齐本层选中的所有同色格">填满本色</button><button id="fillLayer" title="一次补齐当前图层，可撤销">填满本层</button></div></div>
+<div id="physicalControls" class="line" hidden><select id="physicalPalette" aria-label="蓝图色卡"></select><button id="physicalFull" hidden>全部颜色</button></div>
 <div class="line heading">
  <b id="paletteHeading">本层色卡</b><small id="counts"></small>
  <button id="findMistake" hidden></button>
@@ -1274,7 +1275,6 @@
  <small id="shelfMatches" role="status"></small>
  <a class="printPocket" id="shelfPrint" href="图纸/中洲行旅-七张入门图纸.pdf" download hidden>下载中洲 7 张小图 · A4 版 PDF</a>
 </div>
-<p><a href="green-door/" target="_blank" rel="noopener" style="color:var(--green)">《绿门》线下拼豆 · 按 MARD 色号查看图纸 ↗</a></p>
 <div id="shelfEmpty" hidden>没有匹配的作品。<button id="showEveryWork">查看全部</button></div>
 <div id="catalog"></div>
 <div class="line shelfFoot"><button id="reload">刷新作品库</button><input id="packFile" type="file" accept=".json" hidden><button id="fromPicture" class="outline">＋　用图片制作</button></div>
@@ -1360,23 +1360,23 @@
  <p id="pictureStatus" role="status"></p>
  <div class="line"><button id="cancelPic" type="button">返回作品库</button><button class="primary" id="createArt" disabled>保存并开始</button></div>
 </form></dialog>
-<script src="shelf.js?v=0e8789875718"></script>
+<script src="shelf.js?v=d18ec60a4d80"></script>
 <script src="程序/art-store.js?v=5"></script>
 <script src="程序/bead-core.js?v=3"></script>
-<script src="程序/board.js?v=44"></script>
+<script src="程序/board.js?v=45"></script>
 <script src="程序/seaside.js?v=7"></script>
 <script src="程序/targets.js?v=33"></script>
-<script src="程序/view.js?v=21"></script>
-<script src="程序/surface.js?v=17"></script>
-<script src="程序/paint.js?v=20"></script>
-<script src="程序/inspection.js?v=21"></script>
-<script src="程序/controls.js?v=34"></script>
-<script src="程序/keyboard.js?v=14"></script>
+<script src="程序/view.js?v=22"></script>
+<script src="程序/surface.js?v=18"></script>
+<script src="程序/paint.js?v=21"></script>
+<script src="程序/inspection.js?v=22"></script>
+<script src="程序/controls.js?v=35"></script>
+<script src="程序/keyboard.js?v=15"></script>
 <script src="程序/guide.js?v=10"></script>
 <script src="程序/completion.js?v=7"></script>
-<script src="程序/features.js?v=4"></script>
-<script src="程序/library.js?v=38"></script>
-<script src="程序/web.js?v=17"></script>
+<script src="程序/features.js?v=5"></script>
+<script src="程序/library.js?v=39"></script>
+<script src="程序/web.js?v=18"></script>
 <script src="程序/backups.js?v=22"></script>
 <script src="程序/session.js?v=12"></script>
 <script src="程序/updates.js?v=17"></script>

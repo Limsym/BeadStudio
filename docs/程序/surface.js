@@ -4,6 +4,7 @@ const tile=BeadCore.tile
 function chartChecked(i){return m[i]&&filled[st]<steps[st]}
 function tileAt(i,guiding){
  if(finalGrid[i]===255)return tile.paper
+ if(currentPhysical())return (physicalFocus<0||d[i]===physicalFocus?tile.chart:tile.part)+d[i]
  if(mode===1)return tile.placed+finalGrid[i]
  const c=d[i]
  if(c===255&&freeParts()){
@@ -26,7 +27,7 @@ function tileAt(i,guiding){
 }
 
 function paintTile(g,id,x,y,s,labels,height=s,stamps){
- BeadCore.paintTile(g,id,x,y,s,labels,height,stamps,{pixel,paletteRGB,css,ink,hintInk,pixelInk,chartCode,beads})
+ BeadCore.paintTile(g,id,x,y,s,labels,height,stamps,{pixel,paletteRGB,css,ink,hintInk,pixelInk,chartCode,beads,...(currentPhysical()?physicalStyle:{})})
 }
 
 // One shadow sample per intersection, shared by the four surrounding beads.
@@ -101,8 +102,9 @@ function drawPaleHints(g){
 const chartGreens=[[5,102,90],[34,176,138]].map(rgb=>({
  css:'rgb('+rgb+')',pixel:new Uint32Array(Uint8Array.of(...rgb,255).buffer)[0]
 }))
-function chartGreen(){return chartGreens[ink[sel]==='#fff'?1:0]}
-function chartMatch(i){return d[i]===sel&&!m[i]}
+function chartGreen(){return chartGreens[(currentPhysical()?physicalStyle.ink[physicalFocus]:ink[sel])==='#fff'?1:0]}
+function chartMatch(i){return currentPhysical()?physicalFocus>=0&&d[i]===physicalFocus:d[i]===sel&&!m[i]}
+function chartOutline(){return mode===2&&(currentPhysical()?physicalFocus>=0:counts[st][sel])}
 function chartEdges(i){
  const x=i%w,inside=chartMatch(i)
  const sides=(chartMatch(i-w)!==inside?1:0)|((x<w-1&&chartMatch(i+1))!==inside?2:0)|
@@ -136,7 +138,7 @@ function paintOverview(g,guiding){
   Object.assign(surface,{s,data,pixels:new Uint32Array(data.data.buffer,data.data.byteOffset,data.data.length/4)})
  }
  const {cells,pixels,edges}=surface
- const outline=mode===2&&counts[st][sel]
+ const outline=chartOutline()
  let left=w,top=h,right=-1,bottom=-1
  for(let i=0;i<cells.length;i++){
   const id=tileAt(i,guiding),edge=outline?chartEdges(i):0
@@ -180,7 +182,7 @@ function paintDetail(g,guiding,x1,y1,x2,y2){
   if(surface.stamps?.size!==size)surface.stamps=beadStamps(size)
   stamps=surface.stamps
  }
- const outline=mode===2&&counts[st][sel]
+ const outline=chartOutline()
  if(surface.scale!==scale||surface.L!==L||surface.T!==T||surface.dpi!==dpi){
   Object.assign(surface,{scale,L,T,dpi})
   layer.setTransform(dpi,0,0,dpi,0,0)

@@ -327,8 +327,10 @@ async function webStart(){
   }
   // Start as soon as the last used board is available. For a first visit,
   // start with the published default. A slower source only fills the shelf.
-  const target=location.search?.startsWith('?ant=')&&new URLSearchParams(location.search).get('ant')
-  const myWorks=personalArt(),linked=target&&target!=='make'
+  const params=location.search?new URLSearchParams(location.search):{get:()=>null}
+  const physicalTarget=params.get('work')
+  const target=physicalTarget||params.get('ant')
+  const myWorks=personalArt(),linked=target&&target!=='make'&&!physicalTarget
   const onlineWorks=linked?gameArt(target,myWorks):publishedArt()
   const first=await Promise.race([onlineWorks,myWorks])
   const resume=first.works.some(a=>identity(a)===book.active)
@@ -387,7 +389,11 @@ async function webStart(){
    else if(!early&&notices.length)note('部分作品未加载，详见作品库')
   }
   linker.close();bounds()
-  if(target){
+  if(physicalTarget&&board&&workID===artID){
+   choosePhysical(params.get('palette'))
+   if(currentPhysical()){const c=physicalScheme.colors.findIndex(p=>p[0]===location.hash.slice(1));if(c>=0)focusPhysical(c)}
+  }
+  if(target&&!physicalTarget){
    // Consume the link once. A later refresh should resume the last edit.
    try{history.replaceState(history.state,'',location.pathname+location.hash)}catch{}
   }

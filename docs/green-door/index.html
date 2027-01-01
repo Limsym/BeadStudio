@@ -1,37 +1,7 @@
 <!doctype html>
-<html lang="zh-CN">
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>绿门 · 线下分色图纸 | 像素花园</title>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>绿门 · 像素花园</title>
 <link rel="icon" href="../pixel-garden.png">
-<style>
-*{box-sizing:border-box}
-body{background:#f7f7ef;color:#173e31;font:15px/1.45 system-ui,sans-serif;margin:0}
-main{max-width:950px;margin:auto;padding:10px}
-header,nav{display:flex;align-items:center;gap:8px;justify-content:space-between}
-a{color:#34644c;text-decoration:none}
-header{font-size:13px}
-h1{font-size:21px;margin:0}
-nav{margin:10px 0}
-button{border-radius:9px;border:1px solid #c8d2c8;color:inherit;background:white;cursor:pointer;font:inherit;min-height:40px;padding:4px 9px;touch-action:manipulation}
-button[aria-pressed=true]{background:#154c38;color:white;border-color:#154c38}
-#colors{display:grid;grid-template-columns:repeat(6,1fr);gap:5px;margin:10px 0}
-#colors button{font-weight:700;padding:4px 1px;display:flex;align-items:center;justify-content:center;gap:5px}
-i{width:17px;height:17px;border-radius:4px;border:1px solid #ffffff90}
-#frame{overflow:auto;max-height:72svh;border:1px solid #c9d4c9;background:white;border-radius:6px}
-svg{display:block;width:100%;height:auto;font-family:monospace;font-weight:bold;text-anchor:middle}
-small{color:#54685c}
-@media(max-width:600px){#colors{grid-template-columns:repeat(4,1fr)}nav{gap:4px;font-size:14px}button{padding:3px 7px}header{font-size:12px}}
-</style>
-<main>
-<header><a href="../">‹ 像素花园</a><h1>绿门</h1><span>43 × 43 · MARD</span></header>
-<nav aria-label="图纸视图">
-<button id="all">全图</button><strong id="info" role="status"></strong>
-<div><button id="less" aria-label="缩小">−</button> <button id="fit">适屏</button> <button id="more" aria-label="放大">＋</button></div>
-</nav>
-<div id="frame"><svg viewBox="0 0 1080 1080" role="img" aria-label="绿门分色图纸" xmlns="http://www.w3.org/2000/svg"></svg></div>
-<div id="colors" role="group" aria-label="只看一种颜色"></div>
-<small>点色号只看该色，点全图恢复。粗线间隔 5 格，空白处不放豆。色号按 MARD 221 近似匹配，以实物为准。</small>
-</main>
-<script src="chart.js"></script>
+<p><a id="blueprint" href="../?work=garden-green-door%401%2F43x43&amp;palette=mard221">打开《绿门》的实体蓝图</a></p>
+<script src="chart.js?v=2"></script>
 </html>

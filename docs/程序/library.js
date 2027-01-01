@@ -35,6 +35,15 @@ function verifyArt(a){
    let data=decode(raw)
    if(data.length!==b.w*b.h||!data.some(c=>c!==255)||!data.every(c=>c<a.palette.length||(i>0||b.transparent===true&&b.layers.length===1&&!b.parts)&&c===255))throw Error('存在空层、未声明的空格或未知色号')
   })
+  if(b.physicalPalettes!==undefined){
+   const schemes=b.physicalPalettes
+   if(b.layers.length!==1||b.parts||!Array.isArray(schemes)||!pos(schemes.length,1,12)||
+    !schemes.every(p=>p&&name(p.id,24)&&/^[a-z0-9][a-z0-9-]*$/.test(p.id)&&name(p.brand,40)&&
+     Array.isArray(p.colors)&&p.colors.length===a.palette.length&&
+     p.colors.every(c=>Array.isArray(c)&&name(c[0],3)&&name(c[1],16)&&/^[a-f0-9]{6}$/i.test(c[2]))&&
+     new Set(p.colors.map(c=>c[0])).size===p.colors.length)||
+    new Set(schemes.map(p=>p.id)).size!==schemes.length)throw Error('实体色卡有误')
+  }
   if(b.parts!==undefined){
    const {lessons,cells}=b.parts||{}
    if(b.layers.length!==1||!Array.isArray(lessons)||!pos(lessons.length,2,32)||typeof cells!=='string')throw Error('分层说明有误')

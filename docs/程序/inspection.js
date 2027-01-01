@@ -95,7 +95,7 @@ function drawSampler(g,i){
  const {x,y,width,height,step}=samplerBounds(i)
  op.below=y>T+(Math.floor(i/w)+.5)*scale
  const mid=7+2*step,tx=width-41
- const c=d[i],empty=c===255,available=!empty&&counts[st][c]>0
+ const c=d[i],empty=c===255,physical=currentPhysical(),available=!empty&&(physical||counts[st][c]>0)
  const owner=reservedOwner(i)
  g.save()
  g.translate(x,y)
@@ -108,10 +108,10 @@ function drawSampler(g,i){
  for(let v=-2;v<=2;v++)for(let u=-2;u<=2;u++){
   const col=i%w+u,row=Math.floor(i/w)+v
   const k=row*w+col,a=col<0||col>=w||row<0||row>=h?255:d[k]
-  if(mode===2&&a!==255&&chartChecked(k)){
+  if(mode===2&&a!==255&&!physical&&chartChecked(k)){
    paintTile(g,tile.checked+a,mid+u*step,mid+v*step,step-1,false)
   }else{
-   g.fillStyle=a===255?'#e5eae5':css[a]
+   g.fillStyle=a===255?'#e5eae5':physical?physicalStyle.css[a]:css[a]
    g.fillRect(mid+u*step,mid+v*step,step-1,step-1)
   }
  }
@@ -119,9 +119,9 @@ function drawSampler(g,i){
  g.strokeStyle='#123f42';g.lineWidth=2;g.strokeRect(mid-1,mid-1,step+1,step+1)
  g.textAlign='center';g.textBaseline='middle'
  g.fillStyle='#153d3e';g.font='bold 16px Consolas,monospace'
- g.fillText(empty?'—':chartCode(c),tx,step+6,66)
+ g.fillText(empty?'—':physical?physical.colors[c][0]:chartCode(c),tx,step+6,66)
  g.font='12px "Microsoft YaHei UI",sans-serif';g.fillStyle='#465e5d'
- g.fillText(empty?(owner?'后层留白':'本层空格'):available?'余 '+fmt(counts[st][c])+' 颗':'本色已完成',tx,height/2,68)
+ g.fillText(empty?(owner?'后层留白':'本层空格'):available?(physical?fmt(nums[st][c]):'余 '+fmt(counts[st][c]))+' 颗':'本色已完成',tx,height/2,68)
  g.fillStyle=available?'#08665b':'#59706d';g.font='bold 12px "Microsoft YaHei UI",sans-serif'
  g.fillText(available?'松开取色':owner?'后层补齐':'滑动选色',tx,height-step-5)
  g.restore()
@@ -496,7 +496,7 @@ function drawCloseup(preview){
   }else if(mode===2){
    // The detail window is still a chart. A completed cell keeps its
    // colour code and round marker even when the artwork uses pixels.
-   g.font='bold '+(chartCode(c).length>2?19:23)+'px Consolas,monospace'
+   g.font='bold '+((currentPhysical()?physicalScheme.colors[c][0]:chartCode(c)).length>2?19:23)+'px Consolas,monospace'
    paintTile(g,tileAt(i,false),u,v,size,true)
   }else if(m[i]||wrong.has(i)){
    g.drawImage(beads[placedColor(i)],u,v,size,size)
@@ -508,8 +508,8 @@ function drawCloseup(preview){
    g.font='bold '+(chartCode(c).length>2?19:23)+'px Consolas,monospace'
    g.fillText(chartCode(c),u+22,v+23,39)
   }
-  if(mode===2&&counts[st][sel])chartBorder(g,u,v,size,size,chartEdges(i))
-  if(wrong.has(i))markMistake(g,u+2,v+2,size-4)
+  if(chartOutline())chartBorder(g,u,v,size,size,chartEdges(i))
+  if(!currentPhysical()&&wrong.has(i))markMistake(g,u+2,v+2,size-4)
  }
  const target=preview||mode===3&&tool<=2&&focus
  if(target){
@@ -528,6 +528,13 @@ function drawCloseup(preview){
  const shown=mode===3&&wrong.has(center)?wrong.get(center):c
  const span=(hover<0||preview)&&target&&target[0]!==target[1]
  $('where').textContent=span?runPosition(target,false,' · '):(row+1)+' 行 · '+(column+1)+' 列'
+ if(currentPhysical()){
+  $('cellCode').textContent=empty?'':physicalScheme.colors[shown][0]
+  $('cellCode').style.cssText=empty?'':'background:'+physicalStyle.css[shown]+';color:'+physicalStyle.ink[shown]
+  $('cellName').textContent=empty?'透明留白':physicalScheme.colors[shown][1]
+  $('cellState').textContent=chartState(center);$('pickHint').textContent=empty?'无需拼豆':'取色可突出该色'
+  return
+ }
  $('cellCode').textContent=empty?'':chartCode(shown)
  $('cellCode').style.cssText=empty?'':'background:'+css[shown]+';color:'+ink[shown]
  $('cellName').textContent=empty?(owner?'留白':'本层空格'):P[shown][1]

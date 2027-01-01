@@ -425,6 +425,7 @@ function sampleColor(i){
  if(freeParts()&&partOwner[i]!==st)stage(partOwner[i])
  if(o[i]!==st){boardNote(reservedOwner(i)?'这里'+reservedHint(i)+'，后面再拼':'这里没有本层的格子');return}
  const c=d[i]
+ if(currentPhysical())return focusPhysical(c)
  if(!counts[st][c]){boardNote(chartCode(c)+' 已完成');return}
  chooseColor(c,i)
  boardNote('已选 '+chartCode(c)+' '+P[c][1]+' · 余 '+fmt(counts[st][c])+' 颗')
@@ -548,6 +549,15 @@ window.onkeydown=e=>{
  if(!ready||op||touches.size||e.isComposing||document.querySelector('dialog[open]')||
     e.target.matches('select,input,textarea,[contenteditable]')||e.altKey)return
  const k=e.key.toLowerCase()
+ if(currentPhysical()){
+  if(e.ctrlKey||e.metaKey)return
+  if(k==='0')toggleOverview()
+  else if(k==='-'||k==='+'||k==='=')$(k==='-'?'minus':'plus').click()
+  else if(k==='i'&&hover>=0)sampleColor(hover)
+  else if(k==='escape')focusPhysical(-1)
+  else return
+  e.preventDefault();return
+ }
  if(e.ctrlKey||e.metaKey){
   if(k==='z'||k==='y'){e.preventDefault();$(k==='y'||e.shiftKey?'redo':'undo').click()}
   return

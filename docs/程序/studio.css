@@ -791,3 +791,18 @@ body:not(.connected) main,body:not(.connected) header{visibility:hidden}body:not
 @media(max-width:815px){
  body.concise #foot{display:block;grid-column:1/-1;padding:4px 10px;border-top:1px solid var(--edge);font-size:11px;line-height:1.45;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 }
+
+/* The physical chart is a read-only blueprint in the same workbench. */
+#physicalControls{padding:7px 10px;gap:6px;border-bottom:1px solid var(--edge)}
+#physicalControls[hidden],#physicalFull[hidden]{display:none}
+#physicalPalette{min-width:0;flex:1}
+.physical-view #left>.summary,.physical-view #left>.heading,.physical-view #layers,.physical-view #foot,
+.physical-view #kit,.physical-view #fills,.physical-view .startRow,.physical-view #pendingOnly,
+.physical-view #findMistake,.physical-view #roundInfo,.physical-view .next,.physical-view #history,.physical-view #styles{display:none!important}
+@media(max-width:815px){
+ #physicalControls{grid-column:1/-1;padding:4px 8px}
+ .physical-view #left{padding:0}
+ .physical-view #right>.heading{display:none}
+ .physical-view #colors{grid-column:1/-1}
+ .physical-view .guide{padding:4px 8px}
+}

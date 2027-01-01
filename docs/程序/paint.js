@@ -1,7 +1,7 @@
 function draw(){if(!raf)raf=requestAnimationFrame(paint)}
 // The navigator needs solid colour cells. Sampling bead holes from the large
 // export canvas at thumbnail scale creates dark stripes on the fine board.
-let mapGrid=null,mapImage=null,mapRect
+let mapGrid=null,mapImage=null,mapRect,mapPalette=null
 function sizeMap(){
  const mini=$('map'),s=Math.min(58/w,90/h),dpi=192/58
  // A panoramic chart can be just two CSS pixels high. Keep the picture
@@ -16,10 +16,11 @@ function drawMap(inset){
  const mini=$('map')
  mini.hidden=z<=1||mode<2
  if(mini.hidden||!mini.clientWidth)return
- if(mapGrid!==finalGrid){
-  mapGrid=finalGrid
+ const tones=currentPhysical()?physicalStyle.paletteRGB:paletteRGB
+ if(mapGrid!==finalGrid||mapPalette!==tones){
+  mapGrid=finalGrid;mapPalette=tones
   mapImage=make(w,h)
-  paintGrid(mapImage,[finalGrid])
+  paintGrid(mapImage,[finalGrid],tones)
  }
  const {left,top,width:mw,height:mh}=mapRect
  const g=mini.getContext('2d'),sx=mw/w,sy=mh/h
@@ -183,8 +184,9 @@ function paint(){
  if(S<16)paintOverview(g,guiding)
  else paintDetail(g,guiding,x1,y1,x2,y2)
  if(mode>=2&&S>=5&&(mode===2||guide&&steps[st]!==filled[st])){
- g.beginPath();for(let x=x1;x<=x2;x++)if(!(x%8)){g.moveTo(L+x*S,T);g.lineTo(L+x*S,T+h*S)}
- for(let y=y1;y<=y2;y++)if(!(y%8)){g.moveTo(L,T+y*S);g.lineTo(L+w*S,T+y*S)}
+ const interval=currentPhysical()?5:8
+ g.beginPath();for(let x=x1;x<=x2;x++)if(!(x%interval)){g.moveTo(L+x*S,T);g.lineTo(L+x*S,T+h*S)}
+ for(let y=y1;y<=y2;y++)if(!(y%interval)){g.moveTo(L,T+y*S);g.lineTo(L+w*S,T+y*S)}
  g.strokeStyle='#24464544';g.lineWidth=1;g.stroke()
  }
  paintedRegion=activeRegion()
@@ -204,17 +206,25 @@ function paint(){
    g.fillRect(u,v,runCols(focus)*S,runRows(focus)*S)
   }
  }
- if(mode===2||mode===3&&guide){
+ if(!currentPhysical()&&(mode===2||mode===3&&guide)){
   for(const i of wrong.keys()){
    const x=i%w,y=Math.floor(i/w)
    if(x>=x1&&x<x2&&y>=y1&&y<y2)markMistake(g,L+x*S,T+y*S,S)
   }
  }
+ // At fit scale a physical chart still needs coarse coordinate references.
+ // The normal zoomed ruler remains the same as the digital blueprint.
+ if(currentPhysical()&&!a&&S>=5){
+  g.fillStyle='#355f5e';g.font='10px Consolas,monospace'
+  const mark=n=>n===0||(n+1)%5===0
+  if(T>=12)for(let x=x1;x<x2;x++)if(mark(x))g.fillText(x+1,L+(x+.5)*S,T-7)
+  if(L>=12)for(let y=y1;y<y2;y++)if(mark(y))g.fillText(y+1,L-9,T+(y+.5)*S)
+ }
  if(a){
  let left=Math.max(0,L-a),top=Math.max(0,T-a)
  g.fillStyle='#f2f4effa';g.fillRect(left,top,a,h*S+a);g.fillRect(left,top,w*S+a,a)
  g.fillStyle='#355f5e';g.font='11px Consolas,monospace'
- for(let x=x1;x<x2;x++)if(L+(x+.5)*S>=left+a&&(!(x%4)||S>=24))g.fillText(x+1,L+(x+.5)*S,top+a/2)
+ for(let x=x1;x<x2;x++)if(L+(x+.5)*S>=left+a&&((currentPhysical()?x===0||(x+1)%5===0:!(x%4))||S>=24))g.fillText(x+1,L+(x+.5)*S,top+a/2)
  for(let y=y1;y<y2;y++)if(T+(y+.5)*S>=top+a)g.fillText(y+1,left+a/2,T+(y+.5)*S)
  }
 }

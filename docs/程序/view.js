@@ -129,6 +129,7 @@ function toggleOverview(){
 }
 function setMode(next){
  if(next===mode)return
+ if(next!==2)resetPhysical()
  if(next!==3)setExpanded(false)
  if(mode>=2&&next<2){
   drawingView={camera:camera(),detail:detailView}
