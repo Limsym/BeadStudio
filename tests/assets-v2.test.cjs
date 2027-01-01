@@ -61,3 +61,15 @@ test('large shelf publishes content-addressed thumbnails and detects missing or 
   assert.throws(()=>verifyShelf(text,expected,()=>Buffer.from('corrupt')))
   assert.throws(()=>verifyShelf(text,expected,()=>{throw Error('missing')}),/missing/)
 })
+
+test('gallery thumbnails retain native chart detail and cap oversized previews',()=>{
+  const palette = [['A','red','ff0000'],['B','green','00ff00']]
+  for (const [w,h,expectedW,expectedH] of [[16,16,16,16],[96,120,96,120],[220,160,220,160],[512,256,256,128]]) {
+    const cells = Buffer.from(Array.from({length:w*h},(_,i)=>i%2))
+    const board = {w,h,layers:[cells.toString('base64')]}
+    const item = card({palette},board,{w,h,cells})
+    const png = Buffer.from(item.thumb.split(',')[1],'base64')
+    assert.equal(png.readUInt32BE(16),expectedW)
+    assert.equal(png.readUInt32BE(20),expectedH)
+  }
+})

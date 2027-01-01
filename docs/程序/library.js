@@ -544,6 +544,8 @@ function appendTile({id,a,study,requested,dataset,relatives=[]}){
  else if(study)cover=chartThumbnail(a,a.boards.reduce((a,b)=>a.w*a.h>b.w*b.h?a:b),true)
  else{
   cover=new Image();cover.alt='';cover.loading='lazy';cover.decoding='async'
+  // Chart thumbnails use their native pixels; leave imported originals smooth.
+  if(!a.reference||(typeof deferredArt!=='undefined'&&deferredArt.has(a)))cover.className='pixelPreview'
   cover.src=a.reference||a.boards[a.defaultSize].thumb
  }
  if(id===mintID){

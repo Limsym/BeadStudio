@@ -16,6 +16,7 @@ const encode = value => JSON.stringify(value)
 const pngPrefix = 'data:image/png;base64,'
 const start = 'const gardenShelf='
 const maxInlineBytes = 128*1024
+const maxThumbEdge = 256
 const digest = data => createHash('sha256').update(data).digest('hex').slice(0,12)
 const script = shelf => start+encode(shelf)+';\n'
 
@@ -78,12 +79,12 @@ function indexedThumbnail({w,h,cells}, palette,scale) {
   ])
 }
 function thumbnail(view,palette) {
-  return pngPrefix+indexedThumbnail(view,palette,Math.min(40/view.w,40/view.h,1)).toString('base64')
+  return pngPrefix+indexedThumbnail(view,palette,Math.min(maxThumbEdge/view.w,maxThumbEdge/view.h,1)).toString('base64')
 }
 
 // Different zlib builds can encode the same pixels differently. Validate the
 // chunk CRCs and compare decoded scanlines, dimensions and palette instead.
-function imageData(url,maxOutputLength=1640) {
+function imageData(url,maxOutputLength=maxThumbEdge*(maxThumbEdge+1)) {
   assert(Buffer.isBuffer(url)||url.startsWith(pngPrefix))
   const b = Buffer.isBuffer(url)?url:Buffer.from(url.slice(pngPrefix.length),'base64')
   assert.equal(b.subarray(0,8).toString('hex'),'89504e470d0a1a0a')
