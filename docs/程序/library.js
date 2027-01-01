@@ -332,7 +332,8 @@ function studyButton(button,art,study,dialog){
  button.classList.toggle('current',current)
  button.classList.toggle('resume',u.started&&u.state!=='已完成')
  button.classList.toggle('review',u.state==='已完成')
- button.title=action+art.title+' · '+label+(current?' · 当前':'')
+ const parent=catalog.get(familyRoot(identity(art)))
+ button.title=action+(parent&&identity(parent)!==identity(art)?parent.title:art.title)+' · '+label+(current?' · 当前':'')
  button.setAttribute('aria-label',button.title)
  const box=document.createElement('span');box.className='sizeText'
  if(dialog===$('updates')){

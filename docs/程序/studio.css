@@ -797,7 +797,12 @@ body:not(.connected) main,body:not(.connected) header{visibility:hidden}body:not
 #physicalControls[hidden],#physicalFull[hidden],#physicalEdit[hidden]{display:none}
 #physicalPalette{min-width:0;flex:1}
 #physicalControls{flex-wrap:wrap}
-#physicalEditor{width:min(660px,94vw);max-width:94vw;max-height:90dvh;overflow:auto}
+#physicalControls:has(#physicalEdit:not([hidden])){display:grid;grid-template-columns:1fr 1fr}
+#physicalControls:has(#physicalEdit:not([hidden])) #physicalPalette{grid-column:1/-1;width:100%}
+#physicalEditor{width:min(660px,94vw);max-width:94vw;max-height:90dvh;overflow:hidden}
+#physicalEditor[open]{display:flex;flex-direction:column}
+#physicalEditorBody{overflow:auto;flex:1;min-height:0;padding:0 3px}
+#physicalEditor>.line{flex:none}
 #physicalEditor h2{margin:0;font-size:18px}
 #physicalEditor .materialNote{font-size:12px;margin:6px 0 9px}
 .materialPreviews{display:grid;grid-template-columns:1fr 1fr;gap:12px}
@@ -814,7 +819,7 @@ body:not(.connected) main,body:not(.connected) header{visibility:hidden}body:not
 .materialSelect{justify-content:flex-start;gap:6px}
 .materialSelect select{min-width:0;flex:1}
 #physicalEditorError{color:#9b3434;font-size:12px;margin:4px 0}
-.materialActions{margin-top:14px;flex-wrap:wrap;justify-content:flex-end;gap:6px}
+.materialActions{margin-top:10px;padding-top:9px;border-top:1px solid var(--edge);flex-wrap:wrap;justify-content:flex-end;gap:6px}
 @media(max-width:480px){#physicalEditor{padding:14px;max-height:94dvh}.materialOrigin,.materialChoice{padding:4px 6px}.materialActions button{flex:auto}}
 .physical-view #left>.summary,.physical-view #left>.heading,.physical-view #layers,.physical-view #foot,
 .physical-view #kit,.physical-view #fills,.physical-view .startRow,.physical-view #pendingOnly,

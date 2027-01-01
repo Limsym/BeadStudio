@@ -1,6 +1,6 @@
 <!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>像素花园 · Pixel Garden</title><meta name="description" content="一颗一颗，拼出你的画。拼豆与方块像素随时切换，支持本地图片制版、自动保存和蓝图导出。">
 <link rel="icon" href="pixel-garden.png">
-<link rel="stylesheet" href="程序/studio.css?v=44">
+<link rel="stylesheet" href="程序/studio.css?v=45">
 <link rel="stylesheet" href="程序/completion.css?v=3">
 <link rel="stylesheet" href="程序/focus.css?v=10">
 <link rel="stylesheet" href="程序/guide.css?v=10">
@@ -77,6 +77,7 @@
 <div class="line next"><button id="prev">‹ 上一层</button><button id="next">下一层 ›</button></div></aside></main>
 <dialog id="physicalEditor" aria-labelledby="physicalEditorTitle">
  <div class="line"><h2 id="physicalEditorTitle">调整实体配色</h2><button id="closePhysicalEditor" aria-label="关闭且不保存">✕</button></div>
+ <div id="physicalEditorBody">
  <p class="materialNote">MARD 221 · 第三方屏幕参考色，以实物为准。<a href="https://github.com/HansBug/pindou-color-data/tree/main/mard-221-github" target="_blank" rel="noopener noreferrer">色卡来源</a></p>
  <div class="materialPreviews"><figure><canvas id="physicalOriginal" aria-label="原作"></canvas><figcaption>原作</figcaption></figure><figure><canvas id="physicalCandidate" aria-label="实体配色候选"></canvas><figcaption>实体配色</figcaption></figure></div>
  <p id="physicalEditorSummary"></p>
@@ -87,6 +88,7 @@
  <div id="physicalCandidates" role="group" aria-label="推荐替换色"></div>
  <label class="line materialSelect"><span id="physicalReplacementChip" class="materialChip"></span>手动指定<select id="physicalReplacement" aria-label="手动指定厂商色号"></select></label>
  <p id="physicalEditorError" role="alert"></p>
+ </div>
  <div class="line materialActions"><button id="physicalReset">恢复自动推荐</button><button id="physicalCancel">取消</button><button id="physicalSave" class="primary">保存配色</button></div>
 </dialog>
 <dialog id="updates" aria-labelledby="updatesTitle">
@@ -1391,7 +1393,7 @@
 <script src="程序/completion.js?v=7"></script>
 <script src="程序/features.js?v=6"></script>
 <script src="程序/physical-editor.js?v=1"></script>
-<script src="程序/library.js?v=40"></script>
+<script src="程序/library.js?v=41"></script>
 <script src="程序/web.js?v=19"></script>
 <script src="程序/backups.js?v=23"></script>
 <script src="程序/session.js?v=12"></script>
