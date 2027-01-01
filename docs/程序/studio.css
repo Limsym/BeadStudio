@@ -364,7 +364,13 @@ label.importLine:hover{background:var(--soft)}
 body:not(.connected) main,body:not(.connected) header{visibility:hidden}body:not(.connected){background:radial-gradient(#cadbd5 1px,transparent 1px) 0 0/16px 16px,#e9f1eb}
 #linker::backdrop{background:#224c4608}#linker{width:min(434px,93vw);box-shadow:0 20px 80px #203b3930;padding:25px 30px}#landscape{width:calc(100% + 60px);display:block;margin:-25px -30px 21px}
 #shelf{width:min(1160px,96vw);max-width:none;max-height:94dvh;padding:24px 26px}#galleryHint{font-size:14px;line-height:1.55}#library{background:#e0f1eb;color:#136960;font-weight:bold}#currentWork{max-width:26vw;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
-#catalog{display:grid;grid-template-columns:repeat(auto-fill,minmax(218px,1fr));gap:16px;max-height:min(67dvh,760px);overflow:auto;padding:3px;scrollbar-gutter:stable}.artCard{position:relative;display:flex;flex-direction:column;gap:5px;padding:6px 6px 12px;text-align:left;overflow:hidden;border:1px solid #dce4de;border-radius:12px;cursor:pointer}
+/* In the gallery, let the card list shrink when search, filters or warnings wrap.
+   Keep header and actions outside the inner scroller; maker mode is unaffected. */
+#shelf[open]:has(#gallery:not([hidden])){display:flex;flex-direction:column}
+#shelf[open]:has(#gallery:not([hidden]))>.line{flex:none}
+#gallery:not([hidden]){display:flex;flex-direction:column;min-height:0}
+#gallery>:not(#catalog){flex-shrink:0}
+#catalog{display:grid;grid-template-columns:repeat(auto-fill,minmax(218px,1fr));gap:16px;max-height:min(67dvh,760px);min-height:0;overflow:auto;overscroll-behavior:contain;padding:3px;scrollbar-gutter:stable}.artCard{position:relative;display:flex;flex-direction:column;gap:5px;padding:6px 6px 12px;text-align:left;overflow:hidden;border:1px solid #dce4de;border-radius:12px;cursor:pointer}
 .artCard:hover{border-color:#b7d4ca}
 .artTags{display:flex;flex-wrap:wrap;gap:4px;padding:0 4px}
 .artTags .artTag{font-size:10px;line-height:1.4;padding:2px 7px;border:1px solid #d7e0da;border-radius:10px;background:#eff3f0;color:#50635c}
