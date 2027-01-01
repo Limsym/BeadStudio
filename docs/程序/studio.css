@@ -370,7 +370,7 @@ body:not(.connected) main,body:not(.connected) header{visibility:hidden}body:not
 #shelf[open]:has(#gallery:not([hidden]))>.line{flex:none}
 #gallery:not([hidden]){display:flex;flex-direction:column;min-height:0}
 #gallery>:not(#catalog){flex-shrink:0}
-#catalog{display:grid;grid-template-columns:repeat(auto-fill,minmax(218px,1fr));gap:16px;max-height:min(67dvh,760px);min-height:0;overflow:auto;overscroll-behavior:contain;padding:3px;scrollbar-gutter:stable}.artCard{position:relative;display:flex;flex-direction:column;gap:5px;padding:6px 6px 12px;text-align:left;overflow:hidden;border:1px solid #dce4de;border-radius:12px;cursor:pointer}
+#catalog{display:grid;grid-auto-rows:max-content;align-content:start;grid-template-columns:repeat(auto-fill,minmax(218px,1fr));gap:16px;max-height:min(67dvh,760px);min-height:0;overflow:auto;overscroll-behavior:contain;padding:3px;scrollbar-gutter:stable}.artCard{position:relative;display:flex;flex-direction:column;gap:5px;padding:6px 6px 12px;text-align:left;overflow:hidden;border:1px solid #dce4de;border-radius:12px;cursor:pointer}
 .artCard:hover{border-color:#b7d4ca}
 .artTags{display:flex;flex-wrap:wrap;gap:4px;padding:0 4px}
 .artTags .artTag{font-size:10px;line-height:1.4;padding:2px 7px;border:1px solid #d7e0da;border-radius:10px;background:#eff3f0;color:#50635c}
