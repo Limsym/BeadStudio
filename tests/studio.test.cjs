@@ -46,7 +46,7 @@ function studio(index=1,offline=false,view='whole'){
  const context=vm.createContext(vm.constants.DONT_CONTEXTIFY)
  Object.assign(context,{
   crypto:require('node:crypto').webcrypto,
-  art:{...structuredClone(art),reference:'data:image/png;base64,AA=='},index,atob,btoa,Image:class {},Option:class {},devicePixelRatio:1,location:{protocol:offline?'file:':'https:'},
+  art:{...structuredClone(art),reference:'data:image/png;base64,AA=='},index,atob,btoa,Image:class {},Option:class {constructor(text,value){this.textContent=text;this.value=value}},devicePixelRatio:1,location:{protocol:offline?'file:':'https:'},
   document:{body:element(),addEventListener:(name,fn)=>{(docEvents[name]??=[]).push(fn)},querySelector:()=>null,createElement:element,getElementById(id){
    if(!nodes.has(id)){
     const node=element()
@@ -8055,6 +8055,9 @@ test('physical blueprint link opens the existing artwork with a chosen material 
  assert.ok(run('ready&&workID==="garden-green-door@1"&&key==="43x43"&&currentPhysical().brand==="MARD 221"&&physicalFocus===5'))
  assert.equal(requests.length,1)
  assert.ok(run('nums[st][physicalFocus]===186&&placedCount()===0'))
+ assert.ok(run(`$('physicalPalette').value==='mard221'&&$('physicalPalette').children.filter(o=>!o.hidden).map(o=>o.value).join(',')===',auto:mard221'&&$('physicalPalette').children.find(o=>o.value==='mard221').disabled`))
+ run('ui=updateWorkbench;choosePhysical(automaticPhysicalOption);paint()')
+ assert.ok(run(`$('physicalPalette').children.map(o=>o.value).join(',')===',auto:mard221'&&$('physicalPalette').value===automaticPhysicalOption`))
 })
 
 test('MARD reference palette has 221 unique codes and Oklab candidates include exact RGB matches',()=>{

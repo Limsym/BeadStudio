@@ -297,7 +297,7 @@ let recipe=null,stepNumbers=null
 function chartCode(c){return stepNumbers?.[c]??P[c][0]}
 // Physical colours are a display mapping only. Keep the original colour
 // indices, digital palette, route and save data untouched.
-let physicalScheme=null,physicalFocus=-1,physicalStyle=null,physicalRendered=null,physicalOptionsBoard=null,physicalStats=null
+let physicalScheme=null,physicalFocus=-1,physicalStyle=null,physicalRendered=null,physicalOptionsBoard=null,physicalOptionsLegacy=null,physicalStats=null
 function currentPhysical(){return mode===2?physicalScheme:null}
 function physicalOptions(){return ART?.boards.find(b=>sizeID(b)===key)?.physicalPalettes||[]}
 const automaticPhysicalOption='auto:mard221'
@@ -335,10 +335,14 @@ function focusPhysical(c){
 function updatePhysicalControls(){
  const board=ART.boards.find(b=>sizeID(b)===key),options=physicalOptions(),active=currentPhysical()
  const select=$('physicalPalette')
- if(physicalOptionsBoard!==board){
+ const legacy=active&&!active.generated?active.id:null
+ if(physicalOptionsBoard!==board||physicalOptionsLegacy!==legacy){
   physicalOptionsBoard=board
-  select.replaceChildren(new Option('原作色卡',''),...options.map(p=>new Option('线下 · '+p.brand,p.id)),
-   new Option('线下 · MARD 221 自动配色',automaticPhysicalOption))
+  physicalOptionsLegacy=legacy
+  select.replaceChildren(new Option('原作色卡',''),new Option('线下 · MARD 221 自动配色',automaticPhysicalOption))
+  // Existing explicit links still render their exact historical mapping,
+  // but the old preset is no longer offered as a selectable palette.
+  if(legacy){const option=new Option('旧链接配色 · '+active.brand,legacy);option.hidden=option.disabled=true;select.append(option)}
  }
  $('physicalControls').hidden=mode!==2&&!options.length
  select.value=active?.generated?automaticPhysicalOption:active?.id||''
