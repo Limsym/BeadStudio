@@ -2,7 +2,7 @@
 
 **打开像素花园**　[GitHub Pages](https://limsym.github.io/BeadStudio/)　·　[Netlify](https://ipixelgarden.netlify.app/)　·　[魔搭](https://www.modelscope.cn/studios/limsym/ipixelgarden?mode=full)　（各站进度独立保存）
 
-**[玩蚂蚁搬豆](https://limsym.github.io/BeadStudio/ants/)**　·　[更新日志](https://limsym.github.io/BeadStudio/#updates)　·　[分层作品包](docs/作品)　·　[插画原稿](artwork)　·　[设计指导](作品设计/设计指导.md)　·　[品牌沿革](品牌/历史/拼豆工坊/README.md)　·　[v0.2 体验路线图](ROADMAP.md)
+**[玩蚂蚁搬豆](https://limsym.github.io/BeadStudio/ants/)**　·　[更新日志](https://limsym.github.io/BeadStudio/#updates)　·　[分层作品包](docs/作品)　·　[插画原稿](artwork)　·　[设计指导](作品设计/设计指导.md)　·　[作品库设计与验收](GALLERY.md)　·　[品牌沿革](品牌/历史/拼豆工坊/README.md)　·　[v0.2 体验路线图](ROADMAP.md)
 
 **[袋底洞 · 绿门](docs/green-door/)**　在[像素花园](https://limsym.github.io/BeadStudio/)作品库搜索「绿门」即可在《夏尔 · 袋底洞的早晨》下选取 43 × 43 取景版本在线拼，也可在同一作品中切换[实体色卡蓝图](https://limsym.github.io/BeadStudio/?work=garden-green-door%401%2F43x43&palette=mard221)。　43 × 43 格，12 色，1,272 颗。空白处不拼。[打开高清图纸](docs/green-door/GreenDoor_V21_BeadChart.png) · [透明原图](docs/green-door/GreenDoor_V21_43x43.png)
 
