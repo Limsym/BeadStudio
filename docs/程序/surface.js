@@ -3,6 +3,7 @@
 const tile=BeadCore.tile
 function chartChecked(i){return m[i]&&filled[st]<steps[st]}
 function tileAt(i,guiding){
+ if(finalGrid[i]===255)return tile.paper
  if(mode===1)return tile.placed+finalGrid[i]
  const c=d[i]
  if(c===255&&freeParts()){

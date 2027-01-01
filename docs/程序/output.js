@@ -1,6 +1,6 @@
 function chart(s,compact=false){
  const grid=s?layers[s]:finalGrid,amounts=s?nums[s]:P.map(()=>0)
- if(!s)for(const c of grid)amounts[c]++
+ if(!s)for(const c of grid)if(c!==255)amounts[c]++
  const list=stepNumbers?order():P.map((_,i)=>i).filter(i=>amounts[i])
  const cell=26,margin=64,top=222,width=Math.max(1200,w*cell+2*margin)
  const left=(width-w*cell)/2,bottom=top+h*cell
@@ -23,7 +23,7 @@ function chart(s,compact=false){
  label(margin,57,base+'      ·      '+(stepNumbers?'拼制步骤图':s?pad(s)+'   '+lessons[s][0]:'整幅色号图'),42,'#234144',width-2*margin-236)
  BeadCore.gardenMark(g,width-margin-191,33,4)
  label(width-margin-129,59,'像素花园',30,'#106b61',129)
- const stats=boardLabel()+'     /     '+fmt(s?steps[s]:grid.length)+' 颗     /     '+list.length+' 色'
+ const stats=boardLabel()+'     /     '+fmt(s?steps[s]:amounts.reduce((a,b)=>a+b,0))+' 颗     /     '+list.length+' 色'
  const start=stepNumbers&&recipe[0].starts[0]
  const tip=stepNumbers?'按步骤号拼，从第 '+(Math.floor(start/w)+1)+' 行第 '+(start%w+1)+' 列开始。':
   s?'只拼带色号的格子，淡色显示前序图层。':'从左上角第 1 行、第 1 列开始。'
@@ -68,7 +68,7 @@ let exportSprites
 function result(placed,through=N,s=16){
  const canvas=make(w*s,h*s),g=canvas.getContext('2d')
  const grid=placed?finalGrid.map((_,i)=>topAt(i,through,true)):finalGrid
- g.fillStyle='#f7f4ea';g.fillRect(0,0,canvas.width,canvas.height)
+ if(!finalGrid.includes(255)){g.fillStyle='#f7f4ea';g.fillRect(0,0,canvas.width,canvas.height)}
  if(pixel){
   const small=make(w,h)
   paintGrid(small,[grid])
@@ -76,7 +76,7 @@ function result(placed,through=N,s=16){
   g.drawImage(small,0,0,canvas.width,canvas.height)
  }else{
   if(exportSprites?.beads!==beads||exportSprites.size!==s)exportSprites=beadStamps(s)
-  drawGaps(g,grid,0,0,s)
+  if(!finalGrid.includes(255))drawGaps(g,grid,0,0,s)
   grid.forEach((c,i)=>{
    if(c!==255)g.drawImage(exportSprites.get(c),i%w*s,Math.floor(i/w)*s)
   })

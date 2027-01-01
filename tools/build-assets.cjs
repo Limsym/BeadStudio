@@ -69,10 +69,11 @@ function indexedThumbnail({w,h,cells}, palette,scale) {
     if (!used.has(color)) used.set(color,used.size)
     rows[y*(width+1)+1+x] = used.get(color)
   }
-  const colors = Buffer.from([...used.keys()].map(i=>palette[i][2]).join(''),'hex')
+  const colors = Buffer.from([...used.keys()].map(i=>i===255?'000000':palette[i][2]).join(''),'hex')
   const header = Buffer.concat([uint(width),uint(height),Buffer.from([8,3,0,0,0])])
   return Buffer.concat([
     Buffer.from('89504e470d0a1a0a','hex'), chunk('IHDR',header), chunk('PLTE',colors),
+    ...(used.has(255)?[chunk('tRNS',Buffer.from([...used.keys()].map(i=>i===255?0:255)))]:[]),
     chunk('IDAT',deflateSync(rows,{level:9})), chunk('IEND',Buffer.alloc(0))
   ])
 }
@@ -112,7 +113,8 @@ function card(art, board, view) {
   return {
     w,h,name,variant,total,colors:all.size,
     ...(board.parts?{partCount:board.parts.lessons.length}:{}),
-    visible:{total:w*h,colors:new Set(view.cells).size},
+    ...(board.transparent?{transparent:true}:{}),
+    visible:board.transparent?{total,colors:all.size}:{total:w*h,colors:new Set(view.cells).size},
     thumb:thumbnail(view,art.palette)
   }
 }
@@ -215,6 +217,12 @@ function buildShelf(check=false) {
     }
     const boards = art.boards.map(board=>{
       assert.equal(board.layers.length,art.lessons.length,key)
+      if(board.transparent===true){
+        assert(board.layers.length===1&&!board.parts,key)
+        const cells=Buffer.from(board.layers[0],'base64')
+        assert(cells.length===board.w*board.h&&cells.some(i=>i!==255)&&cells.every(i=>i===255||i<art.palette.length),key)
+        return card(art,board,{w:board.w,h:board.h,cells})
+      }
       const view = flatten(art,board)
       if (check) verifyGame(art,board,view,levels)
       return card(art,board,view)

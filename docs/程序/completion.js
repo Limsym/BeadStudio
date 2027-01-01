@@ -35,6 +35,7 @@ const completionLines=new Map([
  ['lotr-23-frodo/16x16','一圈金光终于合拢。小小一枚戒指，装下了一整段远征。'],
  ['lotr-24-grey-havens','你为白帆铺好了最后一段霞光。一路顺风。'],
  ['lighthouse-after-rain','雨停了。你点亮的那盏灯，在海面上铺出一条回家的路。'],
+ ['garden-green-door','花藤绕过石拱，阳光落在铜把手上。你拼好了袋底洞的绿门。'],
  ['orange-cat-nap','嘘，团子睡着了。你把小爪子和毛茸茸的尾巴都安顿好了。'],
  ['deepseek-abyssal-light','你在深蓝里点亮了一圈微光，小鲸鱼游进了光里。'],
  ['deepseek-abyssal-light/32x32','从鲸首到尾鳍，你拼出了一头正要跃起的小蓝鲸。'],

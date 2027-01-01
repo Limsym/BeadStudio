@@ -26,7 +26,12 @@ function studio(index=1,offline=false,view='whole'){
   const context={fillRect:noop,strokeRect:noop,clearRect:noop,setTransform:noop,drawImage:noop,fillText:noop,
    save:noop,restore:noop,beginPath:noop,closePath:noop,rect:noop,roundRect:noop,arc:noop,clip:noop,moveTo:noop,lineTo:noop,stroke:noop,setLineDash:noop,
    translate:noop,scale:noop,fill:noop,createLinearGradient:()=>({addColorStop:noop}),
-   createImageData:pixels,getImageData:(x,y,w,h)=>pixels(w,h),putImageData:noop}
+   createImageData:pixels,getImageData:(x,y,w,h)=>{
+    // Model an opaque black source photo. createImageData still starts clear.
+    const image=pixels(w,h)
+    for(let i=3;i<image.data.length;i+=4)image.data[i]=255
+    return image
+   },putImageData:noop}
   return {children:[],lastChild:{},dataset:{},style:{setProperty:noop},classList:{toggle:noop,add:noop,remove:noop},addEventListener:noop,setPointerCapture:noop,
    append(...nodes){this.children.push(...nodes);this.lastChild=nodes.at(-1);this.firstChild=this.children[0]},
    replaceChildren(...nodes){this.children=[];this.append(...nodes)},
@@ -7973,4 +7978,49 @@ test('on-demand startup can hydrate all existing editions with at most three con
  assert.equal(run('peak'),3)
  assert.equal(requests.length,run('catalog.size')-1)
  assert.ok(run('[...catalog.values()].every(a=>a.palette)'))
+})
+
+test('transparent door: guided replay, resume, empty cells, export and old work isolation',()=>{
+ const run=completionStudio('fresh')
+ const door=require('../docs/作品/袋底洞-绿门.bead.json')
+ run('setMode(3);bulk(true);const priorArt=ART,priorSave=pack()')
+ run('a=>{ui=updateWorkbench;catalog.set(identity(a),a);openGuided(verifyArt(a),a.boards[0]);paint()}')(door)
+ assert.ok(run('total===1272&&colorCount===12&&recipe.length===12&&d.filter(c=>c===255).length===577'))
+ assert.ok(run('!playableChart(ART.boards[0])&&[0,1,2,3].every(t=>!canDab(0,t))'))
+ run('setMode(1);paint();chart(0);result(false);setMode(2);paint();setMode(3);paint()')
+ assert.ok(run('tileAt(0,true)===tile.paper'))
+ run('placeTarget();paint();const savedDoor=snapshot(),savedBits=pack()')
+ assert.ok(run('valid(savedDoor)&&filled[1]>0'))
+ run('load(0,savedDoor);paint()')
+ assert.ok(run('savedBits===pack()'))
+ run('bulk(true);paint()')
+ assert.ok(run('filled[1]===1272&&boardComplete()&&valid(snapshot())&&d.every((c,i)=>c!==255||!m[i])'))
+ run('rewind(historyBack,forward);paint()')
+ assert.ok(run('savedBits===pack()'))
+ run('selectWork(priorArt)')
+ assert.ok(run('priorSave===pack()&&valid(snapshot())'))
+ const replay=studio(1,true)
+ replay('a=>{loading=false;pixel=true;ui=updateWorkbench;openGuided(a,a.boards[0]);paint()}')(door)
+ const strokes=replay(`(()=>{
+  let n=0
+  while(!boardComplete()&&n++<total){
+   if(!focus||d[focus[0]]===255)throw Error('Missing target '+n)
+   const before=filled[1];placeTarget();paint()
+   if(before===filled[1])throw Error('No progress '+n)
+  }
+  if(!valid(snapshot())||!boardComplete())throw Error('Not finished')
+  return n
+ })()`)
+ assert.ok(strokes>0&&strokes<=1272)
+ console.log('Green door guided strokes',strokes)
+})
+test('transparent picture holes survive quantization, merging and palette compaction',()=>{
+ const run=studio()
+ assert.ok(run(`(()=>{
+  const rgba=Uint8ClampedArray.from(Array.from({length:64},(_,i)=>i===0?[0,0,0,0]:i%2?[255,0,0,255]:[0,255,0,255]).flat())
+  const {indices,colors}=pictureGrid(rgba,8,8,2,null,true)
+  const p=colors.map((v,i)=>[String(i),'color',v])
+  const merged=mergeTwoColors(p,indices,0,1)
+  return colors.length===2&&indices[0]===255&&merged.indices[0]===255&&compactPicture(p,indices).indices[0]===255
+ })()`))
 })

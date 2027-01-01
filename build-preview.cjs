@@ -19,7 +19,6 @@ for(const file of require('./docs/catalog.json')){
  preview[file]=prior&&gunzipSync(Buffer.from(prior,'base64')).toString()===raw
   ?prior:gzipSync(raw,{level:9}).toString('base64')
  const boards=art.boards.filter(playableChart)
- if(!boards.length)continue
  if(!/^[a-z0-9_-]+$/.test(art.id)||!Number.isInteger(art.revision))throw Error(file)
  // Returning to the studio must still support switching sizes, validating
  // existing saves and exporting a backup of this entire work.

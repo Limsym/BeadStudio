@@ -1295,7 +1295,7 @@
    <label id="toleranceRow">合并容差<select id="tolerance"><option value="0">小 · 细致，最多 12 色</option><option value="1" selected>中 · 均衡，最多 8 色</option><option value="2">大 · 精简，最多 6 色</option></select></label>
    <label id="limitRow" hidden>自定色数<input id="customLimit" type="number" min="1" max="128" step="1" inputmode="numeric" placeholder="1–128 色" aria-label="自定义最多颜色" aria-describedby="pictureStatus" disabled></label>
    <label class="tidyChoice"><input type="checkbox" id="tidy" checked>整理像素<small>收拢碎色，减少边缘杂色</small></label>
-   <small id="pictureHelp">图片只在本机处理。单层图纸按原比例生成，透明处铺成白色。</small>
+   <small id="pictureHelp">图片只在本机处理。单层图纸按原比例生成，透明处留空，不计入用豆量。</small>
    <small id="resizeHelp" hidden>调整后另存为新版本。切回原版可以继续之前的进度。</small>
    <button id="replacePic" type="button">换一张图片</button>
   </div>
@@ -1359,22 +1359,22 @@
  <p id="pictureStatus" role="status"></p>
  <div class="line"><button id="cancelPic" type="button">返回作品库</button><button class="primary" id="createArt" disabled>保存并开始</button></div>
 </form></dialog>
-<script src="shelf.js?v=fa9d1f8bf7bf"></script>
-<script src="程序/art-store.js?v=4"></script>
+<script src="shelf.js?v=0e8789875718"></script>
+<script src="程序/art-store.js?v=5"></script>
 <script src="程序/bead-core.js?v=3"></script>
-<script src="程序/board.js?v=43"></script>
+<script src="程序/board.js?v=44"></script>
 <script src="程序/seaside.js?v=7"></script>
 <script src="程序/targets.js?v=33"></script>
 <script src="程序/view.js?v=21"></script>
-<script src="程序/surface.js?v=16"></script>
+<script src="程序/surface.js?v=17"></script>
 <script src="程序/paint.js?v=20"></script>
 <script src="程序/inspection.js?v=21"></script>
 <script src="程序/controls.js?v=34"></script>
 <script src="程序/keyboard.js?v=14"></script>
 <script src="程序/guide.js?v=10"></script>
-<script src="程序/completion.js?v=6"></script>
-<script src="程序/features.js?v=3"></script>
-<script src="程序/library.js?v=37"></script>
+<script src="程序/completion.js?v=7"></script>
+<script src="程序/features.js?v=4"></script>
+<script src="程序/library.js?v=38"></script>
 <script src="程序/web.js?v=17"></script>
 <script src="程序/backups.js?v=22"></script>
 <script src="程序/session.js?v=12"></script>

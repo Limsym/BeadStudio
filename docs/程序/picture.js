@@ -142,7 +142,7 @@ function compactPicture(palette,indices){
  palette.forEach((color,i)=>{
   if(used.has(i)){map[i]=out.length;out.push(color.slice())}
  })
- return {palette:out,indices:Uint8Array.from(indices,c=>used.has(c)?map[c]:0)}
+ return {palette:out,indices:Uint8Array.from(indices,c=>c===255?255:used.has(c)?map[c]:0)}
 }
 function strokeSelectedCell(sc,left,top,size,accent){
  // Draw the locating frame just outside the cell so its interior keeps the
@@ -169,7 +169,7 @@ function mergeTwoColors(palette,indices,from,to){
  for(let i=0;i<indices.length;i++){
   const c=indices[i]
   if(c===from)changed++
-  out[i]=map[c]
+  out[i]=c===255?255:map[c]
  }
  return {palette:outPalette,indices:out,changed}
 }
@@ -339,7 +339,8 @@ function samplePicture(photo,canvas,tidy){
   // Read the source fills directly, without filtering each probe.
   detail.imageSmoothingEnabled=false
   detail.drawImage(photo,0,0,n*w,n*h)
-  return sampleCells(w,h,detail.getImageData(0,0,n*w,n*h).data,n)
+  const samples=detail.getImageData(0,0,n*w,n*h).data
+  if(!samples.some((v,i)=>i%4===3&&v<255))return sampleCells(w,h,samples,n)
  }
  const g=canvas.getContext('2d')
  g.imageSmoothingEnabled=!tidy||photo.width>w
@@ -348,6 +349,15 @@ function samplePicture(photo,canvas,tidy){
  return g.getImageData(0,0,w,h).data
 }
 function pictureGrid(rgba,w,h,limit,level,tidy){
+ // Keep the mask outside palette clustering and smoothing.
+ if(rgba.some((v,i)=>i%4===3&&v<128)){
+  const indices=new Uint8Array(w*h).fill(255),solid=[]
+  for(let i=0;i<rgba.length;i+=4)if(rgba[i+3]>=128)solid.push(rgba[i],rgba[i+1],rgba[i+2],255)
+  if(!solid.length)return {colors:[],indices}
+  const q=reduceColors(new Uint8ClampedArray(solid),limit,level,tidy)
+  for(let i=0,k=0;i<indices.length;i++)if(rgba[4*i+3]>=128)indices[i]=q.indices[k++]
+  return {colors:q.colors,indices}
+ }
  const base=reduceColors(rgba,limit,level,tidy)
  if(!tidy||base.colors.length<2)return base
  const rgb=base.colors.map(c=>c.match(/../g).map(v=>parseInt(v,16)))
@@ -408,10 +418,12 @@ function makePicture(force){
  }
  const a=make(w,h),rgba=samplePicture(photo,a,tidy)
  const {colors,indices}=pictureGrid(rgba,w,h,limit,level,tidy)
+ if(!colors.length){$('pictureStatus').textContent='图片没有可拼的格子，请换图或调整尺寸。';return}
  const palette=colors.map((color,i)=>[String.fromCharCode(65+Math.floor(i/9))+(i%9+1),'#'+color.toUpperCase(),color])
  draft={format:'bead-art-1',id:'pic-'+crypto.randomUUID(),revision:1,title:'',series:'图片制版',defaultSize:0,
   palette,colorLimit:limit,lessons:[['整幅铺色','先从用量最大的颜色开始，放大检查细节。用「填充」铺好相连的色块，点色卡在原地换色。']],
   boards:[{w,h,name:'原比例',layers:[encode(indices)]}]}
+ if(indices.includes(255))draft.boards[0].transparent=true
  if(level!=null)draft.colorTolerance=level
  if(tidy)draft.pixelTidy=true
  if(resizeSource){
@@ -451,7 +463,7 @@ function changedPositions(){
  const {palette:basePalette,indices:baseIndices}=picView.base
  const {palette,indices}=picView,out=[]
  for(let i=0;i<indices.length;i++){
-  if(basePalette[baseIndices[i]][2]!==palette[indices[i]][2])out.push(i)
+  if(basePalette[baseIndices[i]]?.[2]!==palette[indices[i]]?.[2])out.push(i)
  }
  return out
 }
@@ -534,7 +546,7 @@ function renderPicture(){
   return sample
  }))
  const summary=historySummary()
- let text=w+' × '+h+' · '+fmt(w*h)+' 颗 · '+usedColorCount(shown.palette,shown.indices)+' 色'
+ let text=w+' × '+h+' · '+fmt(amounts.reduce((a,b)=>a+b,0))+' 颗 · '+usedColorCount(shown.palette,shown.indices)+' 色'
  if(shown.compare)text+=summary.retouches?'（修改前）':'（合并前）'
  else if(summary.retouches&&summary.merges)text+=' · 已精修与合并'
  else if(summary.retouches)text+=' · 已逐格精修'
@@ -545,7 +557,7 @@ function renderPicture(){
 }
 function mergeCounts(){
  const counts=picView.palette.map(()=>0)
- for(const c of picView.indices)counts[c]++
+ for(const c of picView.indices)if(c!==255)counts[c]++
  return counts
 }
 function colorTitle(color,count){
@@ -637,7 +649,7 @@ function picturePickAt(e){
  const gx=Math.floor((x-ox)/z),gy=Math.floor((y-oy)/z)
  if(gx<0||gy<0||gx>=w||gy>=h)return
  if(retouchPanelOpen){selectRetouchCell(gy*w+gx);return}
- pickMergeColor(picView.indices[gy*w+gx])
+ if(picView.indices[gy*w+gx]!==255)pickMergeColor(picView.indices[gy*w+gx])
 }
 function updateMergeUI(){
  if(!picView)return
@@ -895,6 +907,7 @@ function updateRetouchUI(){
 function selectRetouchCell(index){
  if(!picView||!retouchPanelOpen||picView.compare)return
  if(!Number.isInteger(index)||index<0||index>=picView.w*picView.h)return
+ if(picView.indices[index]===255)return
  retouchSelected=index
  picView.retouchNotice='';picView.notice=''
  renderPicture()
@@ -1015,7 +1028,6 @@ async function openPictureFile(file){
   const f=Math.min(1,1440/Math.max(img.width,img.height))
   photo=make(Math.max(1,Math.round(img.width*f)),Math.max(1,Math.round(img.height*f)))
   const g=photo.getContext('2d')
-  g.fillStyle='white';g.fillRect(0,0,photo.width,photo.height)
   g.drawImage(img,0,0,photo.width,photo.height)
   makePicture()
  }catch{
@@ -1053,11 +1065,11 @@ $('cancelPic').onclick=()=>{
  if(resizeSource){$('shelf').close();return}
  resetShelf();$('fromPicture').focus?.()
 }
-function pictureReference(canvas){
+function pictureReference(canvas,transparent=false){
  // Flat artwork usually compresses well as PNG. Reopening it for a new
  // size should not introduce JPEG artefacts around every sharp edge.
  const png=canvas.toDataURL('image/png')
- return png.length<=1000000?png:canvas.toDataURL('image/jpeg',.94)
+ return transparent||png.length<=1000000?png:canvas.toDataURL('image/jpeg',.94)
 }
 $('maker').onsubmit=async e=>{
  e.preventDefault()
@@ -1082,7 +1094,7 @@ $('maker').onsubmit=async e=>{
  pictureBusy(true)
  $('pictureStatus').textContent=''
  try{
-  a.reference||=pictureReference(photo)
+  a.reference||=pictureReference(photo,a.boards[0].transparent)
   await storeArtwork(a)
   if(!current()){if($('shelf').open)tiles();return}
   const resized=!!resizeSource

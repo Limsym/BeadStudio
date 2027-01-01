@@ -74,7 +74,7 @@ function dialog(help){
  if(help){
   resetPractice();$('how').scrollTop=0
   const active=ART?.boards.find(b=>sizeID(b)===key)
-  $('antsOption').hidden=!online
+  $('antsOption').hidden=!online||active?.transparent===true
   $('antsLink').href=active&&playableChart(active)?'ants/?chart='+encodeURIComponent(chartKey(ART,active)):'ants/'
  }
  else showSaveOptions()
@@ -101,7 +101,7 @@ function loadFeature(file){
 }
 function loadEditor(){
  // Neither file calls the other during script initialization.
- return Promise.all([loadFeature('pixel-art.js?v=1'),loadFeature('picture.js?v=19')])
+ return Promise.all([loadFeature('pixel-art.js?v=1'),loadFeature('picture.js?v=20')])
 }
 function editorReady(){
  return typeof openPictureFile==='function'&&typeof tidyGrid==='function'
@@ -142,7 +142,7 @@ async function openReview(through,finish=false){
  if(typeof showReview!=='function'){
   const art=ART,size=key
   note('正在载入作品预览…')
-  try{await loadFeature('output.js?v=17')}catch{
+  try{await loadFeature('output.js?v=18')}catch{
    if(art===ART&&size===key)note('预览未能载入，请再次点击预览。')
    return
   }
@@ -156,7 +156,7 @@ async function exportPicture(layer){
   const visit=fileVisit
   const active=()=>visit===fileVisit&&$('modal').open&&!$('manage').hidden&&!$('importReview').open
   pngBusy(false,true)
-  try{await loadFeature('output.js?v=17')}catch{
+  try{await loadFeature('output.js?v=18')}catch{
    if(active())$('fileMessage').textContent='导出工具未能载入，请重试。'
    return
   }finally{if(visit===fileVisit)pngBusy(false,false)}

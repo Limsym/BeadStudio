@@ -4,7 +4,7 @@
 
 **[玩蚂蚁搬豆](https://limsym.github.io/BeadStudio/ants/)**　·　[更新日志](https://limsym.github.io/BeadStudio/#updates)　·　[分层作品包](docs/作品)　·　[插画原稿](artwork)　·　[设计指导](作品设计/设计指导.md)　·　[品牌沿革](品牌/历史/拼豆工坊/README.md)　·　[v0.2 体验路线图](ROADMAP.md)
 
-**线下拼豆 · [袋底洞 · 绿门](docs/green-door/)**　43 × 43 格，12 色，1,272 颗。空白处不拼。[打开高清图纸](docs/green-door/GreenDoor_V21_BeadChart.png) · [透明原图](docs/green-door/GreenDoor_V21_43x43.png)
+**[袋底洞 · 绿门](docs/green-door/)**　在[像素花园](https://limsym.github.io/BeadStudio/)作品库搜索「绿门」即可在线拼。　43 × 43 格，12 色，1,272 颗。空白处不拼。[打开高清图纸](docs/green-door/GreenDoor_V21_BeadChart.png) · [透明原图](docs/green-door/GreenDoor_V21_43x43.png)
 
 **第一次拼，试试初音未来《薄荷糖》。** 在「作品库」选择「薄荷糖 · 入门」，17 × 14 格，单层 7 色，共 238 颗。点「拼 7 颗」拼出第一排刘海，跟着绿框点颗数按钮或按 `D`，约五分钟就能拼完。也可以自己逐颗点。 [查看图案](artwork/初音未来-薄荷糖.png) · [查看图纸](docs/作品/初音未来-薄荷糖.bead.json)
 
@@ -43,7 +43,7 @@
 
 [蚂蚁搬豆](https://limsym.github.io/BeadStudio/ants/)和像素花园共用图纸。在网页版打开想玩的画作并选好尺寸，从「新手指南」点「玩蚂蚁搬豆」，即可在新标签页进入对应关卡。也可在游戏内直接选关。游戏里点「像素花园」就能回到同一张图纸。拼豆和游戏分别在当前浏览器保存进度。
 
-游戏支持长边不超过 224 格的图纸，像素花园现有 36 幅内置作品的 68 张图纸都能玩。同一幅画的不同尺寸与版本独立存档。点「选关」可按难度筛选，也可以搜作品名或尺寸，例如 `128×128`。
+蚂蚁搬豆保留原有 36 幅作品的 68 张图纸。透明留白图纸暂不参与搬豆。同一幅画的不同尺寸与版本独立存档。点「选关」可按难度筛选，也可以搜作品名或尺寸，例如 `128×128`。
 
 试试[《向深处见微光》128 × 128](https://limsym.github.io/BeadStudio/ants/?chart=deepseek-abyssal-light%401%2F128x128)，或挑战[《灰港 · 西渡》176 × 220](https://limsym.github.io/BeadStudio/ants/?chart=lotr-24-grey-havens%401%2F176x220)的 38,720 颗豆子。长边超过 48 格时，轻点画面即可放大所点的位置，拖动查看细节，再点一次回到全图。放大时，五个洞口和下方的盒子仍然一一对应。
 

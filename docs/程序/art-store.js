@@ -40,6 +40,7 @@ const chartKey=(art,board)=>identity(art)+'/'+sizeID(board)
 const antTiers=['入门','休闲','进阶','挑战','高手','大师','史诗']
 function antDifficulty(board){
  const edge=Math.max(board.w,board.h)
+ if(board.transparent===true)return null
  if(![board.w,board.h].every(n=>Number.isInteger(n)&&n>=8&&n<=224))return null
  return antTiers[[16,24,32,48,96,160,224].findIndex(n=>edge<=n)]
 }

@@ -33,7 +33,7 @@ function verifyArt(a){
   ids.add(sizeID(b))
   b.layers.forEach((raw,i)=>{
    let data=decode(raw)
-   if(data.length!==b.w*b.h||!data.some(c=>c!==255)||!data.every(c=>c<a.palette.length||i>0&&c===255))throw Error('存在空层、底层空格或未知色号')
+   if(data.length!==b.w*b.h||!data.some(c=>c!==255)||!data.every(c=>c<a.palette.length||(i>0||b.transparent===true&&b.layers.length===1&&!b.parts)&&c===255))throw Error('存在空层、未声明的空格或未知色号')
   })
   if(b.parts!==undefined){
    const {lessons,cells}=b.parts||{}

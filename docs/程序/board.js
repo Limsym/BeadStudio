@@ -554,7 +554,7 @@ function load(index,custom,keepHistory=false){
  layers=[null,...b.layers.map(decode)]
  finalGrid=new Uint8Array(w*h)
  for(let i=0;i<finalGrid.length;i++)finalGrid[i]=topAt(i,N,false)
- colorCount=new Set(finalGrid).size
+ const usedColors=new Set(finalGrid);usedColors.delete(255);colorCount=usedColors.size
  const a=custom||snapshots[key],bits=a&&decode(a.placed)
  const part=openParts(b,a,bits)
  marks=layers.map(q=>q&&new Uint8Array(q.length))
@@ -906,6 +906,7 @@ function updateLesson(remaining=steps[st]-filled[st],color=chartCode(sel)+' '+P[
  updateStart(remaining,color)
 }
 function chartState(i){
+ if(finalGrid[i]===255)return '透明留白 · 不用拼'
  if(freeParts()&&partOwner[i]!==st)return '第 '+partOwner[i]+' 层 · '+chartCode(finalGrid[i])
  const owner=reservedOwner(i)
  if(owner)return '留给第 '+owner+' 层'

@@ -10,7 +10,7 @@ const {levels}=require('../docs/ants/levels.json')
 const catalog=require('../docs/catalog.json')
 const charts=catalog.flatMap(file=>{
  const {reference,...art}=require('../docs/'+file)
- return art.boards.filter(b=>Math.max(b.w,b.h)<=224).map(board=>({file,art,board,key:chartKey(art,board)}))
+ return art.boards.filter(playableChart).map(board=>({file,art,board,key:chartKey(art,board)}))
 })
 
 // Solve every board below. Repeat the more expensive permutations on the classic set,
