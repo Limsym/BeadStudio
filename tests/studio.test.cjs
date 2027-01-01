@@ -7,7 +7,7 @@ const path=require('node:path')
 const {gunzipSync}=require('node:zlib')
 const preview=require('../docs/preview.json')
 const art=JSON.parse(gunzipSync(Buffer.from(Object.values(preview)[0],'base64')))
-const scripts=['art-store','bead-core','physical-colors','board','seaside','targets','view','surface','paint','inspection','controls','keyboard','guide','completion','features','physical-editor','output','library','pixel-art','picture','web','backups','session'].map(name=>
+const scripts=['art-store','bead-core','physical-colors','physical-optimizer','board','seaside','targets','view','surface','paint','inspection','controls','keyboard','guide','completion','features','physical-editor','output','library','pixel-art','picture','web','backups','session'].map(name=>
  fs.readFileSync(path.join(__dirname,'../docs/程序',name+'.js'),'utf8').replace(/\nbegin\(\)\s*$/,'')
 ).join('\n;\n')
 
@@ -8103,6 +8103,21 @@ test('physical conversion for layered art uses visible composite and picking lea
  assert.ok(run('tileAt(0,false)===tile.chart+1&&st===savedLayer&&pack()===savedLayerPack'))
  run('switchTo(3);paint()')
  assert.ok(run('st===savedLayer&&pack()===savedLayerPack&&!currentPhysical()'))
+})
+
+test('optimized candidates stay drafts until saved and manual replacement remains unrestricted',()=>{
+ const run=completionStudio('fresh')
+ const door=require('../docs/作品/袋底洞-绿门.bead.json')
+ run('a=>{ui=updateWorkbench;selectWork(verifyArt(a));paint()}')(door)
+ run('const oldPack=pack(),oldArt=JSON.stringify(ART);choosePhysical(automaticPhysicalOption);paint();openPhysicalEditor()')
+ // The test DOM intentionally does not execute timers. Drive the same pure
+ // generator synchronously, then exercise the real editor actions.
+ run('physicalDraft.schemes=PhysicalOptimizer.recommendations(P,finalGrid,w,h);renderPhysicalEditor()')
+ assert.ok(run('physicalDraft.schemes.length===2&&$("physicalSchemes").children.length===2'))
+ run('applyPhysicalRecommendation(1);physicalDraft.selected=0;setPhysicalDraftCode("H1")')
+ assert.ok(run('physicalDraft.codes[0]==="H1"&&pack()===oldPack&&JSON.stringify(ART)===oldArt&&!automaticPhysical().saved'))
+ run('savePhysicalEditor();paint()')
+ assert.ok(run('automaticPhysical().saved&&automaticPhysical().codes[0]==="H1"&&pack()===oldPack&&JSON.stringify(ART)===oldArt'))
 })
 
 test('Shire and Green Door appear as one shelf work and can navigate both independent saved charts',async()=>{

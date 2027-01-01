@@ -808,6 +808,14 @@ body:not(.connected) main,body:not(.connected) header{visibility:hidden}body:not
 .materialPreviews{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .materialPreviews figure{margin:0;text-align:center;color:var(--muted)}
 .materialPreviews canvas{width:100%;height:clamp(96px,22vh,210px);object-fit:contain;image-rendering:pixelated;background:#eef1ed;border-radius:8px}
+#physicalSchemes{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:7px}
+.materialScheme{display:flex;flex-direction:column;align-items:center;gap:5px;min-width:0;padding:6px;font-size:12px}
+.materialScheme canvas{width:100%;height:clamp(70px,16vh,150px);object-fit:contain;image-rendering:pixelated;background:#eef1ed;border-radius:4px}
+.materialScheme[aria-pressed=true]{border-color:var(--green);box-shadow:inset 0 0 0 1px var(--green)}
+.materialAvailability{font-size:12px;margin:6px 0}
+.materialAvailability summary{cursor:pointer;color:var(--green)}
+.materialAvailability label,.materialAvailability textarea{display:block;width:100%;margin:6px 0}
+.materialAvailability textarea{box-sizing:border-box;resize:vertical}
 #physicalEditorSummary{margin:8px 0 0;font-weight:600;color:var(--green)}
 #physicalMergeWarning{font-size:12px;margin:4px 0 6px;max-height:5em;overflow:auto;line-height:1.5;color:#725d34}
 #physicalOrigins{display:flex;flex-wrap:wrap;gap:5px;max-height:122px;overflow:auto;padding:3px 0}
