@@ -1,5 +1,10 @@
 // One line per work. Override only when a size tells a different story.
 const completionLines=new Map([
+ ["side-streets-laundry-lane", "你把巷子里的晨光留住了。衣绳上最后一件衣裳，也晒到了太阳。"],
+ ["side-streets-after-the-rain", "雨停之后，站棚的暖光还落在水里。你沿着它拼到了长椅旁。"],
+ ["side-streets-willow-landing", "柳荫压住近岸，远处的水还亮着。你把小船停靠在栈台边。"],
+ ["side-streets-orange-and-tea", "橘瓣在光里透亮，蓝杯里还有半杯茶。你把窗边这一刻留了下来。"],
+ ["side-streets-windbreak", "两棵树朝同一边俯下去，田埂上的亮路还在。你拼出了风吹过的方向。"],
  ['miku-seaside','你把傍晚的海、站台和风，都拼进了这一眼回眸里。'],
  ['miku-mint','你把一颗颗薄荷色的豆子，拼成了一个甜甜的微笑。'],
  ['lotr-01-aragorn','剑锋上的星光亮了。你也留住了游侠望向远方的眼神。'],
