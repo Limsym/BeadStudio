@@ -75,4 +75,10 @@ python3 -m http.server 3000 --bind 127.0.0.1 --directory docs
 
 在 [GitHub Pages](https://limsym.github.io/BeadStudio/)、[Netlify](https://ipixelgarden.netlify.app/) 及 [ModelScope](https://www.modelscope.cn/studios/limsym/ipixelgarden?mode=full) 分别确认页面实际引用的 `studio.css` 和 `shelf.js` 版本、封面加载和显示。部署成功提示或 Git 仓库收到提交只证明发布流程的一个阶段，不证明正在服务的网页已经更新。若新旧版本不一致，先刷新并对比版本；核对同步任务中的源提交号与目标 Git 推送结果，再检查创空间运行版本／缓存／重新部署状态。不要以模糊的旧部署评价新版资源。
 
+### 魔搭部署与排障
+
+魔搭静态创空间的 Git 仓库与已发布实例分开。GitHub Actions 的 [modelscope.yml](.github/workflows/modelscope.yml) 先校验、将 `docs/` 同步到 `master`，再通过 [官方 Studio OpenAPI](https://github.com/modelscope/modelscope-skills/blob/main/skills/ms-studio-deploy/references/openapi-studio-endpoints.md#deployrestart-a-studio) 请求部署并轮询运行状态。复用原有 `MODELSCOPE_TOKEN`，不调整硬件、公开性、镜像或其他设置；仅允许现有免费静态部署。文件未变时只检查运行状态，手动触发工作流或重试失败任务可重新部署。API 未接受部署或超时应导致任务失败；不要把 `git push` 或 Running 单独当作网页版本验收。
+
+若平台已收到新提交但页面仍旧，登录 [空间管理](https://www.modelscope.cn/studios/limsym/ipixelgarden)，进入「空间文件」。若显示「文件有更新，与已部署内容不一致，需重新部署后生效」，选择「重新部署」，检查文件变更与 `index.html` 入口，确认部署。无需深度重启或改动配置。等待「运行中」，刷新原体验入口并比对实际 iframe 内的 CSS 和目录脚本版本，查找最新作品、核对原生尺寸封面。体验入口在 iframe 中，窄屏可能受魔搭外层展示窗口影响；应分别检验外层与站点内部布局。在仓库记录中区分 Git 地址、运行状态、用户可见版本三个证据。
+
 [2027-01-02 封面清晰度与浏览布局验收记录](作品设计/案例研究/作品库封面与浏览验收.md) 记录本次具体证据、缺陷与后续检查。

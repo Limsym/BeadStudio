@@ -31,7 +31,7 @@ jobs:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: verify
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
         with:
@@ -44,6 +44,7 @@ jobs:
           test -s docs/catalog.json
           test -z "$(find docs -type l -print -quit)"
       - name: Publish docs contents to Studio Git
+        id: publish
         env:
           MS_TOKEN: ${{ secrets.MODELSCOPE_TOKEN }}
           GIT_TERMINAL_PROMPT: '0'
@@ -73,6 +74,62 @@ jobs:
           node --check "$dest/shelf.js"
           cd "$dest"
           git add --all
-          if git diff --cached --quiet; then echo "Already synced"; exit 0; fi
+          if git diff --cached --quiet; then
+            echo "Already synced"
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Sync BeadStudio docs $GITHUB_SHA"
           git push origin HEAD
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Deploy Studio and check runtime
+        env:
+          MS_TOKEN: ${{ secrets.MODELSCOPE_TOKEN }}
+          DEPLOY_REQUESTED: ${{ steps.publish.outputs.changed == 'true' || github.event_name == 'workflow_dispatch' || github.run_attempt > 1 }}
+        run: |
+          set -eu
+          api=https://modelscope.cn/openapi/v1/studios/limsym/ipixelgarden
+          # Never print API response bodies: they may contain account details.
+          # Retry read requests only; a POST may have already been accepted.
+          get_studio() {
+            curl -fsS --connect-timeout 10 --max-time 25 --retry 2 \
+              -H "Authorization: Bearer $MS_TOKEN" "$api"
+          }
+          studio=$(get_studio)
+          if ! jq -e '.success == true and (.data | type == "object")' >/dev/null <<< "$studio"; then
+            echo "::error::ModelScope Studio details API did not return success"; exit 1
+          fi
+          # Only the existing free static deployment is authorized.
+          if ! jq -e '.data.sdk_type == "static" and ((.data.hardware // "") | test("^(platform/|$)"))' >/dev/null <<< "$studio"; then
+            echo "::error::Studio is not configured as a supported free static deployment; review the settings before publishing"; exit 1
+          fi
+          if [ "$DEPLOY_REQUESTED" = "true" ]; then
+            response=$(curl -fsS --connect-timeout 10 --max-time 60 -X POST \
+              -H "Authorization: Bearer $MS_TOKEN" "$api/deploy")
+            if ! jq -e '.success == true and (.data | type == "object")' >/dev/null <<< "$response"; then
+              echo "::error::ModelScope did not accept the deployment request"; exit 1
+            fi
+            echo "Deployment requested for the latest Studio files."
+            # Allow the asynchronous runtime state to transition before the first check.
+            sleep 15
+          else
+            echo "No new Studio files; checking the current runtime (use workflow_dispatch or rerun a failed job to redeploy)."
+          fi
+          # Accept Running only from the authenticated Studio API, not git push.
+          # The public embedded page still needs a browser release check.
+          for attempt in $(seq 1 48); do
+            result=$(get_studio)
+            if ! jq -e '.success == true and (.data | type == "object")' >/dev/null <<< "$result"; then
+              echo "::error::Cannot verify ModelScope runtime"; exit 1
+            fi
+            status=$(jq -r '(.data.runtime.status // .data.status // "unknown") | tostring | ascii_downcase' <<< "$result")
+            case "$status" in
+              running) echo "ModelScope runtime is Running. Verify the public gallery versions in a browser."; exit 0 ;;
+              *fail*|*error*|stopped|deleted) echo "::error::ModelScope runtime reported a failure or stopped state; inspect Studio logs"; exit 1 ;;
+            esac
+            echo "Waiting for Studio runtime ($attempt/48)"
+            sleep 15
+          done
+          echo "::error::ModelScope runtime did not reach Running within the verification window; inspect Studio logs"
+          exit 1
