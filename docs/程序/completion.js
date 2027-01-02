@@ -1,5 +1,9 @@
 // One line per work. Override only when a size tells a different story.
 const completionLines=new Map([
+ ["far-station-frost-window", "雪线留在窗外，黄铜窗扣的那一点亮也拼好了。"],
+ ["far-station-red-switch", "你沿着两股铁轨拼到了岔口，山坡下那根红色道岔杆还立着。"],
+ ["far-station-lower-stair", "剪票口的暖灯亮着，闸脚旁的小小人影也有了位置。"],
+ ["far-station-valise", "你拼好了月台边的箱子，最后一格灯光落在斜带旁。"],
  ["side-streets-laundry-lane", "你把巷子里的晨光留住了。衣绳上最后一件衣裳，也晒到了太阳。"],
  ["side-streets-after-the-rain", "雨停之后，站棚的暖光还落在水里。你沿着它拼到了长椅旁。"],
  ["side-streets-willow-landing", "柳荫压住近岸，远处的水还亮着。你把小船停靠在栈台边。"],
