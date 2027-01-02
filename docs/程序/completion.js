@@ -1,5 +1,6 @@
 // One line per work. Override only when a size tells a different story.
 const completionLines=new Map([
+ ["forest-letter-dawn-path", "你拼出了匣口的红蜡，也把那条晨路接到了雾中的断柱旁。"],
  ["far-station-frost-window", "雪线留在窗外，黄铜窗扣的那一点亮也拼好了。"],
  ["far-station-red-switch", "你沿着两股铁轨拼到了岔口，山坡下那根红色道岔杆还立着。"],
  ["far-station-lower-stair", "剪票口的暖灯亮着，闸脚旁的小小人影也有了位置。"],
