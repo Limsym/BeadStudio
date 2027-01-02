@@ -9,6 +9,9 @@ function validArtTags(tags){
   new Set(tags).size===tags.length
 }
 
+// A shelf collection is optional display metadata, never part of identity.
+const validArtCollection=value=>value===undefined||typeof value==='string'&&value.length>0&&value.length<=48&&value===value.trim()&&value.normalize('NFKC')===value
+
 // Both the optional folder shortcut and personal artwork live in IndexedDB.
 // A blocked upgrade must not hold the start screen open. Ignore late success
 // after a rejection, especially for a write the user was told had failed.
@@ -56,4 +59,4 @@ const playableChart=board=>antDifficulty(board)!==null
 const antPattern=cells=>cells.reduce((n,c)=>Math.imul(n^c,16777619),2166136261)>>>0
 const antFile=key=>key.replace('/','-')+'.json'
 if(typeof module!=='undefined'&&module.exports)
- module.exports={identity,validArtTags,chartKey,antTiers,antDifficulty,playableChart,antPattern,antFile}
+ module.exports={identity,validArtTags,validArtCollection,chartKey,antTiers,antDifficulty,playableChart,antPattern,antFile}

@@ -242,7 +242,7 @@ async function publishedArt(){
  }
  for(const a of shelf.works){
   if(!/^[a-z0-9_-]+@[0-9]+$/.test(identity(a))||!/^作品\/[^/]+\.bead\.json$/.test(a.file)||
-     !/^[a-f0-9]{12}$/.test(a.version)||!validArtTags(a.tags)||!a.boards?.[a.defaultSize]||!a.lessons?.length){
+     !/^[a-f0-9]{12}$/.test(a.version)||!validArtTags(a.tags)||!validArtCollection(a.collection)||!a.boards?.[a.defaultSize]||!a.lessons?.length){
    result.warning='部分图纸信息有误，刷新可重试。'
    continue
   }

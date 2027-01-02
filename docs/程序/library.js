@@ -59,6 +59,7 @@ function verifyArt(a){
  const name=(v,n)=>typeof v==='string'&&v.trim()&&v.length<=n
  if(a.format!=='bead-art-1'||!name(a.title,48)||a.series&&!name(a.series,48)||!name(a.id,70)||!/^[a-z0-9_-]+$/.test(a.id)||!pos(a.revision,1,999999)||!Array.isArray(a.boards)||!pos(a.boards.length,1,12)||!pos(a.defaultSize,0,a.boards.length-1))throw Error('无效作品信息')
  if(!validArtTags(a.tags))throw Error('作品标签有误')
+ if(!validArtCollection(a.collection))throw Error('作品归组有误')
  if(!Array.isArray(a.lessons)||!pos(a.lessons.length,1,32)||!a.lessons.every(v=>Array.isArray(v)&&name(v[0],32)&&name(v[1],400)))throw Error('图层说明有误')
  if(!Array.isArray(a.palette)||!pos(a.palette.length,1,128)||!a.palette.every(c=>Array.isArray(c)&&name(c[0],3)&&name(c[1],16)&&/^[a-f0-9]{6}$/i.test(c[2]))||new Set(a.palette.map(c=>c[0])).size!==a.palette.length)throw Error('色卡有误')
  if(!/^data:image\/(?:png|webp|jpeg);base64,[a-z0-9+/]+=*$/i.test(a.reference))throw Error('原图需内嵌')
@@ -351,9 +352,15 @@ function studyButton(button,art,study,dialog){
 }
 // All of an illustration's sizes count as one work. Changing the
 // filter never selects a chart or writes a save.
-const shelfGroups={allWorks:'全部',middleWorks:'指环王',recentWorks:'本次新增',startedWorks:'有进度'}
+const shelfGroups={allWorks:'全部',middleWorks:'指环王',recentWorks:'本次新增'}
+const shelfSeriesName=a=>a.collection||(typeof a.series==='string'&&a.series.trim())||'我的图片'
+// Keep the established #lotr links and special topic/size controls. Other
+// groups have no registered IDs: any new name appears directly from metadata.
+const shelfSeriesKey=name=>name==='指环王'?'middleWorks':'series:'+name
+const extraSeriesButtons=new Map()
+let shelfSeriesOrder='',shelfTagOptions=''
 const middleKinds={allKinds:'全辑',portraits:'人物',places:'场景'}
-let shelfGroup='allWorks',shelfKind='allKinds',shelfRecent=null,shelfTag=''
+let shelfGroup='allWorks',shelfKind='allKinds',shelfRecent=null,shelfTag='',shelfStarted=false
 function shelfTerm(text){
  return text.normalize('NFKC').toLowerCase().replace(/[\s·_-]/g,'').replace(/[×*]/g,'x')
 }
@@ -369,9 +376,11 @@ function familyTags(a,relatives=[]){
  return [...new Set([a,...relatives].flatMap(work=>validArtTags(work.tags)?work.tags||[]:[]))]
 }
 function openTag(tag){
- shelfTag=tag;shelfKind='allKinds'
- $('shelfQuery').value=''
- browseShelf('allWorks')
+ shelfTag=tag
+ // A redundant text search for the very same label is replaced by its
+ // exact tag filter. All other axes, including a different query, remain.
+ if(shelfTerm($('shelfQuery').value||'')===shelfTerm(tag))$('shelfQuery').value=''
+ browseShelf()
  $('clearShelfTag').focus?.()
 }
 function shelfDesign(){
@@ -385,6 +394,47 @@ function shelfButtons(labels,counts,active){
   button.textContent=label+' '+counts[id]
   button.setAttribute('aria-pressed',id===active)
  }
+}
+// Stable order and nodes make typing or toggling filters inexpensive and
+// preserve keyboard focus and the horizontal navigation scroll position.
+function seriesButtons(works){
+ const counts=new Map()
+ for(const {dataset:d} of works)counts.set(d.collection,(counts.get(d.collection)||0)+1)
+ const names=[...counts.keys()].filter(name=>name!=='指环王')
+ const tail=name=>name==='独立作品'?1:name==='我的图片'?2:0
+ names.sort((a,b)=>tail(a)-tail(b)||counts.get(b)-counts.get(a))
+ const order=JSON.stringify(names)
+ if(order!==shelfSeriesOrder){
+  shelfSeriesOrder=order
+  extraSeriesButtons.clear()
+  for(const name of names){
+   const button=document.createElement('button'),id=shelfSeriesKey(name)
+   button.type='button';button.dataset.series=name
+   button.setAttribute('aria-controls','catalog')
+   button.onclick=()=>{shelfKind='allKinds';browseShelf(id)}
+   extraSeriesButtons.set(name,button)
+  }
+  $('seriesChoices').replaceChildren(...extraSeriesButtons.values())
+ }
+ for(const [name,button] of extraSeriesButtons){
+  button.textContent=name+' '+counts.get(name)
+  button.setAttribute('aria-pressed',shelfSeriesKey(name)===shelfGroup)
+ }
+ return counts
+}
+function tagChoices(works){
+ const tags=[...new Set(works.flatMap(card=>JSON.parse(card.dataset.tags||'[]')))].sort()
+ const select=$('shelfTagSelect'),options=JSON.stringify(tags)
+ if(options!==shelfTagOptions){
+  shelfTagOptions=options
+  select.replaceChildren(...['',...tags].map(tag=>{
+   const option=document.createElement('option')
+   option.value=tag;option.textContent=tag||'全部标签'
+   return option
+  }))
+ }
+ select.value=''
+ select.hidden=!!shelfTag||!tags.length
 }
 // Search the entire directory, but never need to construct 1,000 cards
 // (and their canvases and action buttons) just to show the first page.
@@ -421,33 +471,41 @@ function filterShelf(id=shelfGroup){
  const works=paged?shelfRows:[...$('catalog').children].filter(card=>card.dataset.work)
  const includes=(card,group)=>{
   if(group==='recentWorks')return shelfRecent?.has(card.dataset.work)||[...artworkParents].some(([child])=>familyRoot(child)===card.dataset.work&&shelfRecent?.has(child))
-  if(group==='middleWorks')return card.dataset.number
-  return group==='allWorks'||card.dataset.started
+  return group==='allWorks'||shelfSeriesKey(card.dataset.collection)===group
  }
- const amounts={}
- for(const key of Object.keys(shelfGroups))amounts[key]=works.filter(card=>includes(card,key)).length
- shelfGroup=amounts[id]?id:'allWorks'
+ const amounts={allWorks:works.length,middleWorks:0,recentWorks:0}
+ for(const key of ['middleWorks','recentWorks'])amounts[key]=works.filter(card=>includes(card,key)).length
+ const validGroup=id==='allWorks'||(id==='recentWorks'?amounts.recentWorks>0:works.some(card=>includes(card,id)))
+ shelfGroup=validGroup?id:'allWorks'
+ seriesButtons(works)
  const recent=shelfGroup==='recentWorks',series=recent||shelfGroup==='middleWorks'
- const parts={allKinds:amounts[shelfGroup]}
- for(const kind of ['portraits','places'])parts[kind]=works.filter(card=>includes(card,shelfGroup)&&card.dataset.kind===kind).length
+ const scoped=works.filter(card=>includes(card,shelfGroup))
+ const parts={allKinds:scoped.length}
+ for(const kind of ['portraits','places'])parts[kind]=scoped.filter(card=>card.dataset.kind===kind).length
  if(!series||!parts[shelfKind])shelfKind='allKinds'
- $('shelfFilters').hidden=works.length<2&&!shelfTag
+ $('shelfFilters').hidden=!works.length
  const tagButton=$('clearShelfTag')
  tagButton.hidden=!shelfTag
  tagButton.textContent=shelfTag?shelfTag+' ×':''
  tagButton.setAttribute('aria-label',shelfTag?'取消标签筛选：'+shelfTag:'取消标签筛选')
- $('shelfGroups').hidden=!amounts.middleWorks&&(!amounts.startedWorks||amounts.startedWorks===works.length)
+ tagChoices(works)
+ $('shelfGroups').hidden=!works.length
  $('middleKinds').hidden=!series||!parts.portraits||!parts.places
  if($('middleKinds').hidden)shelfKind='allKinds'
  shelfButtons(shelfGroups,amounts,shelfGroup)
  shelfButtons(recent?{...middleKinds,allKinds:'全部新作'}:middleKinds,parts,shelfKind)
+ const started=$('startedWorks'),progressCount=scoped.filter(card=>card.dataset.started).length
+ started.textContent='有进度 '+progressCount
+ started.setAttribute('aria-pressed',shelfStarted)
+ started.disabled=!progressCount&&!shelfStarted
+ started.hidden=false
  const input=$('shelfQuery')
  if($('shelfFilters').hidden)input.value=''
  const term=shelfTerm(input.value||'')
  const sizeQuery=/^\d+x\d+$/.test(term)
  let shown=0,small=0
  for(const card of works){
-  const inGroup=includes(card,shelfGroup)&&(shelfKind==='allKinds'||card.dataset.kind===shelfKind)&&(!shelfTag||JSON.parse(card.dataset.tags||'[]').includes(shelfTag))
+  const inGroup=includes(card,shelfGroup)&&(shelfKind==='allKinds'||card.dataset.kind===shelfKind)&&(!shelfStarted||card.dataset.started)&&(!shelfTag||JSON.parse(card.dataset.tags||'[]').includes(shelfTag))
   if(inGroup&&card.dataset.pocket)small++
   card.hidden=!inGroup||!(sizeQuery?card.dataset.match===term:card.dataset.search.includes(term))
   if(!card.hidden)shown++
@@ -459,7 +517,7 @@ function filterShelf(id=shelfGroup){
  pocket.setAttribute('aria-pressed',term==='16x16')
  $('shelfPrint').hidden=term!=='16x16'||!small
  $('shelfEmpty').hidden=!works.length||shown>0
- $('shelfMatches').textContent=term||shelfTag?'找到 '+shown+' 幅':''
+ $('shelfMatches').textContent=term||shelfTag||shelfStarted?'找到 '+shown+' 幅':''
  if(paged)showShelfPage(works.filter(row=>!row.hidden))
 }
 function browseShelf(id=shelfGroup){
@@ -470,16 +528,18 @@ function browseShelf(id=shelfGroup){
  $('catalog').scrollTop=0
 }
 for(const id of Object.keys(shelfGroups))$(id).onclick=()=>{shelfKind='allKinds';browseShelf(id)}
+$('startedWorks').onclick=()=>{shelfStarted=!shelfStarted;browseShelf()}
+$('shelfTagSelect').onchange=()=>{const tag=$('shelfTagSelect').value;if(tag)openTag(tag)}
 for(const id of Object.keys(middleKinds))$(id).onclick=()=>{shelfKind=id;browseShelf()}
 $('shelfQuery').oninput=()=>browseShelf()
-$('clearShelfTag').onclick=()=>{shelfTag='';browseShelf();$('shelfQuery').focus?.()}
+$('clearShelfTag').onclick=()=>{shelfTag='';browseShelf();($('shelfTagSelect').hidden?$('shelfQuery'):$('shelfTagSelect')).focus?.()}
 $('pocketWorks').onclick=()=>{
  const box=$('shelfQuery')
  box.value=shelfTerm(box.value||'')==='16x16'?'':'16×16'
  browseShelf()
 }
 $('showEveryWork').onclick=()=>{
- shelfTag=''
+ shelfTag='';shelfStarted=false;shelfKind='allKinds'
  $('shelfQuery').value=''
  browseShelf('allWorks')
  $('shelfQuery').focus?.()
@@ -506,7 +566,7 @@ function tiles(group=shelfGroup,jump=''){
   const study=studyBoard(a),requested=requestedBoard(a,design)
   const relatives=artworkFamily(a).filter(other=>identity(other)!==id)
   const tags=familyTags(a,relatives)
-  const dataset={work:id,tags:JSON.stringify(tags)}
+  const dataset={work:id,collection:shelfSeriesName(a),tags:JSON.stringify(tags)}
   if(requested||relatives.some(other=>requestedBoard(other,design)))dataset.match=design
   if(study){
    dataset.number=collectionNumber(a)
@@ -516,7 +576,7 @@ function tiles(group=shelfGroup,jump=''){
    if(subject==='场景'||subject==='小景')dataset.kind='places'
   }
   const name=id===mintID?'薄荷糖 · 入门':a.title
-  dataset.search=shelfTerm([a.series,a.title,a.id,name].join(' '))+
+  dataset.search=shelfTerm([a.series,dataset.collection,a.title,a.id,name].join(' '))+
    ' '+a.boards.map(b=>typeof b.name==='string'?shelfTerm(b.name):'').join(' ')
   for(const other of relatives)dataset.search+=' '+shelfTerm([other.title,other.series,other.id,...other.boards.map(b=>b.name)].join(' '))
   dataset.search+=' '+tags.map(shelfTerm).join(' ')
@@ -625,11 +685,12 @@ function appendTile({id,a,study,requested,dataset,relatives=[]}){
 function openShelf(group='allWorks',target,recent=null){
  if(!ready||op||touches.size||navigating!==null)return
  if(online)loadShelfArt?.()
- resetShelf();shelfGroup=group;shelfKind='allKinds';shelfRecent=recent;shelfTag=''
+ resetShelf();shelfStarted=group==='startedWorks';shelfGroup=shelfStarted?'allWorks':group;shelfKind='allKinds';shelfRecent=recent;shelfTag=''
+ $('shelfGroups').scrollLeft=0
  // A size link opens the matching covers without changing the active chart.
  const size=/^\d+x\d+$/.test(target)?target.replace('x','×'):''
  $('shelfQuery').value=size
- tiles(group,target)
+ tiles(shelfGroup,target)
  $('shelf').showModal()
  const list=$('catalog')
  list.scrollTop=0

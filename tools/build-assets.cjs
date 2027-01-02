@@ -7,7 +7,7 @@ const path = require('node:path')
 const assert = require('node:assert/strict')
 const {createHash} = require('node:crypto')
 const {crc32, deflateSync, inflateSync, gunzipSync} = require('node:zlib')
-const {validArtTags,identity, chartKey, antFile, antPattern} = require('../docs/程序/art-store.js')
+const {validArtTags,validArtCollection,identity, chartKey, antFile, antPattern} = require('../docs/程序/art-store.js')
 const {flatten} = require('../docs/ants/puzzle.js')
 const root = path.join(__dirname, '..', 'docs')
 const bytes = file => fs.readFileSync(path.join(root, file))
@@ -204,8 +204,9 @@ function buildShelf(check=false) {
   const works = files.map(file=>{
     assert(/^作品\/[^/\\]+\.bead\.json$/.test(file),file)
     const {reference,...art} = json(file)
-    const {id,revision,title,series,subject,tags,defaultSize} = art
+    const {id,revision,title,series,collection,subject,tags,defaultSize} = art
     assert(validArtTags(tags),file+' 标签有误')
+    assert(validArtCollection(collection),file+' 归组有误')
     const key = identity(art)
     assert(/^[a-z0-9_-]+$/.test(id) && Number.isInteger(revision) && revision>0 && !seen.has(key),file)
     seen.add(key)
@@ -230,7 +231,7 @@ function buildShelf(check=false) {
       return card(art,board,view)
     })
     assert.equal(new Set(art.boards.map(b=>chartKey(art,b))).size,boards.length,key)
-    return {id,revision,title,series,subject,tags,defaultSize,file,version,lessons:art.lessons.map(()=>null),boards}
+    return {id,revision,title,series,collection,subject,tags,defaultSize,file,version,lessons:art.lessons.map(()=>null),boards}
   })
   const shelf = {format:'bead-shelf-1',works,starter:preview[files[0]]}
   const icon = brandIcon()

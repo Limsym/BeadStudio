@@ -30,7 +30,7 @@ function fixture(rows=works){
   $,document:{createElement:node},make:node,Image:class{},rows,
   mintID:'miku-mint@1',online:true,ART:null,ready:true,op:false,touches:new Set(),
   navigating:null,loadShelfArt:null,workID:'',mode:0,clearPicture:noop,
-  fmt:String,isPicture:()=>false,trimmedSaved:()=>false,wholeByDefault:()=>true,editionName:()=>false,
+  fmt:String,BeadCore:require("../docs/程序/bead-core.js"),savedProgress:saved=>saved||{placed:0,correct:0},isPicture:()=>false,trimmedSaved:()=>false,wholeByDefault:()=>true,editionName:()=>false,
   ensureArtwork(art){return new Promise((resolve,reject)=>calls.push({art,resolve,reject}))},
   selectWork(art,size){opened.push([art.id,size])}
  })
@@ -141,5 +141,96 @@ test('tag filtering works across paginated catalogues and uses exact tag labels'
  list.children[0].children.find(n=>n.className==='artTags').children[0].onclick()
  assert.equal($('shelfMatches').textContent,'找到 2 幅')
  assert.deepEqual(list.children.map(n=>n.dataset.work),['tag-trial-0@1','tag-trial-99@1'])
+ assert.equal(calls.length,0)
+})
+
+test('published series navigation counts family roots and groups independent works without renaming them',()=>{
+ const {list,$,query,run,calls}=fixture()
+ const buttons=$('seriesChoices').children
+ const roots=works.filter(a=>a.id!=='garden-green-door'||!works.some(parent=>parent.id==='lotr-04-shire'))
+ const expected=new Map()
+ for(const a of roots){
+  const group=a.collection||a.series||'我的图片'
+  expected.set(group,(expected.get(group)||0)+1)
+ }
+ assert.equal($('allWorks').textContent,'全部 '+roots.length)
+ assert.equal($('middleWorks').textContent,'指环王 '+expected.get('指环王'))
+ assert.equal(buttons.length,expected.size-1)
+ for(const b of buttons)assert.equal(b.textContent,b.dataset.series+' '+expected.get(b.dataset.series))
+ assert.ok(buttons.some(b=>b.dataset.series==='独立作品'))
+ const group=name=>buttons.find(b=>b.dataset.series===name).onclick()
+ const visible=()=>list.children.filter(n=>!n.hidden)
+ group('独立作品')
+ assert.ok(visible().every(n=>n.dataset.collection==='独立作品'))
+ for(const id of ['deepseek-abyssal-light@1','lighthouse-after-rain@1','orange-cat-nap@1'])
+  assert.ok(visible().some(n=>n.dataset.work===id))
+ query('DeepSeek')
+ assert.ok(visible().some(n=>n.dataset.work==='deepseek-abyssal-light@1'))
+ assert.equal(run("catalog.get('deepseek-abyssal-light@1').series"),'DeepSeek')
+ query('独立作品')
+ assert.ok(visible().every(n=>n.dataset.collection==='独立作品'))
+ $('showEveryWork').onclick()
+ query('绿门')
+ assert.deepEqual(visible().map(n=>n.dataset.work),['lotr-04-shire@1'])
+ assert.equal(calls.length,0)
+})
+
+test('series, progress, exact tag and search can be combined independently',()=>{
+ const tagged=works.filter(a=>a.series==='日系少女'&&a.tags?.includes('临摹'))
+ const muffins=works.filter(a=>a.series==='草莓松饼')
+ const rows=[...tagged,...muffins]
+ const {list,$,query,run,calls}=fixture(rows)
+ const group=name=>$('seriesChoices').children.find(b=>b.dataset.series===name).onclick()
+ const visible=()=>list.children.filter(n=>!n.hidden)
+ const started=tagged.find(a=>a.title.includes('白发'))
+ run('a=>{book.works[identity(a)]={boards:{[sizeID(a.boards[0])]:{placed:1,correct:1}}};tiles()}')(started)
+ group('日系少女')
+ assert.equal(visible().length,tagged.length)
+ assert.equal($('startedWorks').textContent,'有进度 1')
+ const before=run('JSON.stringify(book)')
+ $('startedWorks').onclick()
+ assert.deepEqual(visible().map(n=>n.dataset.work),[started.id+'@'+started.revision])
+ query('白发')
+ const label=visible()[0].children.find(n=>n.className==='artTags').children[0]
+ label.onclick()
+ assert.equal($('shelfQuery').value,'白发')
+ assert.equal($('clearShelfTag').textContent,'临摹 ×')
+ assert.equal(run('shelfGroup'),'series:日系少女')
+ assert.equal(run('shelfStarted'),true)
+ group('草莓松饼')
+ assert.equal($('startedWorks').textContent,'有进度 0')
+ assert.equal($('startedWorks').disabled,false)
+ assert.equal(visible().length,0)
+ assert.equal($('shelfMatches').textContent,'找到 0 幅')
+ $('startedWorks').onclick()
+ $('clearShelfTag').onclick()
+ assert.equal($('shelfQuery').value,'白发')
+ assert.equal(visible().length,0)
+ query('')
+ assert.equal(visible().length,muffins.length)
+ $('allWorks').onclick()
+ $('shelfTagSelect').value='临摹'
+ $('shelfTagSelect').onchange()
+ assert.equal(visible().length,tagged.length)
+ $('showEveryWork').onclick()
+ assert.equal(visible().length,rows.length)
+ assert.equal(run('JSON.stringify(book)'),before)
+ assert.equal(calls.length,0)
+})
+
+test('new series and tags are discovered automatically on a paginated shelf; missing series has a fallback',()=>{
+ const base=works.find(a=>a.id==='christmas-eve-door')
+ const rows=Array.from({length:100},(_,i)=>({...base,id:'series-test-'+i,series:i===99?'新系列':i===98?undefined:'另一系列',tags:i>=98?['试验']:undefined}))
+ const {list,$,run,calls}=fixture(rows)
+ assert.deepEqual($('seriesChoices').children.map(b=>b.textContent),['另一系列 98','新系列 1','我的图片 1'])
+ $('seriesChoices').children[1].onclick()
+ assert.deepEqual(list.children.map(n=>n.dataset.work),['series-test-99@1'])
+ $('shelfTagSelect').value='试验';$('shelfTagSelect').onchange()
+ assert.equal(list.children.length,1)
+ $('allWorks').onclick()
+ assert.equal(list.children.length,2)
+ $('clearShelfTag').onclick()
+ assert.equal(list.children.length,25)
+ assert.ok(run("validArtCollection(undefined)&&validArtCollection('独立作品')&&!validArtCollection('  ')&&!validArtCollection(123)"))
  assert.equal(calls.length,0)
 })

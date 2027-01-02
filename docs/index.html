@@ -1,6 +1,6 @@
 <!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>像素花园 · Pixel Garden</title><meta name="description" content="一颗一颗，拼出你的画。拼豆与方块像素随时切换，支持本地图片制版、自动保存和蓝图导出。">
 <link rel="icon" href="pixel-garden.png">
- <link rel="stylesheet" href="程序/studio.css?v=51">
+ <link rel="stylesheet" href="程序/studio.css?v=52">
 <link rel="stylesheet" href="程序/completion.css?v=3">
 <link rel="stylesheet" href="程序/focus.css?v=10">
 <link rel="stylesheet" href="程序/guide.css?v=10">
@@ -1293,14 +1293,16 @@
 <div id="gallery">
 <p id="galleryHint">每幅作品单独保存。把 .bead.json 放入「作品」文件夹后，点「刷新」即可添加。</p>
 <div id="shelfFilters" hidden>
- <div id="shelfGroups" role="group" aria-label="筛选作品" hidden>
+ <div id="shelfGroups" role="group" aria-label="作品系列" hidden>
   <button id="allWorks" aria-controls="catalog">全部</button>
-  <button id="middleWorks" aria-controls="catalog">指环王</button>
+  <button id="middleWorks" aria-controls="catalog" hidden>指环王</button>
+  <span id="seriesChoices"></span>
   <button id="recentWorks" aria-controls="catalog" hidden>本次新增</button>
-  <button id="startedWorks" aria-controls="catalog">有进度</button>
  </div>
  <input id="shelfQuery" type="search" maxlength="70" placeholder="搜名称、标签或尺寸" aria-label="搜索作品、图纸名称、系列、标签、编号或尺寸" aria-controls="catalog" autocomplete="off">
+ <select id="shelfTagSelect" aria-label="按作品标签筛选" aria-controls="catalog" hidden></select>
  <button id="clearShelfTag" type="button" aria-controls="catalog" hidden></button>
+ <button id="startedWorks" type="button" aria-controls="catalog" aria-pressed="false">有进度</button>
  <div id="middleKinds" role="group" aria-label="指环王题材" hidden>
   <button id="allKinds" aria-controls="catalog">全辑</button>
   <button id="portraits" aria-controls="catalog">人物</button>
@@ -1395,12 +1397,12 @@
  <p id="pictureStatus" role="status"></p>
  <div class="line"><button id="cancelPic" type="button">返回作品库</button><button class="primary" id="createArt" disabled>保存并开始</button></div>
 </form></dialog>
-<script src="shelf.js?v=f5c6bdbe4f6a"></script>
-<script src="程序/art-store.js?v=6"></script>
+<script src="shelf.js?v=7bd31ad2b2ec"></script>
+<script src="程序/art-store.js?v=7"></script>
 <script src="程序/bead-core.js?v=3"></script>
  <script src="程序/physical-colors.js?v=1"></script>
  <script src="程序/physical-optimizer.js?v=1"></script>
- <script src="程序/physical-scheme-library.js?v=1"></script>
+ <script src="程序/physical-scheme-library.js?v=2"></script>
 <script src="程序/board.js?v=46"></script>
 <script src="程序/seaside.js?v=7"></script>
 <script src="程序/targets.js?v=33"></script>
@@ -1414,8 +1416,8 @@
 <script src="程序/completion.js?v=9"></script>
 <script src="程序/features.js?v=6"></script>
  <script src="程序/physical-editor.js?v=3"></script>
-<script src="程序/library.js?v=43"></script>
-<script src="程序/web.js?v=20"></script>
+<script src="程序/library.js?v=44"></script>
+<script src="程序/web.js?v=21"></script>
 <script src="程序/backups.js?v=23"></script>
 <script src="程序/session.js?v=12"></script>
 <script src="程序/updates.js?v=17"></script>

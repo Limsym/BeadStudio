@@ -388,12 +388,17 @@ body:not(.connected) main,body:not(.connected) header{visibility:hidden}body:not
 .artCard.pixelCover img,.artCard img.pixelPreview{image-rendering:pixelated}
 .artCard.starter b{color:#10685e}
 #shelfFilters,#shelfGroups,#middleKinds{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-#shelfFilters{margin:0 2px 12px;gap:8px 14px}
+#shelfFilters{margin:0 2px 12px;gap:6px 8px;min-width:0}
+#shelfGroups{flex:1 0 100%;min-width:0;max-width:100%;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;padding:3px 2px 4px;scroll-padding:2px}
+#seriesChoices{display:contents}
+#shelfGroups button,#startedWorks,#clearShelfTag{flex:none;white-space:nowrap}
+#shelfTagSelect{max-width:120px;min-width:0;flex:0 1 auto;border:1px solid #cddbd4;border-radius:20px;background:#eff3f0;color:#385955;padding:6px 8px;font:inherit;font-size:12px}
+#shelfFilters button:disabled{opacity:.55;cursor:default}
 #shelfFilters button{padding:6px 12px;border-radius:20px;background:#eff3f0;color:#385955;font-size:12px}
 #shelfFilters button[aria-pressed=true]{background:var(--green);color:white}
 #shelfFilters button:hover{border-color:var(--green)}
 #shelfFilters button:focus-visible{outline-offset:2px}
-#shelfQuery{min-width:0;flex:1 1 200px;border:1px solid #cddbd4;border-radius:10px;background:white;padding:7px 12px;font:inherit;font-size:14px;color:inherit}
+#shelfQuery{min-width:0;flex:1 1 180px;border:1px solid #cddbd4;border-radius:10px;background:white;padding:7px 12px;font:inherit;font-size:14px;color:inherit}
 #middleKinds{flex:1 0 54%}
 #middleKinds button{background:transparent}
 #middleKinds button[aria-pressed=true]{background:var(--soft);border-color:#a3d2c0;color:#0b6356;font-weight:bold}
@@ -401,7 +406,8 @@ body:not(.connected) main,body:not(.connected) header{visibility:hidden}body:not
 #shelfEmpty{text-align:center;background:#f5f7f1;padding:26px 8px;border-radius:10px}
 #showEveryWork{color:var(--green);text-decoration:underline}
 @media(max-width:540px){
- #shelfQuery{font-size:16px;flex-basis:100%}
+ #shelfQuery{font-size:16px;flex-basis:120px}
+ #shelfTagSelect{font-size:16px;max-width:105px}
  #shelfFilters button{padding:6px 9px}
  #middleKinds{flex-basis:auto}
  #shelfFilters{column-gap:8px}
