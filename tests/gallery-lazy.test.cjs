@@ -11,7 +11,7 @@ const works=vm.runInNewContext(read('shelf.js')+'\n;gardenShelf.works')
 function fixture(rows=works){
  const elements=new Map(),calls=[],opened=[],noop=()=>{}
  function node(){
-  return {dataset:{},classList:{add:noop,toggle:noop},children:[],addEventListener:noop,
+  return {hidden:false,dataset:{},classList:{add:noop,toggle:noop},children:[],addEventListener:noop,
    getContext:()=>({fillRect:noop,drawImage:noop}),setAttribute:noop,
    append(...children){
     for(const child of children)child.remove=()=>this.children.splice(this.children.indexOf(child),1)
@@ -58,16 +58,27 @@ test('the full catalogue is searchable before fetching any board, including same
 })
 
 test('failed requests can be retried and late responses cannot steal focus',async()=>{
- const {list,calls,opened,$,run}=fixture()
- const cards=()=>list.children.filter(node=>node.onclick)
- const button=cards()[0]
+ const firstWork=works.find(a=>a.id==='miku-mint')
+ const secondWork=works.find(a=>a.id==='lotr-01-aragorn')
+ const firstID=firstWork.id+'@'+firstWork.revision,secondID=secondWork.id+'@'+secondWork.revision
+ // Keep this race test on the paginated path even if the real catalogue shrinks.
+ const fillers=Array.from({length:47},(_,i)=>({...firstWork,id:'retry-filler-'+i}))
+ const {list,calls,opened,$,run}=fixture([firstWork,secondWork,...fillers])
+ assert.match(list.lastChild.textContent,/查看更多/)
+ function workCard(id){
+  const entry=list.children.find(node=>node.dataset.work===id)
+  assert.ok(entry,'rendered work '+id)
+  return entry.className==='collectionPair'?entry.firstChild:entry
+ }
+ const button=workCard(firstID)
  const first=button.onclick()
  calls[0].reject(Error('offline'))
  await first
  assert.ok($('shelf').open)
  assert.match(button.firstChild.lastChild.textContent,/重试/)
  const retry=button.onclick()
- const next=cards()[1].onclick()
+ const next=workCard(secondID).onclick()
+ assert.deepEqual(calls.map(({art})=>art.id),[firstWork.id,firstWork.id,secondWork.id])
  calls[1].resolve(calls[1].art)
  await retry
  assert.deepEqual(opened,[])
@@ -76,10 +87,26 @@ test('failed requests can be retried and late responses cannot steal focus',asyn
  calls[2].resolve(calls[2].art)
  await next
  assert.deepEqual(opened,[])
- const last=cards()[0].onclick()
+ const last=workCard(firstID).onclick()
  calls[3].resolve(calls[3].art)
  await last
- assert.equal(opened.length,1)
+ assert.deepEqual(opened,[[firstWork.id,'17x14']])
+})
+
+test('pagination starts at 49 work families, with search on both sides of the boundary',()=>{
+ const source=works.find(a=>a.id==='christmas-eve-door')
+ for(const count of [48,49]){
+  const rows=Array.from({length:count},(_,i)=>({...source,id:'boundary-'+i}))
+  const {list,query,calls,$}=fixture(rows)
+  assert.equal($('allWorks').textContent,'全部 '+count)
+  assert.equal(list.children.filter(node=>node.dataset.work).length,count===48?48:24)
+  assert.equal(list.children.length,count===48?48:25)
+  query('boundary-'+(count-1))
+  const visible=list.children.filter(node=>node.dataset.work&&!node.hidden)
+  assert.deepEqual(visible.map(node=>node.dataset.work),['boundary-'+(count-1)+'@1'])
+  assert.equal(visible[0].hidden,false)
+  assert.equal(calls.length,0)
+ }
 })
 
 test('1,000 entries initially create only a page of cards, while search can still find the last work',()=>{
