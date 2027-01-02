@@ -35,6 +35,8 @@ const completionLines=new Map([
  ['lotr-23-frodo/16x16','一圈金光终于合拢。小小一枚戒指，装下了一整段远征。'],
  ['lotr-24-grey-havens','你为白帆铺好了最后一段霞光。一路顺风。'],
  ['lighthouse-after-rain','雨停了。你点亮的那盏灯，在海面上铺出一条回家的路。'],
+["windpost-letter/55x46","你把信封的纸角交给了翠鸟。它收拢爪尖，已经飞出枝头。"],
+["windpost-courier/95x108","窗光照在你拼好的火漆印上。长耳驿使举起信，认出了来处。"],
  ['windpost-letter','翠鸟衔住了你封好的信。再过一会儿，它就要飞过海峡了。'],
  ['windpost-crossing','你把风车和花坡接在了一起。听，红色邮车正从拱桥上驶过。'],
  ['windpost-courier','你替驿使扣好了星形胸针。风把红围巾吹起来了，下一程要往哪儿去？'],
